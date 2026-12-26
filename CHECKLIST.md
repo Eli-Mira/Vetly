@@ -66,10 +66,12 @@
 
 ## Automated Verification & Cross-Family Review
 - [x] `npm run typecheck` — **0 errors**
-- [x] `npm test` — **20/20 passed** (`tests/domain.test.ts`)
+- [x] `npm test` — **23/23 passed** (`tests/domain.test.ts`, incl. rapid-tap guard, AR non-telemedicine triage, completed-only reviews)
 - [x] `npm run verify:constraints` — **PASSED** (41 routes, 10 official hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks)
-- [x] `npm run build:web` — **PASSED** (`Exported: dist`, 2991 modules)
-- [x] `npm run e2e:mobile` (`390×844` headless Chromium) — **PASSED** (25/25 routes verified, 0 page errors, 0 console errors)
+- [x] `npm run build:web` — **PASSED** (`Exported: dist`, 3002 modules)
+- [x] `npm run e2e:mobile` (`390×844` headless Chromium) — **PASSED** (27/27 routes verified, 0 page errors, 0 console errors)
+- [x] HarnessXGate v2 Native Workflow (`vetly-v1-v2-f72a70`): `fleet_context_seed` (4 sources via `freellmapi:mistral-code-latest`), `fleet_skills(select)` per role, `team_project(plan/run)` 3-mission DAG, `team_mission(escalations)` -> 0 open escalations
+- [x] `deleteAccount()` hardened with overwrite-before-remove + `skipNextPersist` ref guard; `isWithinRapidTapWindow` exported in `src/domain/reminders.ts`
 - [x] HarnessXGate Cross-Family Review #1 (Security & Egyptian PDPL Law 151/2020) — exact token key (`vetly.auth.token`), Unsplash non-PII disclosure, and local erasure clarification applied
 - [x] HarnessXGate Cross-Family Review #2 & #3 (RN/Expo RTL, Tab Bar Hit-Area, Accessibility) — RTL inner container mirroring & 60dp tab bar hit-area applied
 - [x] Clean commit & push to `agent/vetly-full-v1-v2` + GitHub PR opened

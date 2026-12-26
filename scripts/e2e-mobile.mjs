@@ -163,6 +163,8 @@ async function run() {
       { route: '/pets/qr-tag', expect: 'Finder Preview' },
       { route: '/ai/assistant', expect: 'Not a medical diagnosis' },
       { route: '/account/localization', expect: 'العربية' },
+      { route: '/account/help', expect: 'SLA' },
+      { route: '/discovery/favorites', expect: 'Favorite' },
       { route: '/account/settings', expect: 'Free Forever' },
       { route: '/legal/privacy-policy', expect: 'Law No. 151 of 2020' },
       { route: '/legal/terms', expect: 'Arab Republic of Egypt' },

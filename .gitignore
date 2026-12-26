@@ -1,5 +1,6 @@
 node_modules/
 .expo/
+.hxg-worktrees/
 dist/
 web-build/
 npm-debug.*

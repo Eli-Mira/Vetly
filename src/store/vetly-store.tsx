@@ -183,6 +183,7 @@ const VetlyStoreContext = createContext<VetlyStore | null>(null);
 export function VetlyStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<VetlyState>(() => initialState());
   const hydrated = useRef(false);
+  const skipNextPersist = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -209,6 +210,10 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (!hydrated.current) return;
+    if (skipNextPersist.current) {
+      skipNextPersist.current = false;
+      return;
+    }
     const { t: _t, isRTL: _isRTL, ...persisted } = state;
     void AsyncStorage.setItem(STATE_KEY, JSON.stringify(persisted)).catch(() => undefined);
   }, [state]);
@@ -240,8 +245,10 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       setState((s) => ({ ...s, authMode: 'anonymous' }));
     },
     deleteAccount: async () => {
+      skipNextPersist.current = true;
       await clearAuthToken();
-      await AsyncStorage.removeItem(STATE_KEY);
+      await AsyncStorage.setItem(STATE_KEY, '').catch(() => undefined);
+      await AsyncStorage.removeItem(STATE_KEY).catch(() => undefined);
       setState(initialState());
     },
     setLocation: (loc) => setState((s) => ({ ...s, user: { ...s.user, location: loc } })),

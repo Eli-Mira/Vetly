@@ -72,3 +72,12 @@ export function snoozeReminderTime(reminder: CareReminder, minutes: 15 | 60): Ca
 export function formatTimezoneReliabilityBadge(timezone = 'Africa/Cairo'): string {
   return `${timezone} · Local Alarm`;
 }
+
+export function isWithinRapidTapWindow(
+  lastAttemptMs: number | null,
+  nowMs = Date.now(),
+  windowMs = 5000,
+): boolean {
+  if (lastAttemptMs === null) return false;
+  return nowMs - lastAttemptMs >= 0 && nowMs - lastAttemptMs < windowMs;
+}

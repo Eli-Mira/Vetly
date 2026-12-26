@@ -24,6 +24,7 @@ import {
   attemptLogDose,
   confirmSecondDose,
   formatTimezoneReliabilityBadge,
+  isWithinRapidTapWindow,
   undoLogDose,
 } from '../src/domain/reminders';
 import { generateAiAssistantReply } from '../src/domain/ai-assistant';
@@ -169,5 +170,26 @@ describe('translations', () => {
     expect(t('ar', 'tabHome')).toBe('الرئيسية');
     expect(isRTL('en')).toBe(false);
     expect(isRTL('ar')).toBe(true);
+  });
+});
+
+describe('hardening guards', () => {
+  it('blocks rapid duplicate reminder taps inside 5s window and allows after 5s', () => {
+    expect(isWithinRapidTapWindow(null, 10_000)).toBe(false);
+    expect(isWithinRapidTapWindow(8_000, 10_000)).toBe(true);
+    expect(isWithinRapidTapWindow(4_000, 10_000)).toBe(false);
+  });
+
+  it('returns Arabic non-telemedicine refusal and ER triage correctly', () => {
+    const arRefusal = generateAiAssistantReply('مكالمة فيديو للطبيب', CANONICAL_PETS[0], 'ar');
+    expect(arRefusal.text).toContain('الزيارات الفعلية');
+    const arUrgent = generateAiAssistantReply('تسمم شديد', CANONICAL_PETS[0], 'ar');
+    expect(arUrgent.card?.kind === 'triage' && arUrgent.card.severity).toBe('urgent_er');
+  });
+
+  it('enforces completed-only review gating strictly', () => {
+    expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-1')).toBe(false);
+    expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-2')).toBe(true);
+    expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-4')).toBe(false);
   });
 });
