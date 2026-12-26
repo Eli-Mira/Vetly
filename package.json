@@ -1,0 +1,45 @@
+{
+  "name": "vetly",
+  "version": "2.0.0",
+  "main": "expo-router/entry",
+  "private": true,
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify:constraints": "node scripts/verify-vetly.mjs",
+    "e2e:mobile": "node scripts/e2e-mobile.mjs",
+    "build:web": "expo export --platform web",
+    "qa:all": "npm run typecheck && npm test && npm run verify:constraints && npm run build:web"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~5.0.5",
+    "@react-native-async-storage/async-storage": "2.1.2",
+    "expo": "~53.0.0",
+    "expo-constants": "~17.1.8",
+    "expo-haptics": "~14.1.4",
+    "expo-linking": "~7.1.7",
+    "expo-router": "~5.1.11",
+    "expo-secure-store": "~14.2.4",
+    "expo-status-bar": "~2.2.3",
+    "lucide-react-native": "^1.96.0",
+    "qrcode": "^1.5.4",
+    "query-string": "^10.0.1",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-native": "0.79.5",
+    "react-native-safe-area-context": "5.4.0",
+    "react-native-screens": "~4.11.1",
+    "react-native-svg": "15.11.2",
+    "react-native-web": "^0.20.0"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "~19.0.10",
+    "typescript": "~5.8.3",
+    "vitest": "^3.1.1"
+  }
+}

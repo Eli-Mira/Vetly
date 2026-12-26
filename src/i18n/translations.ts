@@ -1,0 +1,78 @@
+export type Language = 'en' | 'ar';
+
+const DICTIONARY: Record<Language, Record<string, string>> = {
+  en: {
+    brandTagline: 'Better Veterinary Care, Made Simple.',
+    tabHome: 'Home',
+    tabSearch: 'Search',
+    tabBookings: 'Bookings',
+    tabPets: 'My Pets',
+    tabProfile: 'Profile',
+    helloPrefix: 'Hello,',
+    heroTitle: 'Your Pet Deserves the Best Care',
+    heroSubtitle: 'Find trusted veterinary doctors and clinics near you.',
+    searchPlaceholder: 'Search doctors, clinics or specialties',
+    todaysCare: "Today's Care",
+    askVetlyAi: 'Ask VETLY AI',
+    findCareForPet: 'Find Care for Your Pet',
+    exploreSpecialties: 'Explore Specialties',
+    nearbyClinics: 'Veterinary Clinics Near You',
+    recommendedVets: 'Recommended Vets',
+    viewAll: 'View All',
+    bookAppointment: 'Book Appointment',
+    viewProfile: 'View Profile',
+    continueAsGuest: 'Continue as Guest',
+    zeroBookingFee: '0 EGP booking fee',
+    syndicateVerified: 'Syndicate Verified',
+    clinicInspected: 'Clinic Inspected',
+    visitVerified: 'Visit-Verified',
+    aiNotice: 'AI Pet Care Guide · Not a medical diagnosis or vet consultation.',
+    freeCoreBanner: 'Core Booking, Wallet, OCR & Sharing: Free Forever',
+    privacyPolicy: 'Privacy Policy',
+    termsOfService: 'Terms & Conditions',
+    languageAndRegion: 'Language & Region',
+    markGiven: 'Mark Given',
+    alreadyGiven: 'Given by',
+  },
+  ar: {
+    brandTagline: 'رعاية بيطرية أفضل، بكل بساطة.',
+    tabHome: 'الرئيسية',
+    tabSearch: 'بحث',
+    tabBookings: 'حجوزاتي',
+    tabPets: 'حيواناتي',
+    tabProfile: 'حسابي',
+    helloPrefix: 'أهلاً،',
+    heroTitle: 'حيوانك الأليف يستحق أفضل رعاية',
+    heroSubtitle: 'ابحث عن أطباء وعيادات بيطرية موثوقة بالقرب منك.',
+    searchPlaceholder: 'ابحث عن أطباء أو عيادات أو تخصصات',
+    todaysCare: 'رعاية اليوم',
+    askVetlyAi: 'اسأل VETLY AI',
+    findCareForPet: 'اختر نوع حيوانك الأليف',
+    exploreSpecialties: 'التخصصات البيطرية',
+    nearbyClinics: 'عيادات بيطرية بالقرب منك',
+    recommendedVets: 'أطباء موصى بهم',
+    viewAll: 'عرض الكل',
+    bookAppointment: 'احجز موعد بالعيادة',
+    viewProfile: 'عرض الملف',
+    continueAsGuest: 'المتابعة كضيف',
+    zeroBookingFee: '0 EGP رسوم حجز',
+    syndicateVerified: 'موثق بنقابة الأطباء البيطريين',
+    clinicInspected: 'عيادة معتمدة',
+    visitVerified: 'تقييم من زيارة فعلية',
+    aiNotice: 'دليل رعاية ذكي · ليس تشخيصاً طبياً ولا استشارة بيطرية.',
+    freeCoreBanner: 'الحجز والمحفظة والمسح الضوئي والمشاركة: مجاناً للأبد',
+    privacyPolicy: 'سياسة الخصوصية',
+    termsOfService: 'الشروط والأحكام',
+    languageAndRegion: 'اللغة والمنطقة',
+    markGiven: 'تم الإعطاء',
+    alreadyGiven: 'تم بواسطة',
+  },
+};
+
+export function t(lang: Language, key: string): string {
+  return DICTIONARY[lang][key] ?? DICTIONARY.en[key] ?? key;
+}
+
+export function isRTL(lang: Language): boolean {
+  return lang === 'ar';
+}

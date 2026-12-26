@@ -1,0 +1,93 @@
+import { StyleSheet, View } from 'react-native';
+import type { Clinic } from '@/data/canonical-dataset';
+import { colors, radii, spacing, typography } from '@/theme/tokens';
+import { Icon } from './Icon';
+import { StatusBadge } from './StatusBadge';
+import { AppText, ImageFrame } from './shared';
+
+export interface ClinicCardProps {
+  clinic: Clinic;
+  compact?: boolean;
+  onPress?: () => void;
+}
+
+export function ClinicCard({ clinic, compact = false, onPress }: ClinicCardProps) {
+  if (compact) {
+    return (
+      <View style={[styles.card, styles.compact]}>
+        <ImageFrame uri={clinic.imageUrl} style={styles.compactImage} />
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <AppText style={typography.cardTitle} numberOfLines={1}>{clinic.name}</AppText>
+          <View style={styles.row}>
+            <Icon name="Star" size={15} color={colors.status.warning} />
+            <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
+            <AppText style={{ ...typography.support, color: colors.text.secondary }}>· {clinic.distance}</AppText>
+          </View>
+          <StatusBadge label={clinic.status} onPress={onPress} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.card}>
+      <View style={styles.coverWrap}>
+        <ImageFrame uri={clinic.imageUrl} style={styles.cover} />
+        {clinic.inspected ? (
+          <View style={styles.inspected}>
+            <StatusBadge label="Clinic Inspected" />
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.content}>
+        <AppText style={typography.cardTitle}>{clinic.name}</AppText>
+        <View style={styles.row}>
+          <Icon name="Star" size={15} color={colors.status.warning} />
+          <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
+          <AppText style={{ ...typography.support, color: colors.text.secondary }}>({clinic.reviews})</AppText>
+          <View style={{ flex: 1 }} />
+          <Icon name="MapPin" size={15} color={colors.text.secondary} />
+          <AppText style={{ ...typography.support, color: colors.text.secondary }}>{clinic.distance}</AppText>
+        </View>
+        <AppText style={{ ...typography.support, color: colors.text.secondary }}>{clinic.address}</AppText>
+        <View style={styles.row}>
+          <StatusBadge label={clinic.status} onPress={onPress} />
+          <AppText style={{ ...typography.support, color: colors.text.secondary, flex: 1 }} numberOfLines={1}>
+            {clinic.hours}
+          </AppText>
+        </View>
+        <View style={styles.services}>
+          {clinic.services.slice(0, 3).map((service) => (
+            <AppText key={service} style={styles.service} numberOfLines={1}>{service}</AppText>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    overflow: 'hidden',
+    backgroundColor: colors.surface.card,
+    borderColor: colors.border.subtle,
+    borderWidth: 1,
+    borderRadius: radii.card,
+  },
+  coverWrap: { position: 'relative' },
+  cover: { width: '100%', height: 148, backgroundColor: colors.brand.lavenderSoft },
+  inspected: { position: 'absolute', top: spacing.sm, left: spacing.sm },
+  content: { padding: spacing.lg, gap: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  services: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
+  service: {
+    ...typography.chip,
+    color: colors.text.secondary,
+    backgroundColor: colors.surface.bg,
+    overflow: 'hidden',
+    borderRadius: radii.chip,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  compact: { flexDirection: 'row', padding: spacing.sm, gap: spacing.md, alignItems: 'center' },
+  compactImage: { width: 84, height: 84, borderRadius: radii.chip, backgroundColor: colors.brand.lavenderSoft },
+});

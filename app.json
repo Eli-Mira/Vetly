@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "VETLY",
+    "slug": "vetly",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "scheme": "vetly",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#F8F7FC",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.elimira.vetly",
+      "infoPlist": {
+        "NSCameraUsageDescription": "VETLY uses your camera only when you scan veterinary documents (vaccine stickers, receipts, or lab reports) into your Pet Health Wallet.",
+        "NSPhotoLibraryUsageDescription": "VETLY accesses selected photos only when you upload a pet photo or veterinary document.",
+        "NSLocationWhenInUseUsageDescription": "VETLY uses your location only when you search for nearby physical veterinary clinics."
+      }
+    },
+    "android": {
+      "package": "com.elimira.vetly",
+      "adaptiveIcon": {
+        "backgroundColor": "#4D2BCF"
+      },
+      "permissions": [
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "vetly-elimira-mobile"
+      }
+    }
+  }
+}
