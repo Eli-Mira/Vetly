@@ -1,0 +1,77 @@
+# VETLY — Master Verification Checklist (V1 + V2 + PDPL + QA)
+
+## Loop 0 — Environment & Governance
+- [x] Working branch `agent/vetly-full-v1-v2` created from `main`
+- [x] `AGENTS.md` and `CLAUDE.md` include verbatim `EXECUTION DIRECTIVE: MAX CAPABILITY, MINIMUM COST`
+- [x] `SPEC.md`, `PLAN.md`, `LOOPS.md`, `CHECKLIST.md`, `DEPLOYMENT.md`, `SUBAGENTS.md` created
+- [x] `.github/workflows/auto-review-merge.yml` installed via EliMira QA Bot kit
+- [x] Expo SDK 53 + Expo Router + TypeScript + `eas.json` scaffolded and builds cleanly (`npx expo export --platform web`)
+
+## V1 Phase 7 — Non-Negotiable Quality Gates
+- [x] Portrait mobile application only (`390×844` baseline), zero website/desktop layouts
+- [x] Exact `VETLY` branding, unmodified `VetlyLogo` (with `assets/images/vetly-logo.png` drop-in), exact 10 official hex tokens
+- [x] Homepage hierarchy, search, 8-group filters, doctor/clinic profiles, 7-step booking, multi-pet profiles, medical records, booking management complete
+- [x] Navigation, reusable components, button/input states, validation, skeletons, empty states, and error states consistent across all 27 V1 screens
+- [x] Canonical dataset (`Sarah Mahmoud`, `Max`, `Luna`, `Dr. Ahmed Hassan`, `350 EGP`, `Sheikh Zayed`, `VTL-2026-8419`) 100% consistent everywhere
+- [x] Zero video, voice, or telemedicine features anywhere; zero raw UI emojis; zero double-nested cards
+
+## V2 Phase 12 — Competitive Expansion QA Gates
+- [x] Strictly 5 Bottom Nav tabs preserved (`Home`, `Search`, `Bookings`, `My Pets`, `Profile`)
+- [x] Guest-First Mode works with zero forced login wall before booking/sync + seamless data migration
+- [x] OCR Scan (`28`) → Review (`29`) → Save → Auto-Reminder → 1-Tap Vet Transfer QR/Link/PDF (`30`) works end-to-end
+- [x] Double-Dose Guard modal (`#F2A64B`) visibly blocks duplicate caregiver logging (`31`); `Africa/Cairo · Local Alarm` badge shown
+- [x] Caregiver Guest Pass (`33`) & Passive QR Pet ID (`35`) work with 0 EGP paywall and zero invasive GPS surveillance
+- [x] VETLY AI Care Assistant (`36`) shows persistent non-diagnostic notice and routes clinical issues strictly to physical clinic booking or 24/7 ER clinics
+- [x] Full Arabic (RTL) mirroring + `EGP` + Egypt local vaccine schedule verified (`37`)
+
+## Screen Inventory (37 Product + 2 Legal = 41 Expo Router Files)
+- [x] `01` Splash (`app/index.tsx`)
+- [x] `02` Onboarding 3-slide + Guest (`app/onboarding.tsx`)
+- [x] `03` Login (`app/(auth)/login.tsx`)
+- [x] `04` Sign Up + Legal Links (`app/(auth)/signup.tsx`)
+- [x] `05` OTP Verification (`app/(auth)/otp.tsx`)
+- [x] `06` Forgot Password 4-step (`app/(auth)/forgot-password.tsx`)
+- [x] `07` Home + Today's Care + Ask VETLY AI (`app/(tabs)/home.tsx`)
+- [x] `08` Search Main (`app/(tabs)/search.tsx`)
+- [x] `09` Advanced Filters 8-group Sheet & `10` Search Results List/Map (`app/discovery/results.tsx`)
+- [x] `11` Veterinarian Profile + Syndicate Verified (`app/discovery/doctor/[id].tsx`)
+- [x] `12` Clinic Profile + Clinic Inspected (`app/discovery/clinic/[id].tsx`)
+- [x] `13` 7-Step Appointment Booking Flow (`app/booking/new.tsx`)
+- [x] `14` Add / Edit Pet (`app/pets/add.tsx`)
+- [x] `15` My Pets Dashboard (`app/(tabs)/pets.tsx`)
+- [x] `16` Pet Profile 4-tab Unified Hub (`app/pets/[id].tsx`)
+- [x] `17` My Bookings (`app/(tabs)/bookings.tsx`)
+- [x] `18` Appointment Details + Reschedule/Cancel (`app/booking/[id].tsx`)
+- [x] `19` Reviews & Ratings (`app/discovery/reviews/[doctorId].tsx`)
+- [x] `20` Favorites (`app/discovery/favorites.tsx`)
+- [x] `21` Notifications Center (`app/account/notifications.tsx`)
+- [x] `22` User Profile (`app/(tabs)/profile.tsx`)
+- [x] `23` Edit Profile (`app/account/edit-profile.tsx`)
+- [x] `24` Location Selection (`app/discovery/location.tsx`)
+- [x] `25` Saved Addresses (`app/account/addresses.tsx`)
+- [x] `26` Help & Support + Human Escalation (`app/account/help.tsx`)
+- [x] `27` Settings + Free Core Billing + Delete Account (`app/account/settings.tsx`)
+- [x] `28` Smart Document Scanner OCR (`app/pets/ocr-scanner.tsx`)
+- [x] `29` OCR Extraction Review (`app/pets/ocr-review.tsx`)
+- [x] `30` 1-Tap Vet Transfer (`app/pets/vet-transfer.tsx`)
+- [x] `31` Pet Care & Reminders Hub (`app/pets/reminders.tsx`)
+- [x] `32` Add / Edit Reminder (`app/pets/add-reminder.tsx`)
+- [x] `33` Caregiver Sharing & Guest Pass (`app/pets/caregivers.tsx`)
+- [x] `34` Daily Pet Care Hub (`app/pets/daily-care.tsx`)
+- [x] `35` Passive Smart QR Pet ID Tag (`app/pets/qr-tag.tsx`)
+- [x] `36` VETLY AI Care Assistant (`app/ai/assistant.tsx`)
+- [x] `37` Language & Localization Settings (`app/account/localization.tsx`)
+- [x] `L1` Privacy Policy — Egyptian PDPL Law No. 151 of 2020 (`app/legal/privacy-policy.tsx`, `docs/PRIVACY_POLICY.md`)
+- [x] `L2` Terms of Service (`app/legal/terms.tsx`, `docs/TERMS_OF_SERVICE.md`)
+
+## Automated Verification & Cross-Family Review
+- [x] `npm run typecheck` — **0 errors**
+- [x] `npm test` — **23/23 passed** (`tests/domain.test.ts`, incl. rapid-tap guard, AR non-telemedicine triage, completed-only reviews)
+- [x] `npm run verify:constraints` — **PASSED** (41 routes, 10 official hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks)
+- [x] `npm run build:web` — **PASSED** (`Exported: dist`, 3002 modules)
+- [x] `npm run e2e:mobile` (`390×844` headless Chromium) — **PASSED** (27/27 routes verified, 0 page errors, 0 console errors)
+- [x] HarnessXGate v2 Native Workflow (`vetly-v1-v2-f72a70`): `fleet_context_seed` (4 sources via `freellmapi:mistral-code-latest`), `fleet_skills(select)` per role, `team_project(plan/run)` 3-mission DAG, `team_mission(escalations)` -> 0 open escalations
+- [x] `deleteAccount()` hardened with overwrite-before-remove + `skipNextPersist` ref guard; `isWithinRapidTapWindow` exported in `src/domain/reminders.ts`
+- [x] HarnessXGate Cross-Family Review #1 (Security & Egyptian PDPL Law 151/2020) — exact token key (`vetly.auth.token`), Unsplash non-PII disclosure, and local erasure clarification applied
+- [x] HarnessXGate Cross-Family Review #2 & #3 (RN/Expo RTL, Tab Bar Hit-Area, Accessibility) — RTL inner container mirroring & 60dp tab bar hit-area applied
+- [x] Clean commit & push to `agent/vetly-full-v1-v2` + GitHub PR opened

@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+.hxg-worktrees/
+dist/
+web-build/
+npm-debug.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+*.pem
+.env
+.env.local
+.DS_Store
+Thumbs.db

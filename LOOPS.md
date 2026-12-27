@@ -1,0 +1,12 @@
+# VETLY — Autonomous Execution Loops (Completed & Verified)
+
+| Loop | Scope | Verification Gate | Status |
+|---|---|---|---|
+| **Loop 0** | Branch `agent/vetly-full-v1-v2`, governance docs (`AGENTS.md`, `CLAUDE.md`, `SPEC.md`, `PLAN.md`, `LOOPS.md`, `CHECKLIST.md`, `DEPLOYMENT.md`, `SUBAGENTS.md`), QA Bot workflow, Expo SDK 53 + TS scaffold, `fleet-router` project `Vetly-V1-V2` | `npm run typecheck` (0 errors) + `npm run build:web` (`Exported: dist`) | **DONE** |
+| **Loop 1** | Phase 1: Exact 10 hex tokens, canonical V1+V2 dataset, EN/AR i18n, 5 pure domain engines, `expo-secure-store` auth + `AsyncStorage` persisted store, 21-file UI component kit (`src/components/index.ts`), 20 unit tests | `npm test` (20/20 passed) + `npm run typecheck` (0 errors) | **DONE** |
+| **Loop 2** | Phases 2–3: Entry & Auth (`01–06`), 5-Tab Shell, Home (`07`), Search (`08`), Filters (`09`), Results (`10`), Vet (`11`), Clinic (`12`), Favorites (`20`), Location (`24`) | `npm run typecheck` (0 errors) | **DONE** |
+| **Loop 3** | Phases 4–6: Booking (`13`, `18`), My Bookings (`17`), Reviews (`19`), Pets (`14–16`), Notifications (`21`), Account/Profile/Addresses/Help/Settings (`22–23`, `25–27`) | `npm run typecheck` + `npm test` (0 errors) | **DONE** |
+| **Loop 4** | Phases 8–12: V2 Screens (`28–37`) — OCR Scanner/Review, 1-Tap Vet Transfer, Reminders + Double-Dose Guard, Free Caregiver Sharing, Daily Care, Passive QR Tag, VETLY AI Assistant, Localization RTL | `npm run typecheck` + `npm test` (0 errors) | **DONE** |
+| **Loop 5** | Codebase-scanned Egyptian PDPL Law No. 151/2020 Privacy Policy (`app/legal/privacy-policy.tsx`, `docs/PRIVACY_POLICY.md`) + Terms (`app/legal/terms.tsx`, `docs/TERMS_OF_SERVICE.md`) + auth/profile/settings links | Exact codebase scan verified (`vetly.auth.token`, `vetly_state_v2`, 0 ad/analytics/payment SDKs) | **DONE** |
+| **Loop 6** | `scripts/verify-vetly.mjs`, full `npm run qa:all`, headless `390×844` mobile E2E (`scripts/e2e-mobile.mjs`), HarnessXGate v2 (`fleet_context_seed` + `fleet_skills` + `team_project` DAG + 0 open escalations + 3 cross-family reviews), hardening fixes applied & re-verified | `typecheck` (0 err) · `vitest` (23/23) · `verify:constraints` (41 routes, 0 issues) · `build:web` (3002 modules) · `e2e:mobile` (27/27 routes, 0 errors) | **DONE** |
+| **Loop 7** | Final `CHECKLIST.md` & `LOOPS.md` sign-off, clean git commits, push `agent/vetly-full-v1-v2`, open PR via `gh pr create` | Clean `git status`, remote branch + PR live | **DONE** |

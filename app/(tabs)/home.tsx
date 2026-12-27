@@ -1,0 +1,151 @@
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import {
+  AppText, Avatar, ClinicCard, DoctorCard, Icon, ScreenShell, SpecialtyCard, VetlyLogo,
+  initialsFromName,
+} from '@/components';
+import { PET_CATEGORIES, SPECIALTIES } from '@/data/canonical-dataset';
+import { mapPetCategoryToAnimalType } from '@/domain/discovery';
+import { useVetlyStore } from '@/store/vetly-store';
+import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+
+const specialtyIcons = ['Stethoscope', 'Heart', 'Syringe', 'Syringe', 'Eye', 'Activity', 'Scale', 'Heart', 'Activity', 'ShieldCheck'] as const;
+
+export default function HomeScreen() {
+  const store = useVetlyStore();
+  const reminder = store.reminders.find((item) => item.status === 'Pending' || item.status === 'Due Soon')
+    ?? store.reminders.find((item) => item.status === 'Given');
+  const reminderPet = reminder ? store.pets.find((pet) => pet.id === reminder.petId) : undefined;
+  const unread = store.notifications.some((item) => !item.read);
+  const recent = store.recentlyViewedDoctorIds.map((id) => store.doctors.find((doctor) => doctor.id === id)).filter(Boolean);
+
+  return (
+    <ScreenShell noPadding rtl={store.isRTL}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <VetlyLogo size={32} />
+          <Pressable style={styles.locationPill} onPress={() => router.push('/discovery/location')} accessibilityRole="button">
+            <Icon name="MapPin" size={16} color={colors.brand.primary} />
+            <AppText style={styles.locationText} numberOfLines={1}>{store.user.location}</AppText>
+            <Icon name="ChevronDown" size={16} color={colors.text.secondary} />
+          </Pressable>
+          <Pressable style={styles.iconButton} onPress={() => router.push('/account/notifications')} accessibilityRole="button" accessibilityLabel="Notifications">
+            <Icon name="Bell" size={22} />
+            {unread ? <View style={styles.unread} /> : null}
+          </Pressable>
+          <Pressable onPress={() => router.push('/(tabs)/profile')} accessibilityRole="button" accessibilityLabel="Open profile">
+            <Avatar uri={store.user.avatarUrl} initials={initialsFromName(store.user.fullName)} size={44} />
+          </Pressable>
+        </View>
+
+        <View style={styles.welcome}>
+          <AppText style={{ ...typography.support, color: colors.text.secondary }}>{store.t('helloPrefix')} {store.user.firstName}!</AppText>
+          <AppText style={typography.largeSection}>{store.t('heroTitle')}</AppText>
+          <AppText style={{ ...typography.support, color: colors.text.secondary }}>{store.t('heroSubtitle')}</AppText>
+        </View>
+
+        <Pressable style={styles.searchBar} onPress={() => router.push('/(tabs)/search')} accessibilityRole="button">
+          <Icon name="Search" size={20} color={colors.text.secondary} />
+          <AppText style={{ ...typography.body, color: colors.text.secondary, flex: 1 }}>{store.t('searchPlaceholder')}</AppText>
+        </Pressable>
+
+        <View style={styles.careRow}>
+          <View style={styles.careStrip}>
+            {reminder ? (
+              <>
+                <View style={{ flex: 1 }}>
+                  <AppText style={typography.supportMedium}>{reminderPet?.name} · {reminder.title}</AppText>
+                  {reminder.status === 'Given'
+                    ? <AppText style={{ ...typography.support, color: colors.text.secondary }}>{store.t('alreadyGiven')} Sarah · {reminder.loggedAt}</AppText>
+                    : <Pressable style={styles.givenButton} onPress={() => store.logDose(reminder.id)}><AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{store.t('markGiven')}</AppText></Pressable>}
+                </View>
+                <Pressable onPress={() => router.push('/pets/reminders')} accessibilityRole="button" style={styles.careLink}>
+                  <Icon name="ChevronRight" size={20} />
+                </Pressable>
+              </>
+            ) : <AppText style={typography.support}>No care reminders</AppText>}
+          </View>
+          <Pressable style={styles.aiPill} onPress={() => router.push('/ai/assistant')} accessibilityRole="button">
+            <Icon name="Sparkles" size={18} color={colors.brand.primary} />
+            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{store.t('askVetlyAi')}</AppText>
+          </Pressable>
+        </View>
+
+        <View style={styles.sectionHeader}><AppText style={typography.section}>Find Care for Your Pet</AppText></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+          {PET_CATEGORIES.map((category) => (
+            <Pressable key={category} style={styles.categoryChip} onPress={() => router.push(`/discovery/results?animalType=${encodeURIComponent(mapPetCategoryToAnimalType(category))}`)} accessibilityRole="button">
+              <Icon name={category === 'Dogs' ? 'Dog' : category === 'Cats' ? 'Cat' : category === 'Birds' ? 'Bird' : category === 'Rabbits' ? 'Rabbit' : 'PawPrint'} size={18} color={colors.brand.primary} />
+              <AppText style={typography.supportMedium}>{category}</AppText>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        <View style={styles.sectionHeader}><AppText style={typography.section}>{store.t('exploreSpecialties')}</AppText><Pressable onPress={() => router.push('/discovery/results')}><AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{store.t('viewAll')}</AppText></Pressable></View>
+        <View style={styles.specialtyGrid}>
+          {SPECIALTIES.map((specialty, index) => (
+            <View key={specialty} style={styles.specialtyCell}><SpecialtyCard title={specialty} icon={specialtyIcons[index]} onPress={() => router.push(`/discovery/results?specialty=${encodeURIComponent(specialty)}`)} /></View>
+          ))}
+        </View>
+
+        <View style={styles.sectionHeader}><AppText style={typography.section}>{store.t('nearbyClinics')}</AppText><Pressable onPress={() => router.push('/discovery/results?view=map')}><AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{store.t('viewAll')}</AppText></Pressable></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.clinicRow}>
+          {store.clinics.map((clinic) => (
+            <View key={clinic.id} style={styles.clinicCard}><ClinicCard clinic={clinic} compact onPress={() => router.push(`/discovery/clinic/${clinic.id}`)} /></View>
+          ))}
+        </ScrollView>
+
+        <View style={styles.sectionHeader}><AppText style={typography.section}>{store.t('recommendedVets')}</AppText></View>
+        {store.doctors.slice(0, 4).map((doctor) => (
+          <DoctorCard key={doctor.id} doctor={doctor} favorite={store.favoriteDoctorIds.includes(doctor.id)}
+            onToggleFavorite={() => store.toggleFavoriteDoctor(doctor.id)}
+            onViewProfile={() => { store.markRecentlyViewed(doctor.id); router.push(`/discovery/doctor/${doctor.id}`); }}
+            onBookAppointment={() => router.push(`/booking/new?doctorId=${doctor.id}`)} />
+        ))}
+
+        <Pressable style={styles.promo} onPress={() => router.push('/discovery/results')} accessibilityRole="button">
+          <Icon name="Stethoscope" size={28} color={colors.brand.primary} />
+          <AppText style={typography.cardTitle}>Better Care Starts with the Right Vet.</AppText>
+        </Pressable>
+
+        {recent.length ? <>
+          <View style={styles.sectionHeader}><AppText style={typography.section}>Recently Viewed</AppText></View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentRow}>
+            {recent.map((doctor) => doctor ? (
+              <Pressable key={doctor.id} style={styles.recentCard} onPress={() => router.push(`/discovery/doctor/${doctor.id}`)}>
+                <Avatar uri={doctor.avatarUrl} initials={initialsFromName(doctor.name)} size={48} />
+                <AppText style={typography.supportMedium} numberOfLines={1}>{doctor.name}</AppText>
+              </Pressable>
+            ) : null)}
+          </ScrollView>
+        </> : null}
+      </ScrollView>
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
+  locationPill: { flex: 1, height: 44, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radii.full, paddingHorizontal: spacing.sm },
+  locationText: { ...typography.support, flex: 1 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  unread: { position: 'absolute', right: 8, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.status.error },
+  welcome: { gap: spacing.xs },
+  searchBar: { height: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radii.input, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.card, paddingHorizontal: spacing.lg },
+  careRow: { flexDirection: 'row', gap: spacing.sm },
+  careStrip: { flex: 1, minHeight: 72, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface.card, borderWidth: 1, borderColor: colors.border.subtle, borderRadius: radii.card, padding: spacing.md },
+  givenButton: { minHeight: 44, justifyContent: 'center' },
+  careLink: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  aiPill: { width: 118, minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: radii.card, backgroundColor: colors.brand.lavender },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  categoryRow: { gap: spacing.sm, paddingRight: spacing.lg },
+  categoryChip: { height: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radii.full, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.card },
+  specialtyGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -spacing.xs },
+  specialtyCell: { width: '50%', padding: spacing.xs },
+  clinicRow: { gap: spacing.md, paddingRight: spacing.lg },
+  clinicCard: { width: 240 },
+  promo: { minHeight: 88, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.card, backgroundColor: colors.brand.lavenderSoft, padding: spacing.lg },
+  recentRow: { gap: spacing.sm },
+  recentCard: { width: 120, alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radii.card, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.card },
+});
