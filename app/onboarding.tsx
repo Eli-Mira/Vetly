@@ -22,7 +22,7 @@ const slides: Slide[] = [
   {
     title: 'Find the Right Vet for Your Pet',
     description: 'Discover trusted veterinary doctors and clinics near you.',
-    image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=800&h=560&fit=crop',
+    image: 'https://images.unsplash.com/photo-1628009368231-7bb7cfcb0def?auto=format&fit=crop&w=800&h=560&q=80',
   },
   {
     title: 'Care for Every Kind of Pet',
@@ -39,7 +39,7 @@ const slides: Slide[] = [
 
 export default function OnboardingScreen() {
   const [slideIndex, setSlideIndex] = useState(0);
-  const { completeOnboarding, continueAsGuest } = useVetlyStore();
+  const { completeOnboarding, continueAsGuest, isRTL } = useVetlyStore();
 
   const isLastSlide = slideIndex === slides.length - 1;
   const slide = slides[slideIndex];
@@ -68,7 +68,7 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <ScreenShell backgroundColor={colors.surface.bg} scroll>
+    <ScreenShell backgroundColor={colors.surface.bg} scroll rtl={isRTL}>
       <View style={styles.container}>
         <View style={styles.logoRow}>
           <VetlyLogo size={40} />

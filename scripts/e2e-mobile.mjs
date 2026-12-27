@@ -185,6 +185,55 @@ async function run() {
       }
     }
 
+    // Interactive click-through checks (real DOM interactions at 390x844)
+    const clickByText = async (needle) => {
+      const res = await send('Runtime.evaluate', {
+        expression: `(() => {
+          const all = Array.from(document.querySelectorAll('[role="button"], button, [tabindex]'));
+          const hit = all.find(el => (el.innerText || '').includes(${JSON.stringify(needle)}));
+          if (!hit) return false;
+          hit.click();
+          return true;
+        })()`,
+        returnByValue: true,
+      });
+      return Boolean(res?.result?.value);
+    };
+    const getBody = async () => {
+      const r = await send('Runtime.evaluate', { expression: 'document.body.innerText || ""', returnByValue: true });
+      return String(r?.result?.value || '');
+    };
+
+    // 1. Reminders Double-Dose Guard modal triggers on already-given Apoquel 16mg
+    await send('Page.navigate', { url: `${baseUrl}/pets/reminders` });
+    await sleep(750);
+    if (!(await clickByText('Log Again'))) failures.push('Interactive: could not click "Log Again" on /pets/reminders');
+    await sleep(350);
+    if (!(await getBody()).includes('Already given')) failures.push('Interactive: Double-Dose Guard modal did not appear');
+
+    // 2. QR Tag Finder Preview mode reveals allergy alert
+    await send('Page.navigate', { url: `${baseUrl}/pets/qr-tag` });
+    await sleep(750);
+    if (!(await clickByText('Finder Preview'))) failures.push('Interactive: could not click "Finder Preview" on /pets/qr-tag');
+    await sleep(350);
+    if (!(await getBody()).includes('Chicken')) failures.push('Interactive: Finder Preview allergy alert not visible');
+
+    // 3. VETLY AI Assistant starter chip returns structured triage card
+    await send('Page.navigate', { url: `${baseUrl}/ai/assistant` });
+    await sleep(750);
+    if (!(await clickByText('Is This Food Safe'))) failures.push('Interactive: could not click food-safety chip on /ai/assistant');
+    await sleep(450);
+    if (!(await getBody()).includes('Book Dr. Ahmed Hassan') && !(await getBody()).includes('Emergency Clinics Map')) {
+      failures.push('Interactive: AI Assistant did not route to physical clinic booking/ER');
+    }
+
+    // 4. Localization switch to Arabic RTL flips direction
+    await send('Page.navigate', { url: `${baseUrl}/account/localization` });
+    await sleep(750);
+    if (!(await clickByText('العربية'))) failures.push('Interactive: could not toggle Arabic RTL on /account/localization');
+    await sleep(350);
+    if (!(await getBody()).includes('معاينة فورية')) failures.push('Interactive: Arabic RTL live preview did not activate');
+
     if (pageErrors.length > 0 || consoleErrors.length > 0 || failures.length > 0) {
       console.error('VETLY 390x844 MOBILE E2E FAILED:');
       for (const f of failures) console.error(' - FAIL:', f);
@@ -193,7 +242,7 @@ async function run() {
       process.exit(1);
     }
 
-    console.log(`VETLY 390x844 MOBILE E2E PASSED: ${ROUTE_CHECKS.length}/${ROUTE_CHECKS.length} routes verified, 0 page errors, 0 console errors.`);
+    console.log(`VETLY 390x844 MOBILE E2E PASSED: ${ROUTE_CHECKS.length}/${ROUTE_CHECKS.length} routes + 4 interactive click journeys verified, 0 page errors, 0 console errors.`);
   } finally {
     try {
       ws?.close();
