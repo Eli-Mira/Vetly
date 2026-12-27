@@ -2,6 +2,7 @@
   "expo": {
     "name": "VETLY",
     "slug": "vetly",
+    "owner": "elimira",
     "version": "2.0.0",
     "orientation": "portrait",
     "scheme": "vetly",
@@ -40,8 +41,9 @@
       "expo-secure-store"
     ],
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "vetly-elimira-mobile"
+        "projectId": "b055d77a-e729-4255-8aaf-335f160886c9"
       }
     }
   }
