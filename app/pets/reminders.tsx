@@ -198,13 +198,6 @@ export default function RemindersHubScreen() {
           })}
         </ScrollView>
 
-        <PrimaryButton
-          label="+ Add Reminder"
-          leftIcon="Plus"
-          onPress={() => router.push(addRoute)}
-          fullWidth
-        />
-
         {filteredReminders.length === 0 ? (
           <View style={styles.emptyCard}>
             <EmptyErrorState

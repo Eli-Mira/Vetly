@@ -1,9 +1,25 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AppText, Avatar, BottomSheet, DoctorCard, Icon, ImageFrame, MobileMapPreview, ReviewCard, ScreenShell, StatusBadge } from '@/components';
+import {
+  AppText,
+  BottomSheet,
+  DoctorCard,
+  Icon,
+  ImageFrame,
+  MobileMapPreview,
+  ReviewCard,
+  ScreenShell,
+  StatusBadge,
+} from '@/components';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+
+const GALLERY_FALLBACKS = [
+  'https://images.unsplash.com/photo-1628009368231-7bb7cfcb0def?auto=format&fit=crop&w=400&q=80',
+  'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=400&q=80',
+  'https://images.unsplash.com/photo-1576201836106-db1758fd1c97?auto=format&fit=crop&w=400&q=80',
+];
 
 export default function ClinicProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -12,61 +28,273 @@ export default function ClinicProfileScreen() {
   const doctors = store.doctors.filter((item) => item.clinicId === clinic.id);
   const reviews = store.reviews.filter((item) => doctors.some((doctor) => doctor.id === item.doctorId));
   const [inspectedOpen, setInspectedOpen] = useState(false);
+  const [shareNote, setShareNote] = useState('');
   const favorite = store.favoriteClinicIds.includes(clinic.id);
-  const directionsUrl = useMemo(() => `https://maps.google.com/?q=${encodeURIComponent(clinic.address)}`, [clinic.address]);
+  const directionsUrl = useMemo(
+    () => `https://maps.google.com/?q=${encodeURIComponent(clinic.address)}`,
+    [clinic.address],
+  );
+
+  const handleShare = async () => {
+    const message = `${clinic.name} — ${clinic.address} (${clinic.hours}) on VETLY`;
+    if (Platform.OS === 'web') {
+      setShareNote(`Clinic link ready: ${clinic.name}`);
+      return;
+    }
+    try {
+      await Share.share({ message });
+    } catch {
+      setShareNote(`Clinic link ready: ${clinic.name}`);
+    }
+  };
 
   return (
-    <ScreenShell noPadding>
+    <ScreenShell noPadding rtl={store.isRTL}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.headerButton} accessibilityRole="button"><Icon name="ChevronLeft" size={22} flipInRTL /></Pressable>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Icon name="ChevronLeft" size={22} flipInRTL />
+        </Pressable>
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => store.toggleFavoriteClinic(clinic.id)} style={styles.headerButton} accessibilityRole="button"><Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} /></Pressable>
-        <Pressable onPress={() => void Share.share({ message: `${clinic.name} - ${clinic.address} - VETLY` })} style={styles.headerButton} accessibilityRole="button"><Icon name="Share2" size={22} /></Pressable>
+        <Pressable
+          onPress={() => store.toggleFavoriteClinic(clinic.id)}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel="Favorite clinic"
+        >
+          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} />
+        </Pressable>
+        <Pressable
+          onPress={() => void handleShare()}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel="Share clinic"
+        >
+          <Icon name="Share2" size={22} />
+        </Pressable>
       </View>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.hero}><ImageFrame uri={clinic.imageUrl} style={styles.heroImage} /><View style={styles.heroOverlay}><StatusBadge label={clinic.status} /></View></View>
-        <AppText style={typography.largeSection}>{clinic.name}</AppText>
-        {clinic.inspected ? <Pressable onPress={() => setInspectedOpen(true)} style={styles.inspected}><StatusBadge label="Clinic Inspected" /></Pressable> : null}
 
-        <View style={styles.details}>
-          <View style={styles.detailRow}><Icon name="MapPin" size={18} color={colors.text.secondary} /><AppText style={{ ...typography.body, flex: 1 }}>{clinic.address}</AppText><AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{clinic.distance}</AppText></View>
-          <View style={styles.detailRow}><Icon name="Clock" size={18} color={colors.text.secondary} /><AppText style={{ ...typography.body, flex: 1 }}>{clinic.hours}</AppText><StatusBadge label={clinic.status} /></View>
-          <Pressable style={styles.detailRow} onPress={() => void Linking.openURL(`tel:${clinic.phone.replace(/\s/g, '')}`)}><Icon name="Phone" size={18} color={colors.text.secondary} /><AppText style={{ ...typography.body, flex: 1, color: colors.brand.primary }}>{clinic.phone}</AppText></Pressable>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        {shareNote ? (
+          <View style={styles.shareBanner}>
+            <Icon name="CheckCircle2" size={16} color={colors.status.success} />
+            <AppText style={{ ...typography.chip, color: colors.status.success, flex: 1 }}>{shareNote}</AppText>
+          </View>
+        ) : null}
+
+        <View style={styles.hero}>
+          <ImageFrame uri={clinic.imageUrl} style={styles.heroImage} />
+          <View style={styles.heroOverlay}>
+            <StatusBadge label={clinic.status} />
+          </View>
         </View>
 
-        <View style={styles.section}><AppText style={typography.section}>Services</AppText><View style={styles.chips}>{clinic.services.map((service) => <View key={service} style={styles.chip}><AppText style={typography.supportMedium}>{service}</AppText></View>)}</View></View>
-        <View style={styles.section}><AppText style={typography.section}>Accepted Animals</AppText><View style={styles.chips}>{clinic.acceptedAnimals.map((animal) => <View key={animal} style={styles.chip}><AppText style={typography.supportMedium}>{animal}</AppText></View>)}</View></View>
+        <View style={{ gap: spacing.xs }}>
+          <AppText style={typography.largeSection}>{clinic.name}</AppText>
+          <View style={styles.ratingRow}>
+            <Icon name="Star" size={16} color={colors.status.warning} />
+            <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
+            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+              ({clinic.reviews} reviews) · {clinic.distance}
+            </AppText>
+          </View>
+          {clinic.inspected ? (
+            <Pressable
+              onPress={() => setInspectedOpen(true)}
+              style={styles.inspected}
+              accessibilityRole="button"
+              accessibilityLabel="Clinic inspection details"
+            >
+              <StatusBadge label="Clinic Inspected" />
+            </Pressable>
+          ) : null}
+        </View>
 
-        <View style={styles.section}><AppText style={typography.section}>Clinic Veterinarians</AppText>{doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} favorite={store.favoriteDoctorIds.includes(doctor.id)} onToggleFavorite={() => store.toggleFavoriteDoctor(doctor.id)} onViewProfile={() => router.push(`/discovery/doctor/${doctor.id}`)} onBookAppointment={() => router.push(`/booking/new?doctorId=${doctor.id}`)} />)}</View>
+        <View style={styles.details}>
+          <View style={styles.detailRow}>
+            <Icon name="MapPin" size={18} color={colors.text.secondary} />
+            <AppText style={{ ...typography.body, flex: 1 }}>{clinic.address}</AppText>
+            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{clinic.distance}</AppText>
+          </View>
+          <View style={styles.detailRow}>
+            <Icon name="Clock" size={18} color={colors.text.secondary} />
+            <AppText style={{ ...typography.body, flex: 1 }}>{clinic.hours}</AppText>
+            <StatusBadge label={clinic.status} />
+          </View>
+          <Pressable
+            style={[styles.detailRow, { borderBottomWidth: 0 }]}
+            accessibilityRole="button"
+            onPress={() => void Linking.openURL(`tel:${clinic.phone.replace(/\s/g, '')}`)}
+          >
+            <Icon name="Phone" size={18} color={colors.brand.primary} />
+            <AppText style={{ ...typography.bodyMedium, flex: 1, color: colors.brand.primary }}>{clinic.phone}</AppText>
+          </Pressable>
+        </View>
 
-        <View style={styles.sectionHeader}><AppText style={typography.section}>Reviews</AppText><AppText style={{ ...typography.supportMedium, color: colors.text.secondary }}>{clinic.rating.toFixed(1)} · {clinic.reviews} reviews</AppText></View>
-        {reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
+        <View style={styles.section}>
+          <AppText style={typography.section}>Clinic Gallery</AppText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryRow}>
+            {[clinic.imageUrl, ...GALLERY_FALLBACKS.filter((u) => u !== clinic.imageUrl)].map((uri, i) => (
+              <ImageFrame key={`${uri}-${i}`} uri={uri} style={styles.galleryImg} />
+            ))}
+          </ScrollView>
+        </View>
 
-        <View style={styles.section}><AppText style={typography.section}>Location</AppText><MobileMapPreview clinics={[clinic]} selectedClinicId={clinic.id} height={220} /><Pressable style={styles.directions} onPress={() => void Linking.openURL(directionsUrl)} accessibilityRole="button"><Icon name="MapPin" size={20} color={colors.text.inverse} /><AppText style={{ ...typography.bodyMedium, color: colors.text.inverse }}>Directions</AppText></Pressable></View>
+        <View style={styles.section}>
+          <AppText style={typography.section}>Services</AppText>
+          <View style={styles.chips}>
+            {clinic.services.map((service) => (
+              <View key={service} style={styles.chip}>
+                <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{service}</AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <AppText style={typography.section}>Accepted Animals</AppText>
+          <View style={styles.chips}>
+            {clinic.acceptedAnimals.map((animal) => (
+              <View key={animal} style={styles.animalChip}>
+                <AppText style={typography.supportMedium}>{animal}</AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <AppText style={typography.section}>Clinic Veterinarians</AppText>
+          {doctors.map((doctor) => (
+            <DoctorCard
+              key={doctor.id}
+              doctor={doctor}
+              favorite={store.favoriteDoctorIds.includes(doctor.id)}
+              onToggleFavorite={() => store.toggleFavoriteDoctor(doctor.id)}
+              onViewProfile={() => router.push(`/discovery/doctor/${doctor.id}`)}
+              onBookAppointment={() => router.push(`/booking/new?doctorId=${doctor.id}`)}
+            />
+          ))}
+        </View>
+
+        {reviews.length ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <AppText style={typography.section}>Reviews</AppText>
+              <AppText style={{ ...typography.supportMedium, color: colors.text.secondary }}>
+                {clinic.rating.toFixed(1)} · {clinic.reviews} reviews
+              </AppText>
+            </View>
+            {reviews.map((review) => (
+              <ReviewCard key={review.id} review={review} />
+            ))}
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <AppText style={typography.section}>Location & Directions</AppText>
+          <MobileMapPreview clinics={[clinic]} selectedClinicId={clinic.id} height={220} />
+          <Pressable
+            style={styles.directions}
+            onPress={() => void Linking.openURL(directionsUrl)}
+            accessibilityRole="button"
+          >
+            <Icon name="MapPin" size={20} color={colors.text.inverse} />
+            <AppText style={{ ...typography.bodyMedium, color: colors.text.inverse }}>Get Directions</AppText>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <BottomSheet visible={inspectedOpen} onClose={() => setInspectedOpen(false)} title="Clinic Inspected">
-        <View style={styles.sheetRow}><Icon name="ShieldCheck" size={28} color={colors.status.success} /><View style={{ flex: 1 }}><AppText style={typography.cardTitle}>{clinic.name}</AppText><AppText style={{ ...typography.support, color: colors.text.secondary }}>Inspection completed {clinic.inspectionDate}</AppText></View></View>
-        <AppText style={{ ...typography.body, color: colors.text.secondary }}>Inspected clinic · Address and facilities verified</AppText>
+        <View style={styles.sheetRow}>
+          <Icon name="ShieldCheck" size={28} color={colors.status.success} />
+          <View style={{ flex: 1 }}>
+            <AppText style={typography.cardTitle}>{clinic.name}</AppText>
+            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+              Inspection completed {clinic.inspectionDate}
+            </AppText>
+          </View>
+        </View>
+        <AppText style={{ ...typography.body, color: colors.text.secondary, marginTop: spacing.sm }}>
+          Physical clinic address, sterilization protocols, and animal-handling facilities verified by VETLY.
+        </AppText>
       </BottomSheet>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { height: 68, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border.subtle, backgroundColor: colors.surface.card },
+  header: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+  },
   headerButton: { width: layout.minTouchTarget, height: layout.minTouchTarget, alignItems: 'center', justifyContent: 'center' },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
-  hero: { height: 220, position: 'relative' },
-  heroImage: { width: '100%', height: 220, borderRadius: radii.card },
+  shareBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.status.successBg,
+    borderRadius: radii.input,
+    padding: spacing.md,
+  },
+  hero: { height: 210, position: 'relative' },
+  heroImage: { width: '100%', height: 210, borderRadius: radii.card },
   heroOverlay: { position: 'absolute', left: spacing.md, top: spacing.md },
-  inspected: { alignSelf: 'flex-start' },
-  details: { borderRadius: radii.card, borderWidth: 1, borderColor: colors.border.subtle, backgroundColor: colors.surface.card, paddingHorizontal: spacing.lg },
-  detailRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border.subtle },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  inspected: { alignSelf: 'flex-start', marginTop: 2 },
+  details: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+    paddingHorizontal: spacing.lg,
+  },
+  detailRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.subtle,
+  },
+  galleryRow: { gap: spacing.sm },
+  galleryImg: { width: 150, height: 100, borderRadius: radii.input },
   section: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { minHeight: 44, justifyContent: 'center', borderRadius: radii.full, backgroundColor: colors.brand.lavenderSoft, paddingHorizontal: spacing.md },
-  directions: { minHeight: layout.minTouchTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radii.chip, backgroundColor: colors.brand.primary },
+  chip: {
+    minHeight: 38,
+    justifyContent: 'center',
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.lavenderSoft,
+    paddingHorizontal: spacing.md,
+  },
+  animalChip: {
+    minHeight: 38,
+    justifyContent: 'center',
+    borderRadius: radii.chip,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+    paddingHorizontal: spacing.md,
+  },
+  directions: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: radii.input,
+    backgroundColor: colors.brand.primary,
+  },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

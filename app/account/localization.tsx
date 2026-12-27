@@ -374,12 +374,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.md,
     borderRadius: radii.input,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
     backgroundColor: colors.surface.bg,
   },
   langOptionActive: {
-    borderColor: colors.brand.primary,
     backgroundColor: colors.brand.lavenderSoft,
   },
   previewBox: {
