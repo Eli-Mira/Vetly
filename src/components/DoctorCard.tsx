@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Doctor } from '@/data/canonical-dataset';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { PrimaryButton, SecondaryButton } from './Buttons';
 import { Icon } from './Icon';
+import { AnimatedHeartButton } from './Motion';
 import { StatusBadge } from './StatusBadge';
 import { AppText, Avatar, Divider, initialsFromName } from './shared';
 
@@ -33,19 +34,12 @@ export function DoctorCard({
           </AppText>
         </View>
         {onToggleFavorite ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
-            onPress={onToggleFavorite}
-            style={styles.favorite}
-          >
-            <Icon name="Heart" color={favorite ? colors.status.error : colors.text.secondary} />
-          </Pressable>
+          <AnimatedHeartButton active={favorite} onPress={onToggleFavorite} />
         ) : null}
       </View>
       <View style={styles.rating}>
-        <Icon name="Star" size={16} color={colors.status.warning} />
-        <AppText style={{ ...typography.supportMedium }}>{doctor.rating.toFixed(1)}</AppText>
+        <Icon name="Star" size={16} color={colors.accent.amber} filled />
+        <AppText style={typography.supportMedium}>{doctor.rating.toFixed(1)}</AppText>
         <AppText style={{ ...typography.support, color: colors.text.secondary }}>
           ({doctor.reviews} reviews)
         </AppText>
@@ -67,8 +61,12 @@ export function DoctorCard({
       </View>
       <Divider />
       <View style={styles.actions}>
-        <SecondaryButton label="View Profile" onPress={onViewProfile} fullWidth />
-        <PrimaryButton label="Book Appointment" onPress={onBookAppointment} fullWidth />
+        <View style={styles.actionSlot}>
+          <SecondaryButton label="View Profile" onPress={onViewProfile} fullWidth />
+        </View>
+        <View style={styles.actionSlot}>
+          <PrimaryButton label="Book Visit" onPress={onBookAppointment} fullWidth />
+        </View>
       </View>
     </View>
   );
@@ -84,16 +82,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  identity: { flex: 1, gap: spacing.xs },
-  favorite: {
-    width: layout.minTouchTarget,
-    height: layout.minTouchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  identity: { flex: 1, minWidth: 0, gap: spacing.xs },
   rating: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   detail: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   fee: { ...typography.bodyMedium, color: colors.text.primary },
   next: { gap: spacing.xs },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  actions: { flexDirection: 'row', gap: 10, width: '100%' },
+  actionSlot: { flex: 1, minWidth: 0 },
 });

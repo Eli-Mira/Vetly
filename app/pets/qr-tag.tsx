@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   AppText,
@@ -37,6 +37,7 @@ export default function QrTagScreen() {
   const [downloadConfirmOpen, setDownloadConfirmOpen] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState<'SVG' | 'PDF'>('PDF');
   const [walletConfirmOpen, setWalletConfirmOpen] = useState(false);
+  const [relayChannel, setRelayChannel] = useState<'call' | 'whatsapp' | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
 
   const preferredClinic = useMemo(() => {
@@ -66,19 +67,14 @@ export default function QrTagScreen() {
     return 'No known allergies · Microchipped & Vaccinated';
   }, [pet, activeMeds]);
 
-  const tagUrl = pet ? `https://vetly.app/tag/${pet.id}` : 'https://vetly.app/tag';
+  const opaqueTagId = pet ? store.petQrTagMap[pet.id] : undefined;
+  const tagUrl = pet ? store.getPetQrTagUrl(pet.id) : 'https://vetly.app/t/preview';
+  const tagShortBadge = opaqueTagId ? `TAG-${opaqueTagId.slice(0, 6).toUpperCase()}` : 'VETLY TAG';
   const maskedPhone = maskPhone(store.user.phone);
 
+  // Strictly privacy-masked relay preview — never passes raw owner phone into tel:/wa.me URLs
   const handleTriggerContact = (channel: 'call' | 'whatsapp') => {
-    const digits = store.user.phone.replace(/[^\d+]/g, '');
-    if (channel === 'call') {
-      setActionBanner(`Masked relay ready for ${maskedPhone}. Direct owner call initiated.`);
-      void Linking.openURL(`tel:${digits}`).catch(() => undefined);
-      return;
-    }
-    const waDigits = digits.replace(/^\+/, '');
-    setActionBanner(`Masked WhatsApp relay opened for ${maskedPhone} (finder alert).`);
-    void Linking.openURL(`https://wa.me/${waDigits}`).catch(() => undefined);
+    setRelayChannel(channel);
   };
 
   return (
@@ -238,7 +234,7 @@ export default function QrTagScreen() {
                   <Icon name="AlertTriangle" size={18} color={colors.status.warning} />
                   <View style={{ flex: 1 }}>
                     <AppText style={{ ...typography.chip, color: colors.status.warning, fontWeight: '700' }}>
-                      CRITICAL MEDICAL & ALLERGY ALERT
+                      CRITICAL MEDICAL &amp; ALLERGY ALERT
                     </AppText>
                     <AppText style={{ ...typography.supportMedium, color: colors.text.primary }}>
                       {criticalAlertText}
@@ -246,16 +242,16 @@ export default function QrTagScreen() {
                   </View>
                 </View>
 
-                {/* Masked Call Owner / WhatsApp Owner */}
+                {/* Masked Relay Actions — never reveals raw phone number */}
                 <View style={styles.finderActions}>
                   <PrimaryButton
-                    label={`Call Owner (${maskedPhone})`}
+                    label={`Call Owner via Relay (${maskedPhone})`}
                     leftIcon="Phone"
                     onPress={() => handleTriggerContact('call')}
                     fullWidth
                   />
                   <SecondaryButton
-                    label={`WhatsApp Owner (${maskedPhone})`}
+                    label={`WhatsApp Relay (${maskedPhone})`}
                     leftIcon="Share2"
                     onPress={() => handleTriggerContact('whatsapp')}
                     fullWidth
@@ -295,7 +291,7 @@ export default function QrTagScreen() {
                     </View>
                     <View style={styles.tagIdPill}>
                       <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                        {pet.id.toUpperCase()}
+                        {tagShortBadge}
                       </AppText>
                     </View>
                   </View>
@@ -310,7 +306,7 @@ export default function QrTagScreen() {
                       {pet.name} · VETLY ID
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      Scan to view medical alerts & reach owner
+                      Scan to view medical alerts &amp; reach owner safely
                     </AppText>
                   </View>
 
@@ -351,7 +347,7 @@ export default function QrTagScreen() {
                   <View style={styles.walletCardBanner}>
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <AppText style={{ ...typography.chip, color: colors.brand.lavender, fontWeight: '600' }}>
-                        APPLE & GOOGLE WALLET PASS
+                        APPLE &amp; GOOGLE WALLET PASS
                       </AppText>
                       <AppText style={{ ...typography.cardTitle, color: colors.text.inverse }}>
                         {pet.name} · Emergency ID Card
@@ -418,9 +414,31 @@ export default function QrTagScreen() {
       </ScrollView>
 
       <ConfirmationModal
+        visible={relayChannel !== null}
+        title={
+          relayChannel === 'whatsapp'
+            ? 'Privacy-Masked WhatsApp Relay'
+            : 'Privacy-Masked Call Relay'
+        }
+        message={`In Finder Preview, VETLY bridges ${
+          relayChannel === 'whatsapp' ? 'WhatsApp alerts' : 'calls'
+        } through a masked relay to ${maskedPhone}. Your real phone number is never exposed to anyone scanning ${pet?.name ?? 'your pet'}'s collar tag.`}
+        confirmLabel="Confirm Masked Relay"
+        cancelLabel="Close"
+        onConfirm={() => {
+          const modeLabel = relayChannel === 'whatsapp' ? 'WhatsApp' : 'Call';
+          setRelayChannel(null);
+          setActionBanner(
+            `Privacy-masked ${modeLabel} relay verified for ${maskedPhone} (raw phone stays hidden).`,
+          );
+        }}
+        onCancel={() => setRelayChannel(null)}
+      />
+
+      <ConfirmationModal
         visible={downloadConfirmOpen}
         title={`Download ${downloadFormat} Collar Tag`}
-        message={`Printable ${downloadFormat} tag for ${pet?.name ?? 'your pet'} is ready with high-contrast QR (${tagUrl}) and emergency instructions.`}
+        message={`Printable ${downloadFormat} tag for ${pet?.name ?? 'your pet'} is ready with high-contrast opaque QR (${tagUrl}) and emergency instructions.`}
         confirmLabel={`Confirm ${downloadFormat} Download`}
         cancelLabel="Cancel"
         onConfirm={() => {

@@ -1,0 +1,240 @@
+rules:
+  - id: vetly-no-hardcoded-demo-auth-session
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Hardcoded or demo auth session token detected. Mint short-lived JWTs
+      through the backend authentication provider (Supabase Auth) and never
+      persist static demo tokens in client code.
+    patterns:
+      - pattern-either:
+          - pattern: setAuthToken("...")
+          - pattern: setAuthToken('...')
+          - pattern: SecureStore.setItemAsync($KEY, "...")
+          - pattern: SecureStore.setItemAsync($KEY, '...')
+      - pattern-not: setAuthToken("")
+      - pattern-not: setAuthToken('')
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+        - "CWE-287: Improper Authentication"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+
+  - id: vetly-no-hardcoded-demo-session-literal
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Static demo session literal detected (e.g. vetly-demo-session). Remove
+      demo auth shortcuts before shipping production builds.
+    pattern-regex: "['\"`](vetly-demo-session|demo-auth-token|fake-session-token|mock-jwt-token)['\"`]"
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+
+  - id: vetly-no-static-default-pin
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Static or hardcoded default PIN detected (including '4820'). Generate
+      access PINs on demand using a cryptographically secure RNG (expo-crypto)
+      or require explicit user input with an empty initial state.
+    pattern-either:
+      - pattern: useState("4820")
+      - pattern: useState('4820')
+      - patterns:
+          - pattern-either:
+              - pattern: const [$PIN, $SET] = useState($VAL)
+              - pattern: const $PIN = $VAL
+              - pattern: let $PIN = $VAL
+          - metavariable-regex:
+              metavariable: $PIN
+              regex: "(?i)^(pin|pinCode|accessPin|defaultPin|transferPin)$"
+          - metavariable-regex:
+              metavariable: $VAL
+              regex: "^['\"`][0-9]{4,8}['\"`]$"
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+        - "CWE-521: Weak Password Requirements"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+
+  - id: vetly-no-predictable-share-guest-url
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Predictable entropy (Date.now() or Math.random()) used to construct a
+      Vet Transfer share URL or Temporary Sitter guest-pass URL. Generate
+      >=128-bit cryptographically random tokens via expo-crypto / Web Crypto
+      and store only SHA-256 token hashes server-side.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: "`...${Date.now()}...`"
+              - pattern: "`...${Math.random(...)}...`"
+          - pattern-regex: "(handoff|guest|share|transfer|tag)"
+      - patterns:
+          - pattern-either:
+              - pattern: "{ shareUrl: $EXPR }"
+              - pattern: "{ guestPassUrl: $EXPR }"
+              - pattern: "$OBJ.shareUrl = $EXPR"
+              - pattern: "$OBJ.guestPassUrl = $EXPR"
+          - metavariable-regex:
+              metavariable: $EXPR
+              regex: "(Date\\.now|Math\\.random)"
+      - patterns:
+          - pattern: Math.random()
+    paths:
+      include:
+        - "src/store/**"
+        - "src/domain/**"
+        - "app/pets/**"
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-330: Use of Insufficiently Random Values"
+        - "CWE-340: Generation of Predictable Numbers or Identifiers"
+      owasp:
+        - "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+
+  - id: vetly-no-asyncstorage-auth-token-write
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Auth tokens, session secrets, or JWTs must never be written to
+      AsyncStorage (unencrypted plaintext storage). Route all auth credentials
+      exclusively through src/store/secure-auth.ts (expo-secure-store).
+    patterns:
+      - pattern-either:
+          - pattern: AsyncStorage.setItem($KEY, ...)
+          - pattern: AsyncStorage.mergeItem($KEY, ...)
+          - pattern: AsyncStorage.multiSet([..., [$KEY, ...], ...])
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: "(?i)(token|auth|session|jwt|refresh|secret|credential|bearer|access_key)"
+    paths:
+      exclude:
+        - "src/store/secure-auth.ts"
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-922: Insecure Storage of Sensitive Information"
+        - "CWE-312: Cleartext Storage of Sensitive Information"
+      owasp:
+        - "M9:2024 - Insecure Data Storage"
+      confidence: HIGH
+
+  - id: vetly-no-raw-phone-in-finder-view
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Raw owner phone exposure via tel: or wa.me/ inside a Smart QR Tag /
+      Finder view. Finder scans must route through a server-side masked relay
+      endpoint so strangers never receive the owner's raw phone number.
+    pattern-either:
+      - patterns:
+          - pattern: Linking.openURL($URL)
+          - metavariable-regex:
+              metavariable: $URL
+              regex: "(?i)(tel:|wa\\.me/)"
+      - pattern-regex: "Linking\\.openURL\\([^)]*(`tel:|'tel:|\"tel:|wa\\.me/)"
+    paths:
+      include:
+        - "**/qr-tag*"
+        - "**/*finder*"
+        - "**/*Finder*"
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor"
+        - "CWE-359: Exposure of Private Personal Information to an Unauthorized Actor"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+
+  - id: vetly-no-unvalidated-ai-router-push
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Unvalidated dynamic route passed to expo-router from AI assistant output.
+      Validate AI-generated navigation targets with isSafeInternalRoute(...) or
+      an explicit static route allowlist helper before calling router.push or
+      router.replace.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: router.push($ROUTE)
+              - pattern: router.replace($ROUTE)
+              - pattern: router.navigate($ROUTE)
+          - pattern-not: router.push("...")
+          - pattern-not: router.push('...')
+          - pattern-not: router.replace("...")
+          - pattern-not: router.replace('...')
+          - pattern-not: router.navigate("...")
+          - pattern-not: router.navigate('...')
+          - pattern-not: router.push(resolveSafeVetlyRoute(...))
+          - pattern-not: router.replace(resolveSafeVetlyRoute(...))
+          - pattern-not: router.navigate(resolveSafeVetlyRoute(...))
+          - pattern-not: router.push(validateVetlyRoute(...))
+          - pattern-not: router.replace(validateVetlyRoute(...))
+          - pattern-not: router.navigate(validateVetlyRoute(...))
+          - pattern-not-inside: |
+              if (isSafeInternalRoute($R)) {
+                ...
+              }
+          - pattern-not-inside: |
+              const $T = isSafeInternalRoute($R) ? $R : $FALLBACK;
+              ...
+      - patterns:
+          - pattern-either:
+              - pattern: router.push($CARD.actionRoute as $T)
+              - pattern: router.replace($CARD.actionRoute as $T)
+          - pattern-not-inside: |
+              if (isSafeInternalRoute($R)) {
+                ...
+              }
+    paths:
+      include:
+        - "app/ai/**"
+        - "src/domain/ai-assistant.*"
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+        - "CWE-20: Improper Input Validation"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH

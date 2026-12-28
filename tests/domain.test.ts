@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('expo-crypto', () => ({
+  getRandomBytes: (len: number) => new Uint8Array(randomBytes(len)),
+}));
 import {
   CANONICAL_CLINICS,
   CANONICAL_DOCTORS,

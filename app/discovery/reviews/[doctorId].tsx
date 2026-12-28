@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
+  AnimatedStarRating,
   AppText,
   BottomSheet,
   EmptyErrorState,
+  FadeSlideIn,
   Icon,
   InputField,
   PrimaryButton,
@@ -17,6 +19,8 @@ import { canReviewDoctor } from '@/domain/booking';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
+const AMBER = '#FF9F1C';
+const EMERALD = '#10B981';
 const ANIMAL_TYPES: AnimalType[] = ['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster', 'Other'];
 
 export default function DoctorReviewsScreen() {
@@ -116,57 +120,55 @@ export default function DoctorReviewsScreen() {
   return (
     <ScreenShell noPadding rtl={store.isRTL} header={header}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.summaryCard}>
-          <View style={styles.scoreRow}>
-            <View style={styles.scoreBlock}>
-              <AppText style={styles.bigScore}>{doctor.rating.toFixed(1)}</AppText>
-              <View style={styles.starsRow}>
-                {Array.from({ length: 5 }, (_, idx) => (
-                  <Icon
-                    key={idx}
-                    name="Star"
-                    size={16}
-                    color={idx < Math.round(doctor.rating) ? colors.status.warning : colors.border.subtle}
-                  />
+        <FadeSlideIn delay={0}>
+          <View style={styles.summaryCard}>
+            <View style={styles.scoreRow}>
+              <View style={styles.scoreBlock}>
+                <AppText style={styles.bigScore}>{doctor.rating.toFixed(1)}</AppText>
+                <AnimatedStarRating
+                  rating={doctor.rating}
+                  size={16}
+                  gap={2}
+                  accessibilityLabel={`${doctor.rating.toFixed(1)} out of 5 stars`}
+                />
+                <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                  {doctor.reviews} clinic ratings
+                </AppText>
+              </View>
+
+              <View style={styles.barsCol}>
+                {breakdown.map((row) => (
+                  <View key={row.stars} style={styles.barRow}>
+                    <View style={styles.barLabel}>
+                      <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                        {row.stars}
+                      </AppText>
+                      <Icon name="Star" size={12} color={AMBER} filled />
+                    </View>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          { width: `${row.pct}%` },
+                        ]}
+                      />
+                    </View>
+                    <AppText style={{ ...typography.chip, width: 24, textAlign: 'right', color: colors.text.secondary }}>
+                      {row.count}
+                    </AppText>
+                  </View>
                 ))}
               </View>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {doctor.reviews} clinic ratings
-              </AppText>
             </View>
 
-            <View style={styles.barsCol}>
-              {breakdown.map((row) => (
-                <View key={row.stars} style={styles.barRow}>
-                  <View style={styles.barLabel}>
-                    <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      {row.stars}
-                    </AppText>
-                    <Icon name="Star" size={12} color={colors.status.warning} />
-                  </View>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        { width: `${row.pct}%` },
-                      ]}
-                    />
-                  </View>
-                  <AppText style={{ ...typography.chip, width: 24, textAlign: 'right', color: colors.text.secondary }}>
-                    {row.count}
-                  </AppText>
-                </View>
-              ))}
-            </View>
+            <TrustBadge label="Visit-Verified" />
           </View>
-
-          <TrustBadge label="Visit-Verified" />
-        </View>
+        </FadeSlideIn>
 
         {submittedBanner ? (
           <View style={styles.successBanner}>
-            <Icon name="CheckCircle2" size={18} color={colors.status.success} />
-            <AppText style={{ ...typography.supportMedium, color: colors.status.success, flex: 1 }}>
+            <Icon name="CheckCircle2" size={18} color={EMERALD} />
+            <AppText style={{ ...typography.supportMedium, color: EMERALD, flex: 1 }}>
               Thank you! Your Visit-Verified review is now live.
             </AppText>
           </View>
@@ -207,8 +209,10 @@ export default function DoctorReviewsScreen() {
             description="Completed clinic visits will unlock Visit-Verified reviews for this veterinarian."
           />
         ) : (
-          doctorReviews.map((review) => (
-            <ReviewCard key={review.id} review={review} />
+          doctorReviews.map((review, index) => (
+            <FadeSlideIn key={review.id} delay={Math.min(index * 40, 200)}>
+              <ReviewCard review={review} />
+            </FadeSlideIn>
           ))
         )}
       </ScrollView>
@@ -226,28 +230,20 @@ export default function DoctorReviewsScreen() {
         }
       >
         <View style={styles.sheetSection}>
-          <AppText style={typography.supportMedium}>Overall Rating</AppText>
-          <View style={styles.starPicker}>
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityLabel={`${value} stars`}
-                accessibilityState={{ selected: rating === value }}
-                onPress={() => setRating(value)}
-                style={[
-                  styles.starBtn,
-                  value <= rating && styles.starBtnActive,
-                ]}
-              >
-                <Icon
-                  name="Star"
-                  size={24}
-                  color={value <= rating ? colors.status.warning : colors.text.secondary}
-                />
-              </Pressable>
-            ))}
+          <View style={styles.ratingHeaderRow}>
+            <AppText style={typography.supportMedium}>Overall Rating</AppText>
+            <AppText style={{ ...typography.supportMedium, color: AMBER }}>
+              {rating} / 5
+            </AppText>
           </View>
+          <AnimatedStarRating
+            rating={rating}
+            size={30}
+            interactive
+            onSelect={setRating}
+            gap={6}
+            accessibilityLabel={`Select rating, currently ${rating} out of 5 stars`}
+          />
         </View>
 
         <View style={styles.sheetSection}>
@@ -332,17 +328,13 @@ const styles = StyleSheet.create({
   scoreBlock: {
     alignItems: 'center',
     gap: spacing.xs,
-    minWidth: 96,
+    minWidth: 100,
   },
   bigScore: {
     fontSize: 36,
     lineHeight: 42,
     fontWeight: '700',
     color: colors.text.primary,
-  },
-  starsRow: {
-    flexDirection: 'row',
-    gap: 2,
   },
   barsCol: {
     flex: 1,
@@ -369,7 +361,7 @@ const styles = StyleSheet.create({
   barFill: {
     height: 8,
     borderRadius: radii.full,
-    backgroundColor: colors.status.warning,
+    backgroundColor: AMBER,
   },
   gateBanner: {
     flexDirection: 'row',
@@ -385,7 +377,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radii.card,
-    backgroundColor: colors.status.successBg,
+    backgroundColor: '#ECFDF5',
   },
   listHeader: {
     flexDirection: 'row',
@@ -395,23 +387,10 @@ const styles = StyleSheet.create({
   sheetSection: {
     gap: spacing.sm,
   },
-  starPicker: {
+  ratingHeaderRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  starBtn: {
-    width: layout.minTouchTarget,
-    height: layout.minTouchTarget,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.chip,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    backgroundColor: colors.surface.card,
-  },
-  starBtnActive: {
-    borderColor: colors.status.warning,
-    backgroundColor: colors.status.warningBg,
+    justifyContent: 'space-between',
   },
   petTypesWrap: {
     flexDirection: 'row',

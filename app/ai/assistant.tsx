@@ -20,6 +20,7 @@ import {
   type AiTriageCard,
   type TriageSeverity,
 } from '@/domain/ai-assistant';
+import { isSafeInternalRoute, MAX_USER_PROMPT_LENGTH } from '@/domain/ai-guardrails';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -49,6 +50,7 @@ function compactAgeLabel(age: string) {
 export default function AiAssistantScreen() {
   const { petId } = useLocalSearchParams<{ petId?: string }>();
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
   const [selectedPetId, setSelectedPetId] = useState<string>(petId ?? store.pets[0]?.id ?? '');
   const pet: PetProfile | undefined = useMemo(
     () => store.pets.find((p) => p.id === selectedPetId) ?? store.pets[0],
@@ -70,17 +72,30 @@ export default function AiAssistantScreen() {
 
   const starterChips = useMemo(() => {
     const name = pet?.name ?? 'Max';
+    if (isAr) {
+      return [
+        { id: 'symptom', label: `فحص عرض سريع لـ ${name}`, prompt: `أشعر بقلق على ${name}: قيء خفيف أو خمول` },
+        { id: 'explain', label: 'شرح تحليل أو سجل تطعيم', prompt: `اشرح آخر سجل طبي أو تطعيم لـ ${name}`, attachFirst: true },
+        { id: 'food', label: `هل الطعام ده آمن لـ ${name}؟`, prompt: `هل العنب أو الشوكولاتة أو الفراخ آمنة لـ ${name}؟` },
+        { id: 'plan', label: 'خطة رعاية يومية وتطعيمات', prompt: `جهز خطة رعاية يومية وتطعيمات لـ ${name}` },
+      ];
+    }
     return [
       { id: 'symptom', label: 'Check a Symptom (Urgency Triage)', prompt: `Check a symptom for ${name}: mild vomiting or lethargy` },
-      { id: 'explain', label: 'Explain a Lab Report or Prescription', prompt: `Explain ${name}'s latest lab report or vaccine record`, attachFirst: true },
+      { id: 'explain', label: 'Explain a Lab Report or Vaccine Record', prompt: `Explain ${name}'s latest lab report or vaccine record`, attachFirst: true },
       { id: 'food', label: `Is This Food Safe for ${name}?`, prompt: `Is this food safe for ${name}? (grapes, chocolate, or chicken)` },
       { id: 'plan', label: 'Build a Daily Care & Vaccine Plan', prompt: `Build a daily care & vaccine plan for ${name}` },
     ];
-  }, [pet?.name]);
+  }, [pet?.name, isAr]);
+
+  const handleSafeNavigate = (route: string) => {
+    const target = isSafeInternalRoute(route) ? route : '/booking/new?doctorId=doc-1';
+    router.push(target as Href);
+  };
 
   const handleSendPrompt = (promptText: string, recordOverride?: MedicalRecord) => {
     if (!pet) return;
-    const clean = promptText.trim();
+    const clean = promptText.trim().slice(0, MAX_USER_PROMPT_LENGTH);
     const recordToUse = recordOverride ?? attachedRecord;
     if (!clean && !recordToUse) return;
 
@@ -141,7 +156,7 @@ export default function AiAssistantScreen() {
         {card.redFlags.length > 0 ? (
           <View style={styles.redFlagBox}>
             <AppText style={{ ...typography.chip, color: colors.status.error, fontWeight: '700' }}>
-              Watch for Red Flags
+              {isAr ? 'علامات تستدعي الطوارئ' : 'Watch for Red Flags'}
             </AppText>
             {card.redFlags.map((flag) => (
               <AppText key={flag} style={{ ...typography.chip, color: colors.text.primary }}>
@@ -153,7 +168,7 @@ export default function AiAssistantScreen() {
         <PrimaryButton
           label={card.actionLabel}
           leftIcon={card.severity === 'urgent_er' ? 'MapPin' : 'Calendar'}
-          onPress={() => router.push(card.actionRoute as Href)}
+          onPress={() => handleSafeNavigate(card.actionRoute)}
           fullWidth
         />
       </View>
@@ -180,7 +195,9 @@ export default function AiAssistantScreen() {
 
         <Divider />
 
-        <AppText style={typography.supportMedium}>3 Questions to Ask Your Vet</AppText>
+        <AppText style={typography.supportMedium}>
+          {isAr ? '3 أسئلة جاهزة تسألها لطبيبك البيطري' : '3 Questions to Ask Your Vet'}
+        </AppText>
         <View style={styles.bulletList}>
           {card.questionsForVet.map((q, idx) => (
             <View key={q} style={styles.bulletRow}>
@@ -195,7 +212,15 @@ export default function AiAssistantScreen() {
         </View>
 
         <SecondaryButton
-          label={isSaved ? 'Saved Questions to Next Booking' : 'Save Questions to Next Booking'}
+          label={
+            isSaved
+              ? isAr
+                ? 'تم حفظ الأسئلة لزيارتك القادمة'
+                : 'Saved Questions to Next Booking'
+              : isAr
+                ? 'حفظ الأسئلة لزيارتك القادمة'
+                : 'Save Questions to Next Booking'
+          }
           leftIcon={isSaved ? 'Check' : 'Calendar'}
           success={isSaved}
           onPress={() => {
@@ -207,6 +232,8 @@ export default function AiAssistantScreen() {
       </View>
     );
   };
+
+  const showCharCounter = input.length >= 800;
 
   return (
     <ScreenShell
@@ -241,8 +268,13 @@ export default function AiAssistantScreen() {
             </Pressable>
             <TextInput
               value={input}
-              onChangeText={setInput}
-              placeholder={`Ask about ${pet?.name ?? 'your pet'}...`}
+              onChangeText={(text) => setInput(text.slice(0, MAX_USER_PROMPT_LENGTH))}
+              maxLength={MAX_USER_PROMPT_LENGTH}
+              placeholder={
+                isAr
+                  ? `اسأل عن رعاية ${pet?.name ?? 'حيوانك الأليف'}...`
+                  : `Ask about ${pet?.name ?? 'your pet'}...`
+              }
               placeholderTextColor={colors.text.secondary}
               style={styles.textInput}
               returnKeyType="send"
@@ -262,6 +294,17 @@ export default function AiAssistantScreen() {
               <Icon name="Send" size={18} color={colors.text.inverse} />
             </Pressable>
           </View>
+          {showCharCounter ? (
+            <AppText
+              style={{
+                ...typography.chip,
+                color: input.length >= MAX_USER_PROMPT_LENGTH ? colors.status.warning : colors.text.secondary,
+                alignSelf: 'flex-end',
+              }}
+            >
+              {input.length} / {MAX_USER_PROMPT_LENGTH}
+            </AppText>
+          ) : null}
         </View>
       }
     >
@@ -304,16 +347,18 @@ export default function AiAssistantScreen() {
         >
           <Icon name="RotateCcw" size={16} color={colors.brand.primary} />
           <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-            New Chat
+            {isAr ? 'محادثة جديدة' : 'New Chat'}
           </AppText>
         </Pressable>
       </View>
 
-      {/* Persistent Compact Top Strip */}
+      {/* Protected Shield Top Strip */}
       <View style={styles.disclaimerStrip}>
         <Icon name="ShieldCheck" size={15} color={colors.brand.primary} />
-        <AppText style={{ ...typography.chip, color: colors.text.secondary, flex: 1 }}>
-          AI Pet Care Guide · Not a medical diagnosis or vet consultation.
+        <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600', flex: 1 }}>
+          {isAr
+            ? 'دليل رعاية آمن لحيوانك · للزيارات الفعلية بالعيادات فقط'
+            : 'Protected Pet Care Guide · In-Person Clinics Only'}
         </AppText>
       </View>
 
@@ -322,16 +367,22 @@ export default function AiAssistantScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.chatContent}
       >
-        {/* Starter Chips */}
+        {/* Warm Encouraging Welcome Card + Starter Chips */}
         <View style={styles.starterSection}>
           <View style={styles.introBanner}>
-            <Icon name="Sparkles" size={20} color={colors.brand.primary} />
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                How can I help {pet?.name ?? 'your pet'} today?
+            <View style={styles.welcomeIconWrap}>
+              <Icon name="Heart" size={20} color={colors.brand.primary} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <AppText style={typography.cardTitle}>
+                {isAr
+                  ? `أهلاً بك! برافو على اهتمامك بـ ${pet?.name ?? 'حيوانك الأليف'}`
+                  : `You're doing great looking out for ${pet?.name ?? 'your pet'}!`}
               </AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                Triage guidance, Health Wallet explanations & safe care plans routed to physical clinics.
+                {isAr
+                  ? 'أنا هنا أساعدك بخطوات هادئة وواضحة: فحص أمان الأكل، شرح سجلات المحفظة الصحية، وتوجيهك لأقرب عيادة بيطرية موثقة.'
+                  : 'Ask anything about food safety, Health Wallet records, or everyday care routines—always calmly guided toward trusted in-person clinics.'}
               </AppText>
             </View>
           </View>
@@ -533,6 +584,14 @@ const styles = StyleSheet.create({
     borderColor: colors.border.subtle,
     padding: spacing.lg,
   },
+  welcomeIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   starterGrid: {
     gap: spacing.sm,
   },
@@ -624,7 +683,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border.subtle,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   attachedPill: {
     flexDirection: 'row',

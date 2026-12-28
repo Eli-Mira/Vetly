@@ -75,3 +75,15 @@
 - [x] HarnessXGate Cross-Family Review #1 (Security & Egyptian PDPL Law 151/2020) — exact token key (`vetly.auth.token`), Unsplash non-PII disclosure, and local erasure clarification applied
 - [x] HarnessXGate Cross-Family Review #2 & #3 (RN/Expo RTL, Tab Bar Hit-Area, Accessibility) — RTL inner container mirroring & 60dp tab bar hit-area applied
 - [x] Clean commit & push to `agent/vetly-full-v1-v2` + GitHub PR opened
+
+## v2.1.0 Upgrade — Official Theme, Motion, Security & Free Cloud Stack (`agent/vetly-v2-1-upgrade`)
+- [x] Official VETLY logo (`#4C2CCF`) & Paw Purple (`#4D26E0` 50–900 + Amber `#FF9F1C` + Coral `#FF5A5F` + Emerald `#10B981` + Sky `#0EA5E9`) applied app-wide
+- [x] `PetCard` redesigned with inside-card `View Details`, single solid `Edit`, and `Delete` bar (zero duplicate edit icon) + Android status-bar clearance; `DoctorCard` 50/50 split buttons fixed for zero right-edge overflow
+- [x] App launch circular reveal animation + spring micro-interactions (`Motion.tsx`, `AnimatedHeartButton`, `AnimatedStarRating`, `FadeSlideIn`) + solid filled active tab, favorite heart, star, and edit icons
+- [x] Consistent face-only solid SVG animal icons (`PetAnimalIcon.tsx`) across all 6 pet categories
+- [x] Minimal Language & Region screen + real `@expo-google-fonts/cairo` Arabic typography (`AppText` auto-applies Cairo on Arabic script)
+- [x] Warm, encouraging, unhackable AI Pet Care Guide (`src/domain/ai-guardrails.ts` 6-stage engine: EN/AR/Egyptian/Franco/homoglyph/zero-width/BiDi/Unicode-tag/Base64/Hex/ROT13/URL/HTML/leetspeak/split-token/indirect-injection + output secret/dosage scrubbing + strict internal route allowlist)
+- [x] In-app What's New bottom sheet (`WhatsNewModal.tsx` + `src/data/changelog.ts`) showing concise user summary since previous version + hardened GitHub Releases update check
+- [x] Pre-work & Post-implementation Security Audits (all 10 security skills in `06_SECURITY_HARDENING_AND_AUDITING`) completed; all 6 P1 blockers closed (`expo-crypto` CSPRNG, per-pack salted PIN hashing out of `AsyncStorage`, strict release URL anchoring, PostgreSQL `FORCE RLS` + appointment integrity trigger + `pet_access_role` revoke + read-only `audit_logs`, Android `allowBackup="false"` / `fullBackupContent="false"` / `usesCleartextTraffic="false"` / v2+v3 signing)
+- [x] Free `$0/mo` production deployment blueprint (`docs/FREE_PRODUCTION_STACK.md`), 18-table `FORCE RLS` migration (`supabase/migrations/0001_vetly_production_schema.sql`), automated daily `age`-encrypted R2 backup workflow (`.github/workflows/daily-data-backup.yml`), rolling 7-day local backup snapshots in Settings, and custom Semgrep SAST rulepack (`.semgrep/vetly-rules.yaml`)
+- [x] Fresh verification: `npm run typecheck` (0 err) · `npm test` (**88/88 passed**: 65 adversarial security + 23 domain) · `npm run verify:constraints` (41 routes, 15 official hex tokens, 0 issues) · `npm run build:web` · `npm run e2e:mobile` (27/27 routes + 4 interactive click journeys, 0 errors) · Hermes `.hbc` Android export + Android prebuild verified + live `390×844` visual pixel inspection passed

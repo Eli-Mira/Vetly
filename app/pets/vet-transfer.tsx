@@ -14,7 +14,11 @@ import {
   SecondaryButton,
 } from '@/components';
 import { VetTransferPack } from '@/data/canonical-dataset';
-import { useVetlyStore } from '@/store/vetly-store';
+import {
+  generateOpaqueToken,
+  hashTransferPin,
+  useVetlyStore,
+} from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const TRANSFER_SECTIONS = [
@@ -31,6 +35,8 @@ const EXPIRY_OPTIONS: VetTransferPack['expiresIn'][] = [
   'One-Time View',
 ];
 
+const PIN_LENGTH = 6;
+
 export default function VetTransferScreen() {
   const { petId: initialPetId } = useLocalSearchParams<{ petId?: string }>();
   const store = useVetlyStore();
@@ -43,9 +49,11 @@ export default function VetTransferScreen() {
   const [selectedSections, setSelectedSections] = useState<string[]>([...TRANSFER_SECTIONS]);
   const [expiresIn, setExpiresIn] = useState<VetTransferPack['expiresIn']>('24 Hours');
   const [pinProtected, setPinProtected] = useState(false);
-  const [pinCode, setPinCode] = useState('4820');
+  const [pinCode, setPinCode] = useState('');
+  const [pinError, setPinError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [fallbackToken] = useState(() => generateOpaqueToken(16));
 
   const selectedPet = store.pets.find((p) => p.id === selectedPetId) ?? store.pets[0];
   const petVaccines = store.vaccinations.filter((v) => v.petId === selectedPetId);
@@ -53,6 +61,8 @@ export default function VetTransferScreen() {
   const petMeds = store.reminders.filter(
     (r) => r.petId === selectedPetId && r.category === 'Medication',
   );
+
+  const pinIsValid = !pinProtected || /^\d{6}$/.test(pinCode);
 
   const activePack = useMemo(() => {
     const forPet = [...store.vetTransfers]
@@ -62,15 +72,15 @@ export default function VetTransferScreen() {
       forPet ?? {
         id: 'preview',
         petId: selectedPetId,
-        shareUrl: `https://vetly.app/handoff/${selectedPet?.name.toLowerCase() ?? 'pet'}-9x4k`,
+        shareUrl: `https://vetly.app/handoff/${fallbackToken}`,
         expiresIn,
-        pinProtected,
+        pinProtected: false,
         includedSections: selectedSections,
-        createdAt: '2026-12-26',
+        createdAt: new Date().toISOString().slice(0, 10),
         revoked: false,
       }
     );
-  }, [store.vetTransfers, selectedPetId, selectedPet, expiresIn, pinProtected, selectedSections]);
+  }, [store.vetTransfers, selectedPetId, fallbackToken, expiresIn, selectedSections]);
 
   const toggleSection = (section: string) => {
     setSelectedSections((prev) =>
@@ -83,7 +93,15 @@ export default function VetTransferScreen() {
   };
 
   const handleGeneratePack = () => {
-    store.createVetTransfer(selectedPetId, selectedSections, expiresIn, pinProtected);
+    if (pinProtected && !/^\d{6}$/.test(pinCode)) {
+      setPinError('Enter a 6-digit numeric PIN before generating a PIN-locked link.');
+      return;
+    }
+    setPinError('');
+    const pinHash = pinProtected ? hashTransferPin(pinCode) : undefined;
+    store.createVetTransfer(selectedPetId, selectedSections, expiresIn, pinProtected, pinHash);
+    // Clear plaintext PIN from local state immediately after hashing
+    setPinCode('');
   };
 
   const copyShareLink = async (url: string, id: string) => {
@@ -227,16 +245,22 @@ export default function VetTransferScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <View style={styles.inlineTitle}>
                 <Icon name="Lock" size={18} color={colors.brand.primary} />
-                <AppText style={typography.supportMedium}>Optional 4-Digit PIN Lock</AppText>
+                <AppText style={typography.supportMedium}>Optional 6-Digit PIN Lock</AppText>
               </View>
               <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                Require clinic staff to enter a 4-digit PIN before viewing
+                Require clinic staff to enter your 6-digit PIN before viewing
               </AppText>
             </View>
             <Switch
-              accessibilityLabel="Toggle 4-digit PIN protection"
+              accessibilityLabel="Toggle 6-digit PIN protection"
               value={pinProtected}
-              onValueChange={setPinProtected}
+              onValueChange={(val) => {
+                setPinProtected(val);
+                if (!val) {
+                  setPinCode('');
+                  setPinError('');
+                }
+              }}
               trackColor={{ false: colors.border.subtle, true: colors.brand.primary }}
               thumbColor={colors.surface.card}
             />
@@ -244,13 +268,20 @@ export default function VetTransferScreen() {
 
           {pinProtected ? (
             <InputField
-              label="4-Digit Access PIN"
+              label="6-Digit Access PIN"
+              placeholder="Enter 6 digits"
               value={pinCode}
-              onChangeText={(text) => setPinCode(text.replace(/[^0-9]/g, '').slice(0, 4))}
+              onChangeText={(text) => {
+                setPinCode(text.replace(/[^0-9]/g, '').slice(0, PIN_LENGTH));
+                setPinError('');
+              }}
               keyboardType="number-pad"
-              maxLength={4}
+              secureTextEntry
+              maxLength={PIN_LENGTH}
               leadingIcon="Lock"
-              valid={pinCode.length === 4}
+              valid={pinCode.length === PIN_LENGTH}
+              helperText="Share your PIN verbally at the clinic desk—it is never shown on screen or stored in plaintext."
+              errorText={pinError || undefined}
             />
           ) : null}
 
@@ -258,6 +289,7 @@ export default function VetTransferScreen() {
             label="Update Transfer Link"
             leftIcon="RotateCcw"
             onPress={handleGeneratePack}
+            disabled={!pinIsValid}
             fullWidth
           />
         </View>
@@ -278,7 +310,7 @@ export default function VetTransferScreen() {
           </AppText>
           <AppText style={{ ...typography.chip, color: colors.text.secondary, textAlign: 'center' }}>
             Expires: {activePack.expiresIn}
-            {activePack.pinProtected ? ` · PIN ${pinCode}` : ' · Read-Only Access'}
+            {activePack.pinProtected ? ' · 6-Digit PIN Protected' : ' · Read-Only Access'}
           </AppText>
 
           <View style={styles.qrActions}>
@@ -319,6 +351,7 @@ export default function VetTransferScreen() {
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
                       {pack.includedSections.length} sections · Created {pack.createdAt}
+                      {pack.pinProtected ? ' · PIN Locked' : ''}
                     </AppText>
                   </View>
                   <View

@@ -80,6 +80,7 @@ export interface IconProps {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  filled?: boolean;
   flipInRTL?: boolean;
   style?: StyleProp<ViewStyle>;
 }
@@ -89,6 +90,7 @@ export function Icon({
   size = 20,
   color = colors.text.primary,
   strokeWidth = 1.75,
+  filled = false,
   flipInRTL = false,
   style,
 }: IconProps) {
@@ -97,6 +99,7 @@ export function Icon({
     <Component
       size={size}
       color={color}
+      fill={filled ? color : 'none'}
       strokeWidth={strokeWidth}
       style={[
         style,

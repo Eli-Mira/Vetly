@@ -5,23 +5,50 @@ import {
   Text,
   View,
   type ImageStyle,
+  type StyleProp,
   type TextStyle,
 } from 'react-native';
-import { colors, radii, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radii } from '@/theme/tokens';
+
+const ARABIC_RE = /[\u0600-\u06FF]/;
+
+function containsArabic(node: ReactNode): boolean {
+  if (typeof node === 'string') return ARABIC_RE.test(node);
+  if (typeof node === 'number' || node == null || typeof node === 'boolean') return false;
+  if (Array.isArray(node)) return node.some(containsArabic);
+  return false;
+}
+
+function cairoFontForWeight(weight: TextStyle['fontWeight']): string {
+  const normalized = String(weight ?? '400');
+  if (normalized === 'bold' || normalized === '700' || normalized === '800' || normalized === '900') {
+    return fonts.bold;
+  }
+  if (normalized === '500' || normalized === '600') {
+    return fonts.semibold;
+  }
+  return fonts.regular;
+}
 
 export interface AppTextProps {
   children: ReactNode;
-  style?: TextStyle;
+  style?: StyleProp<TextStyle>;
   numberOfLines?: number;
   accessibilityLabel?: string;
 }
 
 export function AppText({ children, style, numberOfLines, accessibilityLabel }: AppTextProps) {
+  const flattened = StyleSheet.flatten(style);
+  const useArabicFont = containsArabic(children) && !flattened?.fontFamily;
+  const arabicStyle: TextStyle | undefined = useArabicFont
+    ? { fontFamily: cairoFontForWeight(flattened?.fontWeight), fontWeight: 'normal' }
+    : undefined;
+
   return (
     <Text
       accessibilityLabel={accessibilityLabel}
       numberOfLines={numberOfLines}
-      style={[{ color: colors.text.primary }, style]}
+      style={[{ color: colors.text.primary }, style, arabicStyle]}
     >
       {children}
     </Text>

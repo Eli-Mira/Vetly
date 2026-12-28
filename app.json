@@ -3,7 +3,13 @@
     "name": "VETLY",
     "slug": "vetly",
     "owner": "elimira",
-    "version": "2.0.1",
+    "version": "2.1.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b055d77a-e729-4255-8aaf-335f160886c9"
+    },
     "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "scheme": "vetly",
@@ -11,7 +17,7 @@
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/icon.png",
-      "backgroundColor": "#4D2BCF",
+      "backgroundColor": "#4C2CCF",
       "resizeMode": "contain"
     },
     "ios": {
@@ -25,10 +31,10 @@
     },
     "android": {
       "package": "com.elimira.vetly",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#4D2BCF"
+        "backgroundColor": "#4C2CCF"
       },
       "permissions": [
         "CAMERA",
@@ -43,7 +49,8 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "./plugins/with-android-apk-fix"
+      "./plugins/with-android-apk-fix",
+      "expo-font"
     ],
     "extra": {
       "router": {},

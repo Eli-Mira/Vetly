@@ -16,10 +16,10 @@ export function ClinicCard({ clinic, compact = false, onPress }: ClinicCardProps
     return (
       <View style={[styles.card, styles.compact]}>
         <ImageFrame uri={clinic.imageUrl} style={styles.compactImage} />
-        <View style={{ flex: 1, gap: spacing.xs }}>
+        <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
           <AppText style={typography.cardTitle} numberOfLines={1}>{clinic.name}</AppText>
           <View style={styles.row}>
-            <Icon name="Star" size={15} color={colors.status.warning} />
+            <Icon name="Star" size={15} color={colors.accent.amber} filled />
             <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>· {clinic.distance}</AppText>
           </View>
@@ -41,7 +41,7 @@ export function ClinicCard({ clinic, compact = false, onPress }: ClinicCardProps
       <View style={styles.content}>
         <AppText style={typography.cardTitle}>{clinic.name}</AppText>
         <View style={styles.row}>
-          <Icon name="Star" size={15} color={colors.status.warning} />
+          <Icon name="Star" size={15} color={colors.accent.amber} filled />
           <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
           <AppText style={{ ...typography.support, color: colors.text.secondary }}>({clinic.reviews})</AppText>
           <View style={{ flex: 1 }} />
@@ -81,8 +81,8 @@ const styles = StyleSheet.create({
   services: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   service: {
     ...typography.chip,
-    color: colors.text.secondary,
-    backgroundColor: colors.surface.bg,
+    color: colors.text.body,
+    backgroundColor: colors.surface.soft,
     overflow: 'hidden',
     borderRadius: radii.chip,
     paddingHorizontal: spacing.sm,

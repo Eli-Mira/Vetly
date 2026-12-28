@@ -1,44 +1,190 @@
-import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { router } from 'expo-router';
-import { ScreenShell, VetlyLogo } from '@/components';
+import { StatusBar } from 'expo-status-bar';
+import { AppText, VetlyLogo } from '@/components';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
+
+const SPLASH_BG = '#FBFAFC';
+const REVEAL_COLOR = '#4D26E0';
+const SPLASH_DURATION_MS = 1350;
 
 export default function SplashScreen() {
   const { onboardingSeen } = useVetlyStore();
   const navigated = useRef(false);
+  const [darkStatus, setDarkStatus] = useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!navigated.current) {
-        navigated.current = true;
-        router.replace(onboardingSeen ? '/(tabs)/home' : '/onboarding');
-      }
-    }, 900);
-    return () => clearTimeout(timer);
-  }, [onboardingSeen]);
+  const logoScale = useRef(new Animated.Value(0.72)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const circleScale = useRef(new Animated.Value(0.05)).current;
+  const circleOpacity = useRef(new Animated.Value(0)).current;
+  const wordmarkOpacity = useRef(new Animated.Value(0)).current;
+  const wordmarkTranslateY = useRef(new Animated.Value(12)).current;
 
-  const handleTap = () => {
+  const targetRoute = onboardingSeen ? '/(tabs)/home' : '/onboarding';
+
+  const navigateNow = useCallback(() => {
     if (navigated.current) return;
     navigated.current = true;
-    router.replace(onboardingSeen ? '/(tabs)/home' : '/onboarding');
-  };
+    router.replace(targetRoute);
+  }, [targetRoute]);
+
+  useEffect(() => {
+    let active = true;
+    let routeTimer: ReturnType<typeof setTimeout> | undefined;
+    let revealTimer: ReturnType<typeof setTimeout> | undefined;
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduceMotion) => {
+        if (!active) return;
+
+        if (reduceMotion) {
+          logoScale.setValue(1);
+          logoOpacity.setValue(1);
+          circleScale.setValue(18);
+          circleOpacity.setValue(1);
+          wordmarkOpacity.setValue(1);
+          wordmarkTranslateY.setValue(0);
+          setDarkStatus(true);
+          routeTimer = setTimeout(navigateNow, 750);
+          return;
+        }
+
+        // Beat 1 (Lead): Logo springs in on #FBFAFC
+        Animated.parallel([
+          Animated.spring(logoScale, {
+            toValue: 1,
+            tension: 65,
+            friction: 8,
+            useNativeDriver: true,
+          }),
+          Animated.timing(logoOpacity, {
+            toValue: 1,
+            duration: 240,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start();
+
+        // Beat 2 (Reveal): Expanding #4D26E0 circle + white brand wordmark
+        revealTimer = setTimeout(() => {
+          if (!active) return;
+          setDarkStatus(true);
+          Animated.parallel([
+            Animated.timing(circleOpacity, {
+              toValue: 1,
+              duration: 120,
+              useNativeDriver: true,
+            }),
+            Animated.timing(circleScale, {
+              toValue: 18,
+              duration: 540,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+            Animated.timing(logoOpacity, {
+              toValue: 0,
+              duration: 180,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+            Animated.sequence([
+              Animated.delay(140),
+              Animated.parallel([
+                Animated.timing(wordmarkOpacity, {
+                  toValue: 1,
+                  duration: 340,
+                  easing: Easing.out(Easing.cubic),
+                  useNativeDriver: true,
+                }),
+                Animated.timing(wordmarkTranslateY, {
+                  toValue: 0,
+                  duration: 340,
+                  easing: Easing.out(Easing.cubic),
+                  useNativeDriver: true,
+                }),
+              ]),
+            ]),
+          ]).start();
+        }, 380);
+
+        routeTimer = setTimeout(navigateNow, SPLASH_DURATION_MS);
+      });
+
+    return () => {
+      active = false;
+      if (revealTimer) clearTimeout(revealTimer);
+      if (routeTimer) clearTimeout(routeTimer);
+    };
+  }, [
+    circleOpacity,
+    circleScale,
+    logoOpacity,
+    logoScale,
+    navigateNow,
+    wordmarkOpacity,
+    wordmarkTranslateY,
+  ]);
 
   return (
-    <ScreenShell noPadding backgroundColor={colors.surface.bg}>
-      <Pressable
-        style={styles.container}
-        onPress={handleTap}
-        accessibilityRole="button"
-        accessibilityLabel="Continue to Vetly"
+    <Pressable
+      style={styles.container}
+      onPress={navigateNow}
+      accessibilityRole="button"
+      accessibilityLabel="Continue to Vetly"
+    >
+      <StatusBar style={darkStatus ? 'light' : 'dark'} backgroundColor={darkStatus ? REVEAL_COLOR : SPLASH_BG} />
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.logoWrap,
+          {
+            opacity: logoOpacity,
+            transform: [{ scale: logoScale }],
+          },
+        ]}
       >
-        <View style={styles.logoArea}>
-          <VetlyLogo size={96} />
+        <VetlyLogo size={96} />
+      </Animated.View>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.revealCircle,
+          {
+            opacity: circleOpacity,
+            transform: [{ scale: circleScale }],
+          },
+        ]}
+      />
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.brandWrap,
+          {
+            opacity: wordmarkOpacity,
+            transform: [{ translateY: wordmarkTranslateY }],
+          },
+        ]}
+      >
+        <View style={styles.whiteMarkBadge}>
+          <VetlyLogo size={48} />
         </View>
-        <ActivityIndicator color={colors.brand.primary} style={styles.loader} />
-      </Pressable>
-    </ScreenShell>
+        <AppText style={styles.wordmark}>VETLY</AppText>
+        <AppText style={styles.tagline}>Better Veterinary Care, Made Simple.</AppText>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -47,15 +193,50 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface.bg,
+    backgroundColor: SPLASH_BG,
+    overflow: 'hidden',
   },
-  logoArea: {
-    flex: 1,
+  logoWrap: {
+    position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  loader: {
-    alignSelf: 'center',
-    marginBottom: spacing.xxxl,
+  revealCircle: {
+    position: 'absolute',
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: REVEAL_COLOR,
+  },
+  brandWrap: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xxl,
+  },
+  whiteMarkBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  wordmark: {
+    color: '#FFFFFF',
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '800',
+    letterSpacing: 4,
+    textAlign: 'center',
+  },
+  tagline: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '500',
+    textAlign: 'center',
   },
 });

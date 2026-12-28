@@ -16,11 +16,19 @@ import { getPasswordStrength } from '@/domain/validation';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
+function formatBackupDate(iso: string | null): string {
+  if (!iso) return 'Not yet backed up today';
+  const datePart = iso.slice(0, 10);
+  const timePart = iso.slice(11, 16);
+  return timePart ? `${datePart} · ${timePart} UTC` : datePart;
+}
+
 export default function SettingsScreen() {
   const store = useVetlyStore();
 
   const [exportOpen, setExportOpen] = useState(false);
   const [exportedJson, setExportedJson] = useState('');
+  const [backupJustRan, setBackupJustRan] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundSubmitted, setRefundSubmitted] = useState(false);
 
@@ -38,6 +46,12 @@ export default function SettingsScreen() {
   const openExportModal = () => {
     setExportedJson(store.exportUserDataJson());
     setExportOpen(true);
+  };
+
+  const handleBackupNow = () => {
+    store.runLocalBackupNow();
+    setBackupJustRan(true);
+    setTimeout(() => setBackupJustRan(false), 2500);
   };
 
   const handlePasswordSave = () => {
@@ -62,14 +76,20 @@ export default function SettingsScreen() {
 
   const handleLogout = async () => {
     setLogoutOpen(false);
-    await store.signOut();
-    router.replace('/(auth)/login');
+    try {
+      await store.signOut();
+    } finally {
+      router.replace('/(auth)/login');
+    }
   };
 
   const handleDeleteAccount = async () => {
     setDeleteOpen(false);
-    await store.deleteAccount();
-    router.replace('/(auth)/login');
+    try {
+      await store.deleteAccount();
+    } finally {
+      router.replace('/(auth)/login');
+    }
   };
 
   const strength = getPasswordStrength(newPassword);
@@ -200,6 +220,41 @@ export default function SettingsScreen() {
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
             </Pressable>
             <Divider />
+            <View style={styles.row}>
+              <Icon name="Clock" size={20} color={colors.brand.primary} />
+              <View style={{ flex: 1 }}>
+                <AppText style={typography.bodyMedium}>Daily Data Backup</AppText>
+                <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                  {formatBackupDate(store.lastLocalBackupAt)} · {store.localBackupCount}/7 snapshots
+                </AppText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back up local data now"
+                onPress={handleBackupNow}
+                style={({ pressed }) => [
+                  styles.backupBtn,
+                  backupJustRan && styles.backupBtnSaved,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Icon
+                  name={backupJustRan ? 'Check' : 'RotateCcw'}
+                  size={14}
+                  color={backupJustRan ? colors.status.success : colors.brand.primary}
+                />
+                <AppText
+                  style={{
+                    ...typography.chip,
+                    color: backupJustRan ? colors.status.success : colors.brand.primary,
+                    fontWeight: '600',
+                  }}
+                >
+                  {backupJustRan ? 'Saved' : 'Back Up Now'}
+                </AppText>
+              </Pressable>
+            </View>
+            <Divider />
             <Pressable
               accessibilityRole="button"
               onPress={openExportModal}
@@ -209,7 +264,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>Export My Data (JSON)</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  PDPL Law No. 151 portable copy
+                  PDPL Law No. 151 portable copy (user data only)
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -220,6 +275,23 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <AppText style={styles.sectionLabel}>About &amp; Security</AppText>
           <View style={styles.card}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => store.openWhatsNew()}
+              style={styles.row}
+            >
+              <Icon name="Sparkles" size={20} color={colors.brand.primary} />
+              <View style={{ flex: 1 }}>
+                <AppText style={typography.bodyMedium}>
+                  What&apos;s New (v{store.currentVersion})
+                </AppText>
+                <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                  See latest improvements &amp; check for updates
+                </AppText>
+              </View>
+              <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
+            </Pressable>
+            <Divider />
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -243,7 +315,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>{store.t('termsOfService')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  About VETLY v2.0.0
+                  About VETLY v{store.currentVersion}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -287,7 +359,7 @@ export default function SettingsScreen() {
         }
       >
         <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-          Complete portable export of your VETLY profile, pets, reminders, health wallet, and bookings:
+          Complete portable export of your personal VETLY profile, pets, reminders, health wallet, and bookings:
         </AppText>
         <View style={styles.jsonBox}>
           <AppText style={styles.jsonText}>{exportedJson}</AppText>
@@ -427,6 +499,18 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  backupBtn: {
+    minHeight: layout.minTouchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.brand.lavenderSoft,
+    borderRadius: radii.chip,
+    paddingHorizontal: spacing.md,
+  },
+  backupBtnSaved: {
+    backgroundColor: colors.status.successBg,
   },
   planCard: {
     backgroundColor: colors.brand.lavenderSoft,
