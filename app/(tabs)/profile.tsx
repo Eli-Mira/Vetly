@@ -30,18 +30,18 @@ export default function UserProfileScreen() {
   const unreadCount = store.notifications.filter((n) => !n.read).length;
 
   const sectionA: ProfileRow[] = [
-    { label: 'My Pets', icon: 'PawPrint', route: '/(tabs)/pets', meta: `${store.pets.length}` },
-    { label: 'Caregivers & Guest Pass', icon: 'Users', route: '/pets/caregivers' },
-    { label: 'Saved Favorites', icon: 'Heart', route: '/discovery/favorites' },
-    { label: 'Saved Addresses', icon: 'MapPin', route: '/account/addresses' },
+    { label: store.t('tabPets'), icon: 'PawPrint', route: '/(tabs)/pets', meta: `${store.pets.length}` },
+    { label: store.t('familyAndGuestPass'), icon: 'Users', route: '/pets/caregivers' },
+    { label: store.t('savedFavorites'), icon: 'Heart', route: '/discovery/favorites' },
+    { label: store.t('savedAddresses'), icon: 'MapPin', route: '/account/addresses' },
   ];
 
   const sectionB: ProfileRow[] = [
     {
-      label: 'Notifications Center',
+      label: store.t('notificationsCenter'),
       icon: 'Bell',
       route: '/account/notifications',
-      meta: unreadCount > 0 ? `${unreadCount} unread` : undefined,
+      meta: unreadCount > 0 ? `${unreadCount} ${store.t('unreadSuffix')}` : undefined,
     },
     {
       label: store.t('languageAndRegion'),
@@ -52,12 +52,12 @@ export default function UserProfileScreen() {
   ];
 
   const sectionC: ProfileRow[] = [
-    { label: 'Settings & Free Plan', icon: 'Settings', route: '/account/settings' },
-    { label: 'Edit Profile', icon: 'Edit3', route: '/account/edit-profile' },
+    { label: store.t('settingsAndFreePlan'), icon: 'Settings', route: '/account/settings' },
+    { label: store.t('editProfile'), icon: 'Edit3', route: '/account/edit-profile' },
   ];
 
   const sectionD: ProfileRow[] = [
-    { label: 'Help & Support', icon: 'HelpCircle', route: '/account/help' },
+    { label: store.t('helpAndSupport'), icon: 'HelpCircle', route: '/account/help' },
     { label: store.t('privacyPolicy'), icon: 'ShieldCheck', route: '/legal/privacy-policy' },
     { label: store.t('termsOfService'), icon: 'FileText', route: '/legal/terms' },
   ];
@@ -95,18 +95,24 @@ export default function UserProfileScreen() {
 
   const handleConfirmLogout = async () => {
     setLogoutOpen(false);
-    await store.signOut();
-    router.replace('/(auth)/login');
+    try {
+      await store.signOut();
+    } catch {
+      // Local state & storage are wiped in store.signOut finally; proceed to login
+    } finally {
+      router.replace('/(auth)/login');
+    }
   };
 
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
         <View style={styles.header}>
           <AppText style={{ ...typography.largeSection, flex: 1 }}>{store.t('tabProfile')}</AppText>
           <SecondaryButton
-            label="Edit Profile"
+            label={store.t('editProfile')}
             leftIcon="Edit3"
             onPress={() => router.push('/account/edit-profile')}
           />
@@ -134,19 +140,19 @@ export default function UserProfileScreen() {
           </View>
         </View>
 
-        {renderGroup('A · Pet & Care Access', sectionA)}
-        {renderGroup('B · Notifications & Language', sectionB)}
-        {renderGroup('C · Account & Plan', sectionC)}
-        {renderGroup('D · Support & Legal', sectionD)}
+        {renderGroup(store.t('profileGroupA'), sectionA)}
+        {renderGroup(store.t('profileGroupB'), sectionB)}
+        {renderGroup(store.t('profileGroupC'), sectionC)}
+        {renderGroup(store.t('profileGroupD'), sectionD)}
 
         <View style={styles.section}>
           <AppText style={{ ...typography.supportMedium, color: colors.text.secondary, paddingHorizontal: spacing.xs }}>
-            E · Session
+            {store.t('profileGroupE')}
           </AppText>
           <View style={styles.sessionActions}>
             {store.authMode !== 'authenticated' ? (
               <PrimaryButton
-                label="Sign In / Create Account"
+                label={store.t('signInOrCreate')}
                 onPress={() => router.push('/(auth)/login')}
                 fullWidth
               />
@@ -158,7 +164,7 @@ export default function UserProfileScreen() {
             >
               <Icon name="LogOut" size={18} color={colors.status.error} />
               <AppText style={{ ...typography.bodyMedium, color: colors.status.error }}>
-                Log Out
+                {store.t('logOut')}
               </AppText>
             </Pressable>
           </View>
@@ -168,10 +174,10 @@ export default function UserProfileScreen() {
       <ConfirmationModal
         visible={logoutOpen}
         variant="warning"
-        title="Log Out of VETLY?"
-        message="Your pet profiles and local reminders stay safe on this device. You can sign back in anytime."
-        confirmLabel="Log Out"
-        cancelLabel="Stay Signed In"
+        title={store.t('logOutTitle')}
+        message={store.t('logOutMsg')}
+        confirmLabel={store.t('logOut')}
+        cancelLabel={store.t('staySignedIn')}
         onConfirm={() => {
           void handleConfirmLogout();
         }}

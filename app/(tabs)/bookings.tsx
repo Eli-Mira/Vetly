@@ -24,6 +24,18 @@ type BookingTab = 'Upcoming' | 'Completed' | 'Cancelled';
 
 const TABS: BookingTab[] = ['Upcoming', 'Completed', 'Cancelled'];
 
+const TAB_KEYS: Record<BookingTab, string> = {
+  Upcoming: 'tabUpcoming',
+  Completed: 'tabCompleted',
+  Cancelled: 'tabCancelled',
+};
+
+const PERIOD_KEYS: Record<string, string> = {
+  Morning: 'slotMorning',
+  Afternoon: 'slotAfternoon',
+  Evening: 'slotEvening',
+};
+
 export default function MyBookingsScreen() {
   const store = useVetlyStore();
   const [activeTab, setActiveTab] = useState<BookingTab>('Upcoming');
@@ -74,15 +86,15 @@ export default function MyBookingsScreen() {
   const header = (
     <View style={styles.headerWrap}>
       <View style={styles.titleRow}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <AppText style={typography.largeSection}>My Bookings</AppText>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <AppText style={typography.largeSection}>{store.t('myBookingsTitle')}</AppText>
           <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-            In-person veterinary clinic appointments
+            {store.t('myBookingsSubtitle')}
           </AppText>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Book new appointment"
+          accessibilityLabel={store.t('bookAppointment')}
           onPress={() => router.push('/discovery/results')}
           style={styles.addBtn}
         >
@@ -102,12 +114,13 @@ export default function MyBookingsScreen() {
               style={[styles.tabBtn, selected && styles.tabBtnActive]}
             >
               <AppText
+                numberOfLines={1}
                 style={{
                   ...typography.supportMedium,
                   color: selected ? colors.brand.primary : colors.text.secondary,
                 }}
               >
-                {tab} ({counts[tab]})
+                {store.t(TAB_KEYS[tab])} ({counts[tab]})
               </AppText>
             </Pressable>
           );
@@ -126,37 +139,32 @@ export default function MyBookingsScreen() {
           <EmptyErrorState
             kind="first-run"
             icon="Calendar"
-            headline="No Appointments Yet"
+            headline={store.t('noAppointmentsYet')}
             description={
               activeTab === 'Upcoming'
-                ? 'Book an in-person clinic visit with a Syndicate-verified veterinarian at 0 EGP booking fee.'
+                ? store.t('emptyUpcomingDesc')
                 : activeTab === 'Completed'
-                  ? 'Your completed veterinary visits will appear here so you can book again or leave a Visit-Verified review.'
-                  : 'Cancelled clinic appointments appear here for quick rebooking.'
+                  ? store.t('emptyCompletedDesc')
+                  : store.t('emptyCancelledDesc')
             }
-            primaryLabel="Find a Veterinarian"
+            primaryLabel={store.t('findVetCta')}
             onPrimaryPress={() => router.push('/(tabs)/search')}
           />
         ) : (
           filteredAppointments.map((apt) => {
             if (apt.status === 'Upcoming' || apt.status === 'Confirmed') {
               return (
-                <View key={apt.id} style={styles.cardGroup}>
-                  <AppointmentCard
-                    appointment={apt}
-                    primaryLabel="View Details"
-                    onPrimaryAction={() => router.push(`/booking/${apt.id}`)}
-                    secondaryLabel="Reschedule"
-                    onSecondaryAction={() => openReschedule(apt)}
-                  />
-                  <View style={styles.extraActionRow}>
-                    <TextButton
-                      label="Cancel Appointment"
-                      leftIcon="XCircle"
-                      onPress={() => setCancelTarget(apt)}
-                    />
-                  </View>
-                </View>
+                <AppointmentCard
+                  key={apt.id}
+                  appointment={apt}
+                  lang={store.lang}
+                  primaryLabel={store.t('viewDetails')}
+                  onPrimaryAction={() => router.push(`/booking/${apt.id}`)}
+                  secondaryLabel={store.t('reschedule')}
+                  onSecondaryAction={() => openReschedule(apt)}
+                  cancelLabel={store.t('cancelAppointment')}
+                  onCancel={() => setCancelTarget(apt)}
+                />
               );
             }
 
@@ -165,16 +173,17 @@ export default function MyBookingsScreen() {
                 <View key={apt.id} style={styles.cardGroup}>
                   <AppointmentCard
                     appointment={apt}
-                    primaryLabel="Write Review"
+                    lang={store.lang}
+                    primaryLabel={store.t('writeReview')}
                     onPrimaryAction={() => router.push(`/discovery/reviews/${apt.doctorId}`)}
-                    secondaryLabel="Book Again"
+                    secondaryLabel={store.t('bookAgain')}
                     onSecondaryAction={() =>
                       router.push(`/booking/new?doctorId=${encodeURIComponent(apt.doctorId)}&petId=${encodeURIComponent(apt.petId)}`)
                     }
                   />
                   <View style={styles.extraActionRow}>
                     <TextButton
-                      label="View Details"
+                      label={store.t('viewDetails')}
                       leftIcon="FileText"
                       onPress={() => router.push(`/booking/${apt.id}`)}
                     />
@@ -187,11 +196,12 @@ export default function MyBookingsScreen() {
               <AppointmentCard
                 key={apt.id}
                 appointment={apt}
-                primaryLabel="Book Again"
+                lang={store.lang}
+                primaryLabel={store.t('bookAgain')}
                 onPrimaryAction={() =>
                   router.push(`/booking/new?doctorId=${encodeURIComponent(apt.doctorId)}&petId=${encodeURIComponent(apt.petId)}`)
                 }
-                secondaryLabel="View Details"
+                secondaryLabel={store.t('viewDetails')}
                 onSecondaryAction={() => router.push(`/booking/${apt.id}`)}
               />
             );
@@ -202,10 +212,10 @@ export default function MyBookingsScreen() {
       <BottomSheet
         visible={Boolean(rescheduleTarget)}
         onClose={() => setRescheduleTarget(null)}
-        title="Reschedule Appointment"
+        title={store.t('rescheduleTitle')}
         footer={
           <PrimaryButton
-            label="Save New Slot"
+            label={store.t('saveNewSlot')}
             onPress={confirmReschedule}
             disabled={!newDate || !newTime}
             fullWidth
@@ -215,9 +225,12 @@ export default function MyBookingsScreen() {
         {rescheduleTarget ? (
           <>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Pick a new date and time for {rescheduleTarget.pet} with {rescheduleTarget.doctor}.
+              {store.t('pickNewSlotDesc')}
             </AppText>
-            <AppText style={typography.cardTitle}>Select Date</AppText>
+            <AppText style={{ ...typography.supportMedium, color: colors.text.primary }}>
+              {rescheduleTarget.pet} · {rescheduleTarget.doctor}
+            </AppText>
+            <AppText style={typography.cardTitle}>{store.t('selectDate')}</AppText>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -253,7 +266,9 @@ export default function MyBookingsScreen() {
 
             {Object.entries(TIME_SLOTS).map(([period, slots]) => (
               <View key={period} style={styles.slotGroup}>
-                <AppText style={typography.bodyMedium}>{period}</AppText>
+                <AppText style={typography.bodyMedium}>
+                  {store.t(PERIOD_KEYS[period] ?? period)}
+                </AppText>
                 <View style={styles.slotsWrap}>
                   {slots.map((slot) => {
                     const active = newTime === slot.time;
@@ -290,20 +305,20 @@ export default function MyBookingsScreen() {
       <ConfirmationModal
         visible={Boolean(cancelTarget)}
         variant="destructive"
-        title="Cancel Appointment?"
-        message="This appointment will be cancelled with 0 EGP cancellation penalty. You can book again anytime."
+        title={store.t('cancelModalTitle')}
+        message={store.t('cancelModalMsg')}
         summary={
           cancelTarget ? (
             <View style={styles.modalSummary}>
               <AppText style={typography.bodyMedium}>{cancelTarget.doctor}</AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {cancelTarget.pet} · {cancelTarget.date} at {cancelTarget.time}
+                {cancelTarget.pet} · {cancelTarget.date} · {cancelTarget.time}
               </AppText>
             </View>
           ) : undefined
         }
-        confirmLabel="Yes, Cancel Appointment"
-        cancelLabel="Keep Appointment"
+        confirmLabel={store.t('cancelModalConfirm')}
+        cancelLabel={store.t('keepAppointment')}
         onConfirm={() => {
           if (cancelTarget) {
             store.cancelAppointment(cancelTarget.id);

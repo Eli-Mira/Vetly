@@ -5,12 +5,15 @@
 
 ## Native Pipeline (4 Steps)
 1. **Seed Context:** `fleet_context_seed(action="seed", project_id="vetly-v1-v2-f72a70", use_freellmapi=true, sources=["file:.../AGENTS.md", "file:.../SPEC.md", "file:.../PLAN.md", "file:c:/Desktop/Policy.md.txt"])`
-2. **Select Role Skills:** `fleet_skills(action="select", role=..., title=..., prompt=...)` + mandate 1–3 exact local `SKILL.md` paths in every mission prompt:
+2. **Select Role Skills (MANDATORY EVERYWHERE):** Every subagent & worker MUST be given the exact Mira Skill Vault folder path `D:\MIRA_HUB\05_MIRA_BUSINESS\06_SKILL_SETS\<CATEGORY>\skills\` and MUST read & apply ALL relevant `SKILL.md` files before executing:
    - Always: `C:\Users\Mira-Lyra\.agents\skills\ponytail\SKILL.md`
-   - Mobile/UI: `15_MOBILE_APP_DEVELOPMENT/skills/{expo-router,expo-native-ui,react-native-best-practices}/SKILL.md`
-   - UI Polish: `02_FRONTEND_UI_AND_DESIGN_SYSTEMS/skills/frontend-design/SKILL.md`
-   - QA/Tests: `05_TESTING_QA_AND_VERIFICATION/skills/verification-before-completion/SKILL.md`
-   - Security/PDPL: `06_SECURITY_HARDENING_AND_AUDITING/skills/security-review/SKILL.md`
+   - Mobile/UI: ALL skills in `15_MOBILE_APP_DEVELOPMENT\skills\`
+   - Frontend/Design Systems: ALL skills in `02_FRONTEND_UI_AND_DESIGN_SYSTEMS\skills\`
+   - Motion/Animations: ALL skills in `03_MOTION_3D_AND_CREATIVE_VISUALS\skills\`
+   - QA/Tests: ALL skills in `05_TESTING_QA_AND_VERIFICATION\skills\`
+   - Security/PDPL (Before & After): ALL skills in `06_SECURITY_HARDENING_AND_AUDITING\skills\`
+   - DevOps/Cloud/Release: ALL skills in `07_DEVOPS_CLOUD_AND_RELEASE\skills\`
+   - Subagent Models: Default to `Gemini Helium (High)` / `Gemini Neon (High)`.
 3. **Plan & Run Worktree DAG:**
    - `team_project(action="plan", project_id="vetly-v1-v2-f72a70", missions=[...])` with strictly disjoint `scope_paths` and explicit `depends_on`.
    - `team_project(action="run", project_id="vetly-v1-v2-f72a70", max_workers=4, headless_review=true, test_command=["npm","run","typecheck"])`.

@@ -73,7 +73,7 @@ export default function LocalizationScreen() {
                     color: store.lang === 'ar' ? '#4D26E0' : colors.text.secondary,
                   }}
                 >
-                  العربية · Cairo
+                  العربية
                 </AppText>
               </Pressable>
             </View>

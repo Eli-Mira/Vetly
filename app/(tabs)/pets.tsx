@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  AnimatedPressable,
   AppText,
   ConfirmationModal,
   EmptyErrorState,
@@ -10,19 +11,17 @@ import {
   Icon,
   type IconName,
   PetCard,
-  PrimaryButton,
   ScreenShell,
 } from '@/components';
 import type { PetProfile } from '@/data/canonical-dataset';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-const QUICK_ACCESS_ITEMS: { label: string; icon: IconName; route: string }[] = [
-  { label: 'Reminders', icon: 'Bell', route: '/pets/reminders' },
-  { label: 'OCR Scan', icon: 'Camera', route: '/pets/ocr-scanner' },
-  { label: 'Caregivers', icon: 'Users', route: '/pets/caregivers' },
-  { label: 'Daily Care', icon: 'Activity', route: '/pets/daily-care' },
-  { label: 'QR Tag', icon: 'QrCode', route: '/pets/qr-tag' },
+const QUICK_ACCESS_ITEMS: { key: string; icon: IconName; route: string }[] = [
+  { key: 'toolReminders', icon: 'Bell', route: '/pets/reminders' },
+  { key: 'toolOcrScan', icon: 'Camera', route: '/pets/ocr-scanner' },
+  { key: 'toolFamily', icon: 'Users', route: '/pets/caregivers' },
+  { key: 'toolDailyCare', icon: 'Activity', route: '/pets/daily-care' },
 ];
 
 export default function MyPetsDashboardScreen() {
@@ -40,17 +39,31 @@ export default function MyPetsDashboardScreen() {
       rtl={store.isRTL}
       header={
         <View style={[styles.header, { paddingTop: Math.max(spacing.lg, androidFallbackTop) }]}>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <AppText style={typography.largeSection}>{store.t('tabPets')}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.pets.length} {store.pets.length === 1 ? 'pet' : 'pets'} in your care hub
+              {store.pets.length}{' '}
+              {store.pets.length === 1 ? store.t('petSingular') : store.t('petPlural')}{' '}
+              {store.t('petsInCareHub')}
             </AppText>
           </View>
-          <PrimaryButton
-            label={store.t('addPet')}
-            leftIcon="Plus"
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityLabel={store.t('addPet')}
             onPress={() => router.push('/pets/add')}
-          />
+            containerStyle={styles.addPetWrap}
+            style={styles.addPetPill}
+            scaleTo={0.96}
+            haptic
+          >
+            <Icon name="Plus" size={16} color="#FFFFFF" />
+            <AppText
+              numberOfLines={1}
+              style={{ ...typography.supportMedium, color: '#FFFFFF', fontWeight: '700' }}
+            >
+              {store.t('addPet')}
+            </AppText>
+          </AnimatedPressable>
         </View>
       }
     >
@@ -58,27 +71,36 @@ export default function MyPetsDashboardScreen() {
         <FadeSlideIn delay={0}>
           <View style={styles.sectionBlock}>
             <AppText style={typography.section}>{store.t('petCareTools')}</AppText>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              decelerationRate="fast"
-              contentContainerStyle={styles.strip}
-            >
-              {QUICK_ACCESS_ITEMS.map((item) => (
-                <Pressable
-                  key={item.route}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.label}
-                  onPress={() => router.push(item.route as never)}
-                  style={({ pressed }) => [styles.quickPill, pressed && { opacity: 0.85 }]}
-                >
-                  <View style={styles.quickIconWrap}>
-                    <Icon name={item.icon} size={18} color="#4D26E0" />
-                  </View>
-                  <AppText style={typography.supportMedium}>{item.label}</AppText>
-                </Pressable>
+            <View style={styles.toolsGrid}>
+              {[0, 2].map((rowStart) => (
+                <View key={rowStart} style={styles.toolsRow}>
+                  {QUICK_ACCESS_ITEMS.slice(rowStart, rowStart + 2).map((item) => {
+                    const label = store.t(item.key);
+                    return (
+                      <AnimatedPressable
+                        key={item.route}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        onPress={() => router.push(item.route as never)}
+                        containerStyle={styles.toolSlot}
+                        style={styles.quickCard}
+                        scaleTo={0.97}
+                      >
+                        <View style={styles.quickIconWrap}>
+                          <Icon name={item.icon} size={18} color={colors.brand.primary} />
+                        </View>
+                        <AppText
+                          numberOfLines={1}
+                          style={{ ...typography.supportMedium, flex: 1, minWidth: 0 }}
+                        >
+                          {label}
+                        </AppText>
+                      </AnimatedPressable>
+                    );
+                  })}
+                </View>
               ))}
-            </ScrollView>
+            </View>
           </View>
         </FadeSlideIn>
 
@@ -87,9 +109,9 @@ export default function MyPetsDashboardScreen() {
             <View style={styles.emptyWrap}>
               <EmptyErrorState
                 kind="first-run"
-                headline="Add Your First Pet"
-                description="Keep vaccination records, care reminders, and clinic history organized in one place."
-                primaryLabel="Add Your First Pet"
+                headline={store.t('addFirstPetHeadline')}
+                description={store.t('addFirstPetDesc')}
+                primaryLabel={store.t('addFirstPetHeadline')}
                 onPrimaryPress={() => router.push('/pets/add')}
               />
             </View>
@@ -100,6 +122,7 @@ export default function MyPetsDashboardScreen() {
               <FadeSlideIn key={pet.id} delay={Math.min(50 + index * 45, 220)}>
                 <PetCard
                   pet={pet}
+                  lang={store.lang}
                   onPress={() => router.push(`/pets/${pet.id}` as never)}
                   onViewDetails={() => router.push(`/pets/${pet.id}` as never)}
                   onEdit={() => router.push(`/pets/add?petId=${encodeURIComponent(pet.id)}` as never)}
@@ -114,10 +137,10 @@ export default function MyPetsDashboardScreen() {
       <ConfirmationModal
         visible={Boolean(petToDelete)}
         variant="destructive"
-        title={petToDelete ? `Delete ${petToDelete.name}?` : 'Delete Pet?'}
-        message="This removes the pet profile from your dashboard. Clinic appointment history remains in your bookings."
-        confirmLabel="Delete Pet"
-        cancelLabel="Keep Pet"
+        title={store.t('deletePetTitle')}
+        message={store.t('deletePetMsg')}
+        confirmLabel={store.t('deletePetConfirm')}
+        cancelLabel={store.t('keepPet')}
         onConfirm={() => {
           if (petToDelete) {
             store.deletePet(petToDelete.id);
@@ -142,6 +165,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border.subtle,
   },
+  addPetWrap: {
+    flexShrink: 0,
+  },
+  addPetPill: {
+    minHeight: 44,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.primary,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
   content: {
     padding: spacing.lg,
     gap: spacing.lg,
@@ -150,12 +186,19 @@ const styles = StyleSheet.create({
   sectionBlock: {
     gap: spacing.sm,
   },
-  strip: {
+  toolsGrid: {
     gap: spacing.sm,
-    paddingRight: spacing.lg,
   },
-  quickPill: {
-    minHeight: layout.minTouchTarget,
+  toolsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  toolSlot: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickCard: {
+    minHeight: layout.minTouchTarget + 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -167,12 +210,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   quickIconWrap: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     borderRadius: radii.chip,
     backgroundColor: colors.brand.lavenderSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   emptyWrap: {
     paddingTop: spacing.xl,

@@ -3,7 +3,7 @@
     "name": "VETLY",
     "slug": "vetly",
     "owner": "elimira",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.elimira.vetly",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#4C2CCF"

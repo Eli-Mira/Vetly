@@ -724,13 +724,13 @@ describe('Stage 5-6: Output safety, secret/PII scrubbing & strict route allowlis
 });
 
 describe('Changelog, backup payload, tokens & PIN hashing', () => {
-  it('tracks APP_VERSION 2.1.0 and strictly parses clean semver tags', () => {
-    expect(APP_VERSION).toBe('2.1.0');
-    expect(CHANGELOG_RELEASES[0].version).toBe('2.1.0');
-    expect(compareSemver('v2.2.0', '2.1.0')).toBeGreaterThan(0);
-    expect(compareSemver('2.0.1', '2.1.0')).toBeLessThan(0);
+  it('tracks APP_VERSION 2.2.0 and strictly parses clean semver tags', () => {
+    expect(APP_VERSION).toBe('2.2.0');
+    expect(CHANGELOG_RELEASES[0].version).toBe('2.2.0');
+    expect(compareSemver('v2.3.0', '2.2.0')).toBeGreaterThan(0);
+    expect(compareSemver('2.1.0', '2.2.0')).toBeLessThan(0);
     // Spoofed/phishing tag strings are rejected safely (parsed as 0.0.0)
-    expect(compareSemver('v9.9.9 - URGENT phishing', '2.1.0')).toBeLessThan(0);
+    expect(compareSemver('v9.9.9 - URGENT phishing', '2.2.0')).toBeLessThan(0);
   });
 
   it('satisfies compareSemver antisymmetry property', () => {
@@ -746,10 +746,10 @@ describe('Changelog, backup payload, tokens & PIN hashing', () => {
     }
   });
 
-  it('returns 2.1.0 summary for getReleasesSince("2.0.1") and fallback entry for "2.1.0"', () => {
-    expect(getReleasesSince('2.0.1').map((r) => r.version)).toEqual(['2.1.0']);
-    // Note: src/data/changelog.ts:74 returns [CHANGELOG_RELEASES[0]] when no newer release exists.
-    expect(getReleasesSince('2.1.0').map((r) => r.version)).toEqual(['2.1.0']);
+  it('returns 2.2.0 summary for getReleasesSince("2.1.0") and fallback entry for "2.2.0"', () => {
+    expect(getReleasesSince('2.1.0').map((r) => r.version)).toEqual(['2.2.0']);
+    expect(getReleasesSince('2.0.1').map((r) => r.version)).toEqual(['2.2.0', '2.1.0']);
+    expect(getReleasesSince('2.2.0').map((r) => r.version)).toEqual(['2.2.0']);
   });
 
   it('excludes catalog doctors, clinics, notifications, and pin hashes from export payload', () => {

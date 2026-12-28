@@ -178,9 +178,7 @@ export default function SplashScreen() {
           },
         ]}
       >
-        <View style={styles.whiteMarkBadge}>
-          <VetlyLogo size={48} />
-        </View>
+        <VetlyLogo size={108} variant="boxed" />
         <AppText style={styles.wordmark}>VETLY</AppText>
         <AppText style={styles.tagline}>Better Veterinary Care, Made Simple.</AppText>
       </Animated.View>
@@ -214,15 +212,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.xxl,
-  },
-  whiteMarkBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
   },
   wordmark: {
     color: '#FFFFFF',

@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { PetProfile } from '@/data/canonical-dataset';
+import { t, translateGender, translatePetLabel, type Language } from '@/i18n/translations';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { AnimatedPressable } from './Motion';
@@ -13,6 +14,7 @@ export interface PetCardProps {
   onViewDetails?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  lang?: Language;
 }
 
 export function PetCard({
@@ -22,8 +24,9 @@ export function PetCard({
   onViewDetails,
   onEdit,
   onDelete,
+  lang = 'en',
 }: PetCardProps) {
-  const hasFooterActions = Boolean(onViewDetails || onEdit || onDelete);
+  const hasFooterActions = Boolean(onViewDetails || onDelete);
 
   const body = (
     <View style={styles.body}>
@@ -33,20 +36,22 @@ export function PetCard({
         fallback={<PetAnimalIcon category={pet.type} size={32} color={colors.brand.primary} />}
       />
       <View style={styles.details}>
-        <AppText style={typography.cardTitle} numberOfLines={1}>
-          {pet.name}
+        <View style={[styles.topRow, onEdit ? (lang === 'ar' ? styles.topRowWithEditRtl : styles.topRowWithEdit) : undefined]}>
+          <AppText style={[typography.cardTitle, styles.petName]} numberOfLines={1}>
+            {pet.name}
+          </AppText>
+        </View>
+        <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
+          {translatePetLabel(lang, pet.type)} · {pet.breed}
         </AppText>
         <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-          {pet.type} · {pet.breed}
-        </AppText>
-        <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-          {pet.age} · {pet.gender} · {pet.weight}
+          {pet.age} · {translateGender(lang, pet.gender)} · {pet.weight}
         </AppText>
         {pet.allergies && pet.allergies !== 'None' ? (
           <View style={styles.allergy}>
             <Icon name="AlertTriangle" size={14} color={colors.status.warning} />
             <AppText style={{ ...typography.chip, color: colors.text.primary }} numberOfLines={1}>
-              Allergy: {pet.allergies}
+              {t(lang, 'allergyPrefix')} {pet.allergies}
             </AppText>
           </View>
         ) : null}
@@ -56,74 +61,76 @@ export function PetCard({
 
   return (
     <View style={[styles.card, selected ? styles.selected : undefined]}>
-      {onPress ? (
-        <AnimatedPressable
-          accessibilityRole="button"
-          accessibilityState={{ selected }}
-          onPress={onPress}
-          scaleTo={0.985}
-        >
-          {body}
-        </AnimatedPressable>
-      ) : (
-        body
-      )}
+      <View style={styles.mainArea}>
+        {onPress ? (
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={onPress}
+            scaleTo={0.985}
+          >
+            {body}
+          </AnimatedPressable>
+        ) : (
+          body
+        )}
+
+        {onEdit ? (
+          <AnimatedPressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t(lang, 'edit')} ${pet.name}`}
+            haptic
+            onPress={onEdit}
+            scaleTo={0.94}
+            containerStyle={[
+              styles.editCornerWrap,
+              lang === 'ar' ? styles.editCornerRtl : styles.editCornerLtr,
+            ]}
+            style={styles.editCornerBtn}
+          >
+            <Icon name="Edit3" size={18} color={colors.brand.primary} filled />
+          </AnimatedPressable>
+        ) : null}
+      </View>
 
       {hasFooterActions ? (
         <View style={styles.footer}>
           {onViewDetails ? (
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`View details for ${pet.name}`}
+              accessibilityLabel={`${t(lang, 'viewDetails')} — ${pet.name}`}
               onPress={onViewDetails}
               containerStyle={styles.footerSlot}
               style={styles.footerBtn}
-              scaleTo={0.95}
+              scaleTo={0.96}
             >
               <Icon name="FileText" size={16} color={colors.brand.primary} />
               <AppText
                 numberOfLines={1}
                 style={{ ...typography.supportMedium, color: colors.brand.primary }}
               >
-                View Details
+                {t(lang, 'viewDetails')}
               </AppText>
             </AnimatedPressable>
           ) : null}
 
-          {onEdit ? (
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel={`Edit ${pet.name}`}
-              onPress={onEdit}
-              containerStyle={styles.footerSlot}
-              style={styles.footerBtn}
-              scaleTo={0.95}
-            >
-              <Icon name="Edit3" size={16} color={colors.text.primary} filled />
-              <AppText
-                numberOfLines={1}
-                style={{ ...typography.supportMedium, color: colors.text.primary }}
-              >
-                Edit
-              </AppText>
-            </AnimatedPressable>
-          ) : null}
+          {onViewDetails && onDelete ? <View style={styles.footerDivider} /> : null}
 
           {onDelete ? (
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`Delete ${pet.name}`}
+              accessibilityLabel={`${t(lang, 'delete')} ${pet.name}`}
               onPress={onDelete}
               containerStyle={styles.footerSlot}
               style={styles.footerBtn}
-              scaleTo={0.95}
+              scaleTo={0.96}
             >
               <Icon name="Trash2" size={16} color={colors.status.error} />
               <AppText
                 numberOfLines={1}
                 style={{ ...typography.supportMedium, color: colors.status.error }}
               >
-                Delete
+                {t(lang, 'delete')}
               </AppText>
             </AnimatedPressable>
           ) : null}
@@ -146,6 +153,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     backgroundColor: colors.brand.lavenderSoft,
   },
+  mainArea: {
+    position: 'relative',
+  },
   body: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -164,6 +174,40 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: spacing.xs,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 24,
+  },
+  topRowWithEdit: {
+    paddingRight: layout.minTouchTarget + spacing.xs,
+  },
+  topRowWithEditRtl: {
+    paddingLeft: layout.minTouchTarget + spacing.xs,
+  },
+  petName: {
+    flex: 1,
+    minWidth: 0,
+  },
+  editCornerWrap: {
+    position: 'absolute',
+    top: spacing.sm,
+    zIndex: 2,
+  },
+  editCornerLtr: {
+    right: spacing.sm,
+  },
+  editCornerRtl: {
+    left: spacing.sm,
+  },
+  editCornerBtn: {
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   allergy: {
     alignSelf: 'flex-start',
@@ -193,6 +237,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
+  },
+  footerDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: colors.border.subtle,
   },
 });

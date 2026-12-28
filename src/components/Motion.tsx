@@ -193,7 +193,7 @@ export function AnimatedHeartButton({
         <Icon
           name="Heart"
           size={size}
-          color={active ? colors.accent.coral : colors.text.secondary}
+          color={active ? colors.brand.primary : colors.text.secondary}
           filled={active}
         />
       </Animated.View>

@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
 export const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/Eli-Mira/vetly-preview/releases/latest';
@@ -13,6 +13,24 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.2.0',
+    date: 'December 2026',
+    title: 'Main Services, Home AI Chat & Full Arabic Polish',
+    titleAr: 'الخدمات الرئيسية، الدردشة الذكية بالرئيسية وتعريب شامل',
+    highlights: [
+      'New horizontal Main Services strip (Doctors, Pharmacy, Doctor Visit, Labs) & enlarged horizontal Specialties scroll',
+      'Standalone purple VETLY logo, Today\'s Care moved up, and interactive VETLY AI Care Chat embedded right on Home',
+      'Fixed Booking card overflow, moved Cancel Appointment inside Upcoming cards, moved Pet Edit to top-right, and cleaned up My Pets tools',
+      'Complete Arabic translations across Home, Search, Bookings, My Pets, Profile & Settings with crisp outlined bottom-nav icons',
+    ],
+    highlightsAr: [
+      'شريط الخدمات الرئيسية الأفقي الجديد (الأطباء، الصيدلية، زيارة طبيب، المعامل) وتمرير أفقي أكبر للتخصصات',
+      'شعار VETLY البنفسجي المستقل، نقل رعاية اليوم للأعلى، وإضافة دردشة VETLY AI التفاعلية مباشرة في الرئيسية',
+      'إصلاح تمدد بطاقات الحجوزات، نقل إلغاء الموعد لداخل البطاقة، نقل زر التعديل لأعلى يمين بطاقة الحيوان، وتنظيف أدوات حيواناتي',
+      'ترجمة عربية كاملة للرئيسية والبحث والحجوزات وحيواناتي وحسابي والإعدادات مع أيقونات شريط سفلي واضحة',
+    ],
+  },
   {
     version: '2.1.0',
     date: 'December 2026',

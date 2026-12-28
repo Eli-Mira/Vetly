@@ -18,6 +18,7 @@ See [`AGENTS.md`](./AGENTS.md), [`SPEC.md`](./SPEC.md), [`PLAN.md`](./PLAN.md), 
 
 ## Fast Reference
 - **App:** Native portrait mobile app (React Native + Expo Router + TypeScript) for physical veterinary clinic bookings in Egypt (`EGP` only).
-- **Hard Guardrails:** Strictly 5 tabs, 10 official hex tokens, Lucide `1.75px` icons, zero raw UI emojis, zero double-nested cards, zero telemedicine/video/voice calls, `expo-secure-store` for auth tokens, EN (LTR) + AR (RTL) parity.
+- **Hard Guardrails:** Strictly 5 tabs, official Paw Purple `#4D26E0` design system, zero raw UI emojis, zero double-nested cards, zero telemedicine/video/voice calls, `expo-secure-store` for auth tokens, complete EN (LTR) + AR (RTL, Cairo font) parity.
+- **Mandatory Mira Skill Vault:** Every agent & subagent MUST read and apply all relevant `SKILL.md` files inside `D:\MIRA_HUB\05_MIRA_BUSINESS\06_SKILL_SETS\` (and `C:\Users\Mira-Lyra\.agents\skills\ponytail\SKILL.md`) before coding, testing, or auditing — security skills (`06_SECURITY_HARDENING_AND_AUDITING`) are mandatory before and after major releases.
 - **Canonical Dataset:** `src/data/canonical-dataset.ts` (`Sarah Mahmoud`, `Max`, `Luna`, `Dr. Ahmed Hassan`, `350 EGP`, `Sheikh Zayed, Giza`, `VTL-2026-8419`).
 - **Verification:** Run `npm run qa:all` (`typecheck`, `test`, `verify:constraints`, `build:web`) before committing to any `agent/*` branch.

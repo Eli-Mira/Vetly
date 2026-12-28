@@ -16,8 +16,8 @@ import { getPasswordStrength } from '@/domain/validation';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-function formatBackupDate(iso: string | null): string {
-  if (!iso) return 'Not yet backed up today';
+function formatBackupDate(iso: string | null, emptyLabel: string): string {
+  if (!iso) return emptyLabel;
   const datePart = iso.slice(0, 10);
   const timePart = iso.slice(11, 16);
   return timePart ? `${datePart} · ${timePart} UTC` : datePart;
@@ -56,15 +56,15 @@ export default function SettingsScreen() {
 
   const handlePasswordSave = () => {
     if (!currentPassword.trim()) {
-      setPasswordError('Enter your current password.');
+      setPasswordError(store.t('errCurrentPassword'));
       return;
     }
     if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters.');
+      setPasswordError(store.t('errNewPasswordLength'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError('New password and confirmation do not match.');
+      setPasswordError(store.t('errPasswordMismatch'));
       return;
     }
     setPasswordError('');
@@ -78,6 +78,8 @@ export default function SettingsScreen() {
     setLogoutOpen(false);
     try {
       await store.signOut();
+    } catch {
+      // Local state & storage are wiped in store.signOut finally; proceed to login
     } finally {
       router.replace('/(auth)/login');
     }
@@ -87,6 +89,8 @@ export default function SettingsScreen() {
     setDeleteOpen(false);
     try {
       await store.deleteAccount();
+    } catch {
+      // Local state & storage are wiped in store.deleteAccount finally; proceed to login
     } finally {
       router.replace('/(auth)/login');
     }
@@ -97,23 +101,24 @@ export default function SettingsScreen() {
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.backBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
-          <AppText style={{ ...typography.section, flex: 1 }}>Settings</AppText>
+          <AppText style={{ ...typography.section, flex: 1 }}>{store.t('settingsTitle')}</AppText>
         </View>
       }
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.section}>
-          <AppText style={styles.sectionLabel}>Preferences</AppText>
+          <AppText style={styles.sectionLabel}>{store.t('sectionPreferences')}</AppText>
           <View style={styles.card}>
             <Pressable
               accessibilityRole="button"
@@ -124,7 +129,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>{store.t('languageAndRegion')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {store.lang === 'ar' ? 'العربية (RTL)' : 'English (LTR)'}
+                  {store.lang === 'ar' ? store.t('langArLabel') : store.t('langEnLabel')}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -133,9 +138,9 @@ export default function SettingsScreen() {
             <View style={styles.row}>
               <Icon name="Bell" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>Seasonal &amp; Care Notifications</AppText>
+                <AppText style={typography.bodyMedium}>{store.t('seasonalCareNotif')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Vaccine due dates and heat alerts
+                  {store.t('seasonalCareNotifSub')}
                 </AppText>
               </View>
               <Switch
@@ -149,9 +154,9 @@ export default function SettingsScreen() {
             <View style={styles.row}>
               <Icon name="Send" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>WhatsApp Care Reminders</AppText>
+                <AppText style={typography.bodyMedium}>{store.t('whatsappReminders')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Backup dose and vaccine alerts
+                  {store.t('whatsappRemindersSub')}
                 </AppText>
               </View>
               <Switch
@@ -165,9 +170,9 @@ export default function SettingsScreen() {
             <View style={styles.row}>
               <Icon name="ShieldCheck" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>Biometric Lock</AppText>
+                <AppText style={typography.bodyMedium}>{store.t('biometricLock')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Require Face ID or fingerprint on launch
+                  {store.t('biometricLockSub')}
                 </AppText>
               </View>
               <Switch
@@ -181,25 +186,25 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={styles.sectionLabel}>Plan &amp; Billing</AppText>
+          <AppText style={styles.sectionLabel}>{store.t('sectionPlanBilling')}</AppText>
           <View style={styles.planCard}>
             <View style={styles.planTop}>
               <View style={styles.freeBadge}>
                 <Icon name="CheckCircle2" size={14} color={colors.status.success} />
                 <AppText style={{ ...typography.chip, color: colors.status.success, fontWeight: '600' }}>
-                  0 EGP / Forever
+                  {store.t('freeForeverBadge')}
                 </AppText>
               </View>
               <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                Active Plan
+                {store.t('activePlan')}
               </AppText>
             </View>
             <AppText style={typography.cardTitle}>{store.t('freeCoreBanner')}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              No subscription fees or hidden commissions. You only pay the transparent clinic fee in EGP during physical visits.
+              {store.t('freePlanDesc')}
             </AppText>
             <SecondaryButton
-              label={refundSubmitted ? 'Cancel / Refund Request Logged' : '1-Tap Self-Serve Cancel / Refund'}
+              label={refundSubmitted ? store.t('refundBtnLogged') : store.t('refundBtn')}
               leftIcon={refundSubmitted ? 'Check' : 'RotateCcw'}
               onPress={() => setRefundOpen(true)}
               fullWidth
@@ -208,7 +213,7 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={styles.sectionLabel}>Privacy &amp; Data</AppText>
+          <AppText style={styles.sectionLabel}>{store.t('sectionPrivacyData')}</AppText>
           <View style={styles.card}>
             <Pressable
               accessibilityRole="button"
@@ -223,14 +228,15 @@ export default function SettingsScreen() {
             <View style={styles.row}>
               <Icon name="Clock" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>Daily Data Backup</AppText>
+                <AppText style={typography.bodyMedium}>{store.t('dailyDataBackup')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {formatBackupDate(store.lastLocalBackupAt)} · {store.localBackupCount}/7 snapshots
+                  {formatBackupDate(store.lastLocalBackupAt, store.t('notBackedUpToday'))} ·{' '}
+                  {store.localBackupCount}/7 {store.t('snapshotsSuffix')}
                 </AppText>
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Back up local data now"
+                accessibilityLabel={store.t('backUpNow')}
                 onPress={handleBackupNow}
                 style={({ pressed }) => [
                   styles.backupBtn,
@@ -250,7 +256,7 @@ export default function SettingsScreen() {
                     fontWeight: '600',
                   }}
                 >
-                  {backupJustRan ? 'Saved' : 'Back Up Now'}
+                  {backupJustRan ? store.t('savedLabel') : store.t('backUpNow')}
                 </AppText>
               </Pressable>
             </View>
@@ -262,9 +268,9 @@ export default function SettingsScreen() {
             >
               <Icon name="Download" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>Export My Data (JSON)</AppText>
+                <AppText style={typography.bodyMedium}>{store.t('exportMyData')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  PDPL Law No. 151 portable copy (user data only)
+                  {store.t('exportMyDataSub')}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -273,7 +279,7 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={styles.sectionLabel}>About &amp; Security</AppText>
+          <AppText style={styles.sectionLabel}>{store.t('sectionAboutSecurity')}</AppText>
           <View style={styles.card}>
             <Pressable
               accessibilityRole="button"
@@ -283,10 +289,10 @@ export default function SettingsScreen() {
               <Icon name="Sparkles" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>
-                  What&apos;s New (v{store.currentVersion})
+                  {store.t('whatsNew')} (v{store.currentVersion})
                 </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  See latest improvements &amp; check for updates
+                  {store.t('whatsNewSub')}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -302,7 +308,9 @@ export default function SettingsScreen() {
               style={styles.row}
             >
               <Icon name="Lock" size={20} color={colors.brand.primary} />
-              <AppText style={{ ...typography.bodyMedium, flex: 1 }}>Change Password</AppText>
+              <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
+                {store.t('changePassword')}
+              </AppText>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
             </Pressable>
             <Divider />
@@ -315,7 +323,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>{store.t('termsOfService')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  About VETLY v{store.currentVersion}
+                  {store.t('aboutVetlyPrefix')} v{store.currentVersion}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -325,7 +333,7 @@ export default function SettingsScreen() {
 
         <View style={styles.dangerActions}>
           <SecondaryButton
-            label="Log Out"
+            label={store.t('logOut')}
             leftIcon="LogOut"
             onPress={() => setLogoutOpen(true)}
             fullWidth
@@ -337,7 +345,7 @@ export default function SettingsScreen() {
           >
             <Icon name="Trash2" size={18} color={colors.status.error} />
             <AppText style={{ ...typography.bodyMedium, color: colors.status.error }}>
-              Delete Account
+              {store.t('deleteAccount')}
             </AppText>
           </Pressable>
         </View>
@@ -346,10 +354,10 @@ export default function SettingsScreen() {
       <BottomSheet
         visible={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Export My Data (JSON)"
+        title={store.t('exportMyData')}
         footer={
           <PrimaryButton
-            label="Share JSON Export"
+            label={store.t('shareJsonExport')}
             leftIcon="Share2"
             onPress={() => {
               void Share.share({ message: exportedJson, title: 'VETLY Data Export' });
@@ -359,7 +367,7 @@ export default function SettingsScreen() {
         }
       >
         <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-          Complete portable export of your personal VETLY profile, pets, reminders, health wallet, and bookings:
+          {store.t('exportSheetDesc')}
         </AppText>
         <View style={styles.jsonBox}>
           <AppText style={styles.jsonText}>{exportedJson}</AppText>
@@ -369,10 +377,10 @@ export default function SettingsScreen() {
       <BottomSheet
         visible={passwordOpen}
         onClose={() => setPasswordOpen(false)}
-        title="Change Password"
+        title={store.t('changePassword')}
         footer={
           <PrimaryButton
-            label="Update Password"
+            label={store.t('updatePassword')}
             success={passwordSaved}
             onPress={handlePasswordSave}
             fullWidth
@@ -383,29 +391,33 @@ export default function SettingsScreen() {
           <View style={styles.savedBox}>
             <Icon name="CheckCircle2" size={18} color={colors.status.success} />
             <AppText style={{ ...typography.supportMedium, color: colors.status.success, flex: 1 }}>
-              Password updated for this session.
+              {store.t('passwordUpdatedSession')}
             </AppText>
           </View>
         ) : null}
         <InputField
-          label="Current Password"
+          label={store.t('currentPassword')}
           leadingIcon="Lock"
           secureTextEntry
           value={currentPassword}
           onChangeText={setCurrentPassword}
         />
         <InputField
-          label="New Password"
+          label={store.t('newPassword')}
           leadingIcon="Lock"
           secureTextEntry={!showNew}
           trailingIcon={showNew ? 'EyeOff' : 'Eye'}
           onTrailingPress={() => setShowNew((prev) => !prev)}
           value={newPassword}
           onChangeText={setNewPassword}
-          helperText={newPassword ? `Strength: ${strength}` : 'Minimum 6 characters'}
+          helperText={
+            newPassword
+              ? `${store.t('passwordStrengthPrefix')} ${strength}`
+              : store.t('passwordMinHelper')
+          }
         />
         <InputField
-          label="Confirm New Password"
+          label={store.t('confirmNewPassword')}
           leadingIcon="Lock"
           secureTextEntry={!showNew}
           value={confirmPassword}
@@ -416,10 +428,10 @@ export default function SettingsScreen() {
 
       <ConfirmationModal
         visible={refundOpen}
-        title="1-Tap Self-Serve Cancel / Refund"
-        message="Core VETLY features are 0 EGP forever with no recurring charges. Confirming logs a zero-friction cancellation or eligible deposit refund request with instant confirmation."
-        confirmLabel="Confirm 1-Tap Request"
-        cancelLabel="Close"
+        title={store.t('refundModalTitle')}
+        message={store.t('refundModalMsg')}
+        confirmLabel={store.t('refundModalConfirm')}
+        cancelLabel={store.t('closeLabel')}
         onConfirm={() => {
           setRefundSubmitted(true);
           setRefundOpen(false);
@@ -430,10 +442,10 @@ export default function SettingsScreen() {
       <ConfirmationModal
         visible={logoutOpen}
         variant="warning"
-        title="Log Out of VETLY?"
-        message="You can sign back in anytime with your Egyptian mobile number."
-        confirmLabel="Log Out"
-        cancelLabel="Stay Signed In"
+        title={store.t('logOutTitle')}
+        message={store.t('logOutMsg')}
+        confirmLabel={store.t('logOut')}
+        cancelLabel={store.t('staySignedIn')}
         onConfirm={() => {
           void handleLogout();
         }}
@@ -443,10 +455,10 @@ export default function SettingsScreen() {
       <ConfirmationModal
         visible={deleteOpen}
         variant="destructive"
-        title="Delete VETLY Account?"
-        message="This permanently clears your local VETLY account, pet wallet records, addresses, and active session on this device."
-        confirmLabel="Delete Account Permanently"
-        cancelLabel="Cancel"
+        title={store.t('deleteAccountTitle')}
+        message={store.t('deleteAccountMsg')}
+        confirmLabel={store.t('deleteAccountConfirm')}
+        cancelLabel={store.t('cancelLabel')}
         onConfirm={() => {
           void handleDeleteAccount();
         }}

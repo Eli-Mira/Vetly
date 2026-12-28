@@ -7,11 +7,13 @@ export const USE_PNG_ASSET = true;
 export interface VetlyLogoProps {
   size?: number;
   wordmarkOnly?: boolean;
+  variant?: 'mark' | 'boxed';
 }
 
-const VETLY_LOGO_SOURCE = require('../../assets/images/vetly-logo.png');
+const VETLY_LOGO_MARK_SOURCE = require('../../assets/images/vetly-logo-mark.png');
+const VETLY_LOGO_BOXED_SOURCE = require('../../assets/images/vetly-logo.png');
 
-export function VetlyLogo({ size = 44, wordmarkOnly = false }: VetlyLogoProps) {
+export function VetlyLogo({ size = 44, wordmarkOnly = false, variant = 'mark' }: VetlyLogoProps) {
   if (wordmarkOnly) {
     return (
       <AppText
@@ -28,25 +30,36 @@ export function VetlyLogo({ size = 44, wordmarkOnly = false }: VetlyLogoProps) {
     );
   }
 
-  return (
-    <View
-      accessibilityLabel="Vetly"
-      style={[
-        styles.frame,
-        {
-          width: size,
-          height: size,
-          borderRadius: size * 0.24,
-        },
-      ]}
-    >
-      <Image
+  if (variant === 'boxed') {
+    return (
+      <View
         accessibilityLabel="Vetly"
-        source={VETLY_LOGO_SOURCE}
-        resizeMode="cover"
-        style={{ width: size, height: size }}
-      />
-    </View>
+        style={[
+          styles.frame,
+          {
+            width: size,
+            height: size,
+            borderRadius: size * 0.24,
+          },
+        ]}
+      >
+        <Image
+          accessibilityLabel="Vetly"
+          source={VETLY_LOGO_BOXED_SOURCE}
+          resizeMode="cover"
+          style={{ width: size, height: size }}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <Image
+      accessibilityLabel="Vetly"
+      source={VETLY_LOGO_MARK_SOURCE}
+      resizeMode="contain"
+      style={{ width: size, height: size }}
+    />
   );
 }
 

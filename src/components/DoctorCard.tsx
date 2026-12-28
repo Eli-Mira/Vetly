@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Doctor } from '@/data/canonical-dataset';
+import { t, translateSpecialty, type Language } from '@/i18n/translations';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { PrimaryButton, SecondaryButton } from './Buttons';
 import { Icon } from './Icon';
@@ -13,6 +14,7 @@ export interface DoctorCardProps {
   onToggleFavorite?: () => void;
   onViewProfile?: () => void;
   onBookAppointment?: () => void;
+  lang?: Language;
 }
 
 export function DoctorCard({
@@ -21,51 +23,66 @@ export function DoctorCard({
   onToggleFavorite,
   onViewProfile,
   onBookAppointment,
+  lang = 'en',
 }: DoctorCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.top}>
         <Avatar uri={doctor.avatarUrl} initials={initialsFromName(doctor.name)} size={64} />
         <View style={styles.identity}>
-          <AppText style={typography.cardTitle} numberOfLines={1}>{doctor.name}</AppText>
-          {doctor.syndicateVerified ? <StatusBadge label="Syndicate Verified" /> : null}
+          <AppText style={typography.cardTitle} numberOfLines={1}>
+            {doctor.name}
+          </AppText>
+          {doctor.syndicateVerified ? <StatusBadge label="Syndicate Verified" lang={lang} /> : null}
           <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-            {doctor.specialty} · {doctor.exp} experience
+            {translateSpecialty(lang, doctor.specialty)} · {doctor.exp} {t(lang, 'experienceSuffix')}
           </AppText>
         </View>
         {onToggleFavorite ? (
           <AnimatedHeartButton active={favorite} onPress={onToggleFavorite} />
         ) : null}
       </View>
+
       <View style={styles.rating}>
         <Icon name="Star" size={16} color={colors.accent.amber} filled />
         <AppText style={typography.supportMedium}>{doctor.rating.toFixed(1)}</AppText>
         <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-          ({doctor.reviews} reviews)
+          ({doctor.reviews} {t(lang, 'reviewsWord')})
         </AppText>
       </View>
+
       <View style={styles.detail}>
         <Icon name="Building2" size={17} color={colors.text.secondary} />
         <AppText style={{ ...typography.support, flex: 1 }} numberOfLines={1}>
           {doctor.clinic}
         </AppText>
         <Icon name="MapPin" size={16} color={colors.text.secondary} />
-        <AppText style={{ ...typography.support, color: colors.text.secondary }}>{doctor.distance}</AppText>
+        <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+          {doctor.distance}
+        </AppText>
       </View>
+
       <AppText style={styles.fee}>
-        {doctor.fee} · {doctor.bookingFee} booking fee
+        {doctor.fee} · {doctor.bookingFee} {t(lang, 'bookingFeeSuffix')}
       </AppText>
+
       <View style={styles.next}>
-        <AppText style={{ ...typography.support, color: colors.text.secondary }}>Next available</AppText>
-        <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{doctor.nextSlot}</AppText>
+        <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+          {t(lang, 'nextAvailable')}
+        </AppText>
+        <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
+          {doctor.nextSlot}
+        </AppText>
       </View>
+
       <Divider />
+
       <View style={styles.actions}>
         <View style={styles.actionSlot}>
-          <SecondaryButton label="View Profile" onPress={onViewProfile} fullWidth />
+          <SecondaryButton label={t(lang, 'viewProfile')} onPress={onViewProfile} fullWidth />
         </View>
         <View style={styles.actionSlot}>
-          <PrimaryButton label="Book Visit" onPress={onBookAppointment} fullWidth />
+          <PrimaryButton label={t(lang, 'bookVisit')} onPress={onBookAppointment} fullWidth />
         </View>
       </View>
     </View>
