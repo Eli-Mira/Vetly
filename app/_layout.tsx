@@ -1,17 +1,61 @@
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { VetlyStoreProvider } from '@/store/vetly-store';
+import {
+  Cairo_400Regular,
+  Cairo_600SemiBold,
+  Cairo_700Bold,
+  useFonts,
+} from '@expo-google-fonts/cairo';
+import { WhatsNewModal } from '@/components/WhatsNewModal';
+import { VetlyStoreProvider, useVetlyStore } from '@/store/vetly-store';
 import { colors, layout } from '@/theme/tokens';
 
+function RootNavigator() {
+  const store = useVetlyStore();
+
+  return (
+    <>
+      <StatusBar style="dark" backgroundColor={colors.surface.bg} />
+      <Stack screenOptions={{ headerShown: false }} />
+      <WhatsNewModal
+        visible={store.whatsNewVisible}
+        onClose={store.dismissWhatsNew}
+        lastSeenVersion={store.lastSeenVersion}
+        lang={store.lang}
+      />
+    </>
+  );
+}
+
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Cairo_400Regular,
+    Cairo_600SemiBold,
+    Cairo_700Bold,
+  });
+  const [fontTimedOut, setFontTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) return;
+    // Never hang startup if offline web fails to fetch Google font assets.
+    const timer = setTimeout(() => setFontTimedOut(true), 2000);
+    return () => clearTimeout(timer);
+  }, [fontsLoaded, fontError]);
+
+  const ready = fontsLoaded || Boolean(fontError) || fontTimedOut;
+
   const content = (
     <SafeAreaProvider>
-      <VetlyStoreProvider>
-        <StatusBar style="dark" backgroundColor={colors.surface.bg} />
-        <Stack screenOptions={{ headerShown: false }} />
-      </VetlyStoreProvider>
+      {ready ? (
+        <VetlyStoreProvider>
+          <RootNavigator />
+        </VetlyStoreProvider>
+      ) : (
+        <View style={styles.fontFallback} />
+      )}
     </SafeAreaProvider>
   );
 
@@ -27,6 +71,10 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  fontFallback: {
+    flex: 1,
+    backgroundColor: '#FBFAFC',
+  },
   webBackdrop: {
     flex: 1,
     alignItems: 'center',

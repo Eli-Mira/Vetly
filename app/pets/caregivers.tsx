@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -35,13 +35,11 @@ export default function CaregiversScreen() {
   const [inviteRole, setInviteRole] = useState<'Co-Owner' | 'Temporary Sitter'>('Temporary Sitter');
   const [expiresAt, setExpiresAt] = useState('2026-12-30');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [roleOverrides, setRoleOverrides] = useState<
-    Record<string, { role: Caregiver['role']; expiresAt?: string }>
-  >({});
 
-  const generatedPassUrl = `https://vetly.app/guest/${
-    caregiverName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'guest'
-  }-pass`;
+  const editingCaregiver = useMemo(
+    () => (editingId ? store.caregivers.find((cg) => cg.id === editingId) : undefined),
+    [editingId, store.caregivers],
+  );
 
   const openInviteSheet = () => {
     setEditingId(null);
@@ -52,13 +50,10 @@ export default function CaregiversScreen() {
   };
 
   const openEditSheet = (cg: Caregiver) => {
-    const override = roleOverrides[cg.id];
     setEditingId(cg.id);
     setCaregiverName(cg.name);
-    setInviteRole(
-      (override?.role ?? cg.role) === 'Co-Owner' ? 'Co-Owner' : 'Temporary Sitter',
-    );
-    setExpiresAt(override?.expiresAt ?? cg.expiresAt ?? '2026-12-30');
+    setInviteRole(cg.role === 'Co-Owner' ? 'Co-Owner' : 'Temporary Sitter');
+    setExpiresAt(cg.expiresAt ?? '2026-12-30');
     setInviteOpen(true);
   };
 
@@ -91,23 +86,16 @@ export default function CaregiversScreen() {
 
   const handleSubmitSheet = () => {
     if (!caregiverName.trim()) return;
+    const cleanExpiry = inviteRole === 'Temporary Sitter' ? expiresAt.trim() || '2026-12-30' : undefined;
     if (editingId) {
-      setRoleOverrides((prev) => ({
-        ...prev,
-        [editingId]: {
-          role: inviteRole,
-          expiresAt: inviteRole === 'Temporary Sitter' ? expiresAt.trim() || '2026-12-30' : undefined,
-        },
-      }));
+      store.updateCaregiverRole(editingId, inviteRole, cleanExpiry);
     } else {
-      store.inviteCaregiver(
-        caregiverName.trim(),
-        inviteRole,
-        inviteRole === 'Temporary Sitter' ? expiresAt.trim() || '2026-12-30' : undefined,
-      );
+      store.inviteCaregiver(caregiverName.trim(), inviteRole, cleanExpiry);
     }
     setInviteOpen(false);
   };
+
+  const syncedGuestPassUrl = editingCaregiver?.guestPassUrl;
 
   return (
     <ScreenShell
@@ -126,7 +114,7 @@ export default function CaregiversScreen() {
           <View style={{ flex: 1 }}>
             <AppText style={typography.cardTitle}>Caregiver Sharing</AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Family & Guest Passes
+              Family &amp; Guest Passes
             </AppText>
           </View>
           <Pressable
@@ -147,7 +135,7 @@ export default function CaregiversScreen() {
         <View style={styles.banner}>
           <Icon name="Users" size={22} color={colors.brand.primary} />
           <AppText style={{ ...typography.supportMedium, flex: 1 }}>
-            Free Family & Sitter Sharing — No Account Required for Guests.
+            Free Family &amp; Sitter Sharing — No Account Required for Guests.
           </AppText>
         </View>
 
@@ -161,10 +149,8 @@ export default function CaregiversScreen() {
         <View style={styles.section}>
           <AppText style={typography.section}>Active Caregivers</AppText>
           {store.caregivers.map((cg) => {
-            const override = roleOverrides[cg.id];
-            const role = override?.role ?? cg.role;
-            const expiry = override?.expiresAt ?? cg.expiresAt;
-            const countdown = role === 'Temporary Sitter' ? formatExpiryCountdown(expiry) : null;
+            const role = cg.role;
+            const countdown = role === 'Temporary Sitter' ? formatExpiryCountdown(cg.expiresAt) : null;
             const revoked = cg.status === 'Revoked';
 
             return (
@@ -208,22 +194,30 @@ export default function CaregiversScreen() {
                 </View>
 
                 {cg.guestPassUrl && !revoked ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void copyLink(cg.guestPassUrl!, cg.id)}
-                    style={styles.guestLinkStrip}
-                  >
-                    <Icon name="ExternalLink" size={14} color={colors.brand.primary} />
-                    <AppText
-                      style={{ ...typography.chip, color: colors.brand.primary, flex: 1 }}
-                      numberOfLines={1}
+                  <View style={styles.guestLinkGroup}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => void copyLink(cg.guestPassUrl!, cg.id)}
+                      style={styles.guestLinkStrip}
                     >
-                      {cg.guestPassUrl}
-                    </AppText>
-                    <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                      {copiedKey === cg.id ? 'Copied' : 'Copy'}
-                    </AppText>
-                  </Pressable>
+                      <Icon name="ExternalLink" size={14} color={colors.brand.primary} />
+                      <AppText
+                        style={{ ...typography.chip, color: colors.brand.primary, flex: 1 }}
+                        numberOfLines={1}
+                      >
+                        {cg.guestPassUrl}
+                      </AppText>
+                      <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
+                        {copiedKey === cg.id ? 'Copied' : 'Copy'}
+                      </AppText>
+                    </Pressable>
+                    <SecondaryButton
+                      label="Share Guest Pass via WhatsApp"
+                      leftIcon="Share2"
+                      onPress={() => void shareWhatsApp(cg.guestPassUrl!, cg.name)}
+                      fullWidth
+                    />
+                  </View>
                 ) : null}
 
                 {role !== 'Owner' && !revoked ? (
@@ -378,20 +372,26 @@ export default function CaregiversScreen() {
               onChangeText={setExpiresAt}
               leadingIcon="Calendar"
             />
-            <View style={styles.guestShareActions}>
-              <SecondaryButton
-                label={copiedKey === 'sheet' ? 'Guest Pass Copied' : '1-Tap Guest Pass Link'}
-                leftIcon={copiedKey === 'sheet' ? 'Check' : 'Copy'}
-                onPress={() => void copyLink(generatedPassUrl, 'sheet')}
-                fullWidth
-              />
-              <SecondaryButton
-                label="Share via WhatsApp"
-                leftIcon="Share2"
-                onPress={() => void shareWhatsApp(generatedPassUrl, caregiverName)}
-                fullWidth
-              />
-            </View>
+            {syncedGuestPassUrl ? (
+              <View style={styles.guestShareActions}>
+                <SecondaryButton
+                  label={copiedKey === 'sheet' ? 'Guest Pass Copied' : '1-Tap Guest Pass Link'}
+                  leftIcon={copiedKey === 'sheet' ? 'Check' : 'Copy'}
+                  onPress={() => void copyLink(syncedGuestPassUrl, 'sheet')}
+                  fullWidth
+                />
+                <SecondaryButton
+                  label="Share via WhatsApp"
+                  leftIcon="Share2"
+                  onPress={() => void shareWhatsApp(syncedGuestPassUrl, caregiverName)}
+                  fullWidth
+                />
+              </View>
+            ) : (
+              <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                A high-entropy opaque Guest Pass link will be created automatically when you tap Send Invite.
+              </AppText>
+            )}
           </>
         ) : null}
       </BottomSheet>
@@ -475,6 +475,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: radii.full,
     backgroundColor: colors.status.errorBg,
+  },
+  guestLinkGroup: {
+    gap: spacing.sm,
   },
   guestLinkStrip: {
     minHeight: layout.minTouchTarget,

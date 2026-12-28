@@ -161,7 +161,7 @@ async function run() {
       { route: '/pets/caregivers', expect: 'Free Family' },
       { route: '/pets/daily-care', expect: 'Is It Safe?' },
       { route: '/pets/qr-tag', expect: 'Finder Preview' },
-      { route: '/ai/assistant', expect: 'Not a medical diagnosis' },
+      { route: '/ai/assistant', expect: 'Protected Pet Care Guide' },
       { route: '/account/localization', expect: 'العربية' },
       { route: '/account/help', expect: 'SLA' },
       { route: '/discovery/favorites', expect: 'Favorite' },
@@ -232,7 +232,7 @@ async function run() {
     await sleep(750);
     if (!(await clickByText('العربية'))) failures.push('Interactive: could not toggle Arabic RTL on /account/localization');
     await sleep(350);
-    if (!(await getBody()).includes('معاينة فورية')) failures.push('Interactive: Arabic RTL live preview did not activate');
+    if (!(await getBody()).includes('اللغة والمنطقة')) failures.push('Interactive: Arabic RTL switch did not activate Cairo Arabic copy');
 
     if (pageErrors.length > 0 || consoleErrors.length > 0 || failures.length > 0) {
       console.error('VETLY 390x844 MOBILE E2E FAILED:');

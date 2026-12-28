@@ -1,0 +1,304 @@
+name: VETLY Daily Encrypted Data Backup
+
+on:
+  schedule:
+    # 02:00 UTC daily = 04:00 AM Cairo (EET, UTC+2)
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate configuration and schema fingerprints without writing to R2"
+        type: boolean
+        required: false
+        default: false
+
+# Least privilege at workflow level; individual jobs declare minimum scopes.
+permissions: {}
+
+concurrency:
+  group: vetly-daily-data-backup
+  cancel-in-progress: false
+
+jobs:
+  daily-encrypted-backup:
+    name: Encrypted PostgreSQL Backup to Cloudflare R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository (migrations only)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          sparse-checkout: |
+            supabase/migrations
+          sparse-checkout-cone-mode: false
+
+      - name: Compute non-PII schema migration fingerprint
+        id: migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d supabase/migrations ] && find supabase/migrations -maxdepth 1 -type f -name '*.sql' | grep -q .; then
+            MIGRATION_COUNT=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')
+            MIGRATION_SHA256=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')
+          else
+            MIGRATION_COUNT="0"
+            MIGRATION_SHA256="none"
+          fi
+          echo "count=${MIGRATION_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${MIGRATION_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "Repository migration count: ${MIGRATION_COUNT}"
+          echo "Repository migrations SHA-256: ${MIGRATION_SHA256}"
+
+      - name: Validate backup secrets and execution mode
+        id: config
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          BACKUP_REQUIRED: ${{ vars.BACKUP_REQUIRED || 'false' }}
+          MIGRATION_COUNT: ${{ steps.migrations.outputs.count }}
+          MIGRATION_SHA256: ${{ steps.migrations.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          REQUIRED_VARS=(
+            SUPABASE_DB_URL
+            BACKUP_AGE_PUBLIC_KEY
+            R2_ACCOUNT_ID
+            R2_BUCKET
+            R2_ACCESS_KEY_ID
+            R2_SECRET_ACCESS_KEY
+          )
+
+          PRESENT=0
+          MISSING=()
+          for VAR in "${REQUIRED_VARS[@]}"; do
+            if [ -n "${!VAR:-}" ]; then
+              PRESENT=$((PRESENT + 1))
+            else
+              MISSING+=("$VAR")
+            fi
+          done
+
+          if [ "$PRESENT" -eq 0 ]; then
+            if [ "$BACKUP_REQUIRED" = "true" ]; then
+              echo "::error::BACKUP_REQUIRED=true is enabled but all 6 backup secrets are missing!"
+              exit 1
+            fi
+            echo "mode=preprovisioned" >> "$GITHUB_OUTPUT"
+            {
+              echo "### VETLY Daily Backup — Pre-Provisioned Skip"
+              echo ""
+              echo "No production backup secrets are configured yet on \`${GITHUB_REPOSITORY}\`."
+              echo "Skipping database dump cleanly so CI remains green until Supabase + Cloudflare R2 are provisioned."
+              echo ""
+              echo "- **Required repository secrets:** \`SUPABASE_DB_URL\`, \`BACKUP_AGE_PUBLIC_KEY\`, \`R2_ACCOUNT_ID\`, \`R2_BUCKET\`, \`R2_ACCESS_KEY_ID\`, \`R2_SECRET_ACCESS_KEY\`"
+              echo "- **Post-launch lock:** Set repository variable \`BACKUP_REQUIRED=true\` once provisioned to prevent silent skips."
+              echo "- **Migrations fingerprint SHA-256:** \`${MIGRATION_SHA256}\` (${MIGRATION_COUNT} file(s))"
+              echo "- **Setup runbook:** \`docs/FREE_PRODUCTION_STACK.md\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "::error::Partial backup secret configuration detected. Missing: ${MISSING[*]}"
+            {
+              echo "### VETLY Daily Backup — Configuration Error"
+              echo ""
+              echo "Some backup secrets are set (${PRESENT}/${#REQUIRED_VARS[@]}), so silent skip is disabled."
+              echo "Missing required secrets: \`${MISSING[*]}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          if [[ ! "$BACKUP_AGE_PUBLIC_KEY" =~ ^age1[0-9a-z]{58}$ ]]; then
+            echo "::error::BACKUP_AGE_PUBLIC_KEY must be a valid age1... public recipient key (never store the AGE-SECRET-KEY in GitHub)."
+            exit 1
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "mode=dry_run" >> "$GITHUB_OUTPUT"
+            {
+              echo "### VETLY Daily Backup — Dry Run Passed"
+              echo ""
+              echo "- All 6 backup secrets are present and public key format (\`age1...\`) is valid."
+              echo "- **Migrations fingerprint SHA-256:** \`${MIGRATION_SHA256}\` (${MIGRATION_COUNT} file(s))"
+              echo "- No dump or R2 upload executed (\`dry_run=true\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "mode=live" >> "$GITHUB_OUTPUT"
+
+      - name: Install PostgreSQL client and age encryption tool
+        if: steps.config.outputs.mode == 'live'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client age
+          pg_dump --version
+          age --version
+          aws --version
+
+      - name: Stream pg_dump through age public-key encryption and upload to R2
+        if: steps.config.outputs.mode == 'live'
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          PGSSLMODE: "require"
+          MIGRATION_COUNT: ${{ steps.migrations.outputs.count }}
+          MIGRATION_SHA256: ${{ steps.migrations.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          WORKDIR="${RUNNER_TEMP}/vetly-backup"
+          mkdir -p "$WORKDIR"
+
+          NOW_UTC=$(date -u +"%Y%m%dT%H%M%SZ")
+          ISO_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          YEAR=$(date -u +"%Y")
+          MONTH=$(date -u +"%m")
+          DAY=$(date -u +"%d")
+
+          FILENAME="vetly-${NOW_UTC}.dump.age"
+          MANIFEST_NAME="vetly-${NOW_UTC}.manifest.json"
+          CIPHER_PATH="${WORKDIR}/${FILENAME}"
+          MANIFEST_PATH="${WORKDIR}/${MANIFEST_NAME}"
+
+          DAILY_KEY="daily/${YEAR}/${MONTH}/${DAY}/${FILENAME}"
+          DAILY_MANIFEST_KEY="daily/${YEAR}/${MONTH}/${DAY}/${MANIFEST_NAME}"
+          R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+
+          # Stream pg_dump directly into age asymmetric encryption (zero plaintext on disk).
+          pg_dump "$SUPABASE_DB_URL" \
+            --format=custom \
+            --no-owner \
+            --no-privileges \
+            --lock-wait-timeout=30000 \
+            | age -r "$BACKUP_AGE_PUBLIC_KEY" -o "$CIPHER_PATH"
+
+          # Fail-loud ciphertext verification: non-empty and genuine age v1 header.
+          if [ ! -s "$CIPHER_PATH" ]; then
+            echo "::error::Encrypted backup output is empty."
+            exit 1
+          fi
+
+          AGE_HEADER=$(head -n 1 "$CIPHER_PATH" | tr -d '\r')
+          if [ "$AGE_HEADER" != "age-encryption.org/v1" ]; then
+            echo "::error::Backup file does not carry a valid age v1 header; aborting upload."
+            exit 1
+          fi
+
+          CIPHER_BYTES=$(stat -c %s "$CIPHER_PATH")
+          CIPHER_SHA256_HEX=$(sha256sum "$CIPHER_PATH" | awk '{print $1}')
+          CIPHER_SHA256_B64=$(openssl dgst -sha256 -binary "$CIPHER_PATH" | openssl base64 -A)
+
+          # Non-PII live schema fingerprint for investor auditability (DDL structure only, zero row data).
+          LIVE_SCHEMA_SHA256=$(pg_dump "$SUPABASE_DB_URL" \
+            --schema-only \
+            --no-owner \
+            --no-privileges \
+            --lock-wait-timeout=30000 \
+            | sha256sum | awk '{print $1}')
+
+          # Build investor-auditable checksum manifest (strictly zero PII).
+          cat > "$MANIFEST_PATH" <<EOF
+          {
+            "service": "vetly-production-postgres",
+            "timestamp_utc": "${ISO_UTC}",
+            "repository": "${GITHUB_REPOSITORY}",
+            "commit_sha": "${GITHUB_SHA}",
+            "workflow_run_id": "${GITHUB_RUN_ID}",
+            "encryption": "age-v1-asymmetric-public-key",
+            "dump_format": "pg_dump-custom-no-owner-no-privileges",
+            "object_key": "${DAILY_KEY}",
+            "ciphertext_bytes": ${CIPHER_BYTES},
+            "ciphertext_sha256": "${CIPHER_SHA256_HEX}",
+            "live_schema_sha256": "${LIVE_SCHEMA_SHA256}",
+            "repo_migrations_count": ${MIGRATION_COUNT},
+            "repo_migrations_sha256": "${MIGRATION_SHA256}"
+          }
+          EOF
+
+          MANIFEST_SHA256_B64=$(openssl dgst -sha256 -binary "$MANIFEST_PATH" | openssl base64 -A)
+
+          # Upload using PutObject-only R2 credentials (no ListBucket, GetObject, or DeleteObject required).
+          aws s3api put-object \
+            --endpoint-url "$R2_ENDPOINT" \
+            --bucket "$R2_BUCKET" \
+            --key "$DAILY_KEY" \
+            --body "$CIPHER_PATH" \
+            --content-type "application/octet-stream" \
+            --checksum-sha256 "$CIPHER_SHA256_B64" \
+            --metadata "sha256=${CIPHER_SHA256_HEX},schema-sha256=${LIVE_SCHEMA_SHA256},commit=${GITHUB_SHA}" \
+            > /dev/null
+
+          aws s3api put-object \
+            --endpoint-url "$R2_ENDPOINT" \
+            --bucket "$R2_BUCKET" \
+            --key "$DAILY_MANIFEST_KEY" \
+            --body "$MANIFEST_PATH" \
+            --content-type "application/json" \
+            --checksum-sha256 "$MANIFEST_SHA256_B64" \
+            > /dev/null
+
+          MONTHLY_NOTE="N/A (uploaded on day 01 UTC)"
+          if [ "$DAY" = "01" ]; then
+            MONTHLY_KEY="monthly/${YEAR}/${MONTH}/${FILENAME}"
+            MONTHLY_MANIFEST_KEY="monthly/${YEAR}/${MONTH}/${MANIFEST_NAME}"
+            aws s3api put-object \
+              --endpoint-url "$R2_ENDPOINT" \
+              --bucket "$R2_BUCKET" \
+              --key "$MONTHLY_KEY" \
+              --body "$CIPHER_PATH" \
+              --content-type "application/octet-stream" \
+              --checksum-sha256 "$CIPHER_SHA256_B64" \
+              --metadata "sha256=${CIPHER_SHA256_HEX},schema-sha256=${LIVE_SCHEMA_SHA256},retention=90d" \
+              > /dev/null
+            aws s3api put-object \
+              --endpoint-url "$R2_ENDPOINT" \
+              --bucket "$R2_BUCKET" \
+              --key "$MONTHLY_MANIFEST_KEY" \
+              --body "$MANIFEST_PATH" \
+              --content-type "application/json" \
+              --checksum-sha256 "$MANIFEST_SHA256_B64" \
+              > /dev/null
+            MONTHLY_NOTE="\`${MONTHLY_KEY}\` (90-day retention)"
+          fi
+
+          {
+            echo "### VETLY Daily Encrypted Backup — Verified"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| UTC Timestamp | \`${ISO_UTC}\` |"
+            echo "| Daily R2 Object | \`${DAILY_KEY}\` |"
+            echo "| Manifest Object | \`${DAILY_MANIFEST_KEY}\` |"
+            echo "| Monthly Snapshot | ${MONTHLY_NOTE} |"
+            echo "| Ciphertext Size | \`${CIPHER_BYTES}\` bytes |"
+            echo "| Ciphertext SHA-256 | \`${CIPHER_SHA256_HEX}\` |"
+            echo "| Live Schema SHA-256 | \`${LIVE_SCHEMA_SHA256}\` |"
+            echo "| Repo Migrations SHA-256 | \`${MIGRATION_SHA256}\` (${MIGRATION_COUNT} file(s)) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wipe temporary backup workspace
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "${RUNNER_TEMP}/vetly-backup"

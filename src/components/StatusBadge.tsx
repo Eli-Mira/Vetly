@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { Icon, type IconName } from './Icon';
+import { AnimatedPressable } from './Motion';
 import { AppText } from './shared';
 
 export type StatusLabel =
@@ -42,20 +43,25 @@ function Badge({ label, onPress }: StatusBadgeProps) {
       ? colors.status.warningBg
       : errorStatuses.includes(status)
         ? colors.status.errorBg
-        : colors.surface.bg;
+        : colors.surface.soft;
   const content = (
     <View style={[styles.pill, onPress ? styles.interactive : undefined, { backgroundColor: background }]}>
-      {trust ? <Icon name={trustIcons[label as TrustLabel]} size={14} color={foreground} /> : null}
-      <AppText style={{ ...typography.chip, color: foreground, fontWeight: '600' }}>
+      {trust ? <Icon name={trustIcons[label as TrustLabel]} size={14} color={foreground} strokeWidth={2} /> : null}
+      <AppText numberOfLines={1} style={{ ...typography.chip, color: foreground, fontWeight: '600' }}>
         {label}
       </AppText>
     </View>
   );
   if (!onPress) return content;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: layout.minTouchTarget, justifyContent: 'center' }}>
+    <AnimatedPressable
+      accessibilityRole="button"
+      onPress={onPress}
+      scaleTo={0.96}
+      style={{ minHeight: layout.minTouchTarget, justifyContent: 'center' }}
+    >
       {content}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -75,6 +81,7 @@ export function TrustBadge(props: TrustBadgeProps) {
 const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     minHeight: 26,
     paddingHorizontal: spacing.sm,
     borderRadius: radii.full,

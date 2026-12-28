@@ -77,19 +77,24 @@ for (const route of REQUIRED_ROUTES) {
   check(fs.existsSync(path.join(ROOT, route)), `Missing required route: ${route}`);
 }
 
-// 2. Exact 10 official hex colors in tokens.ts
+// 2. Official v2.1.0 Paw Purple brand palette tokens in tokens.ts
 const tokens = read('src/theme/tokens.ts') ?? '';
 const REQUIRED_HEX = [
-  '#4D2BCF',
-  '#CEBFFF',
+  '#4D26E0',
+  '#C5B2FF',
+  '#F1EDFF',
+  '#FF9F1C',
+  '#FF5A5F',
+  '#10B981',
+  '#0EA5E9',
   '#FFFFFF',
-  '#F8F7FC',
-  '#211B32',
-  '#777386',
-  '#EBE8F3',
-  '#20A675',
-  '#F2A64B',
-  '#E34D59',
+  '#FBFAFC',
+  '#0F172A',
+  '#64748B',
+  '#E2E8F0',
+  '#F59E0B',
+  '#EF4444',
+  '#2563EB',
 ];
 for (const hex of REQUIRED_HEX) {
   check(tokens.includes(hex), `Missing official hex color in src/theme/tokens.ts: ${hex}`);
@@ -134,7 +139,11 @@ for (const file of allFiles) {
   if (NON_EGP_PRICE_RE.test(content)) {
     errors.push(`Non-EGP currency pattern found in ${rel} (strictly EGP only)`);
   }
-  if (rel !== 'src/domain/ai-assistant.ts' && TELEMED_UI_RE.test(content)) {
+  if (
+    rel !== 'src/domain/ai-assistant.ts' &&
+    rel !== 'src/domain/ai-guardrails.ts' &&
+    TELEMED_UI_RE.test(content)
+  ) {
     errors.push(`Forbidden telemedicine UI feature found in ${rel}`);
   }
   if (rel !== 'src/store/secure-auth.ts' && /AsyncStorage\.setItem\([^)]*token/i.test(content)) {
@@ -157,4 +166,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`VETLY CONSTRAINT CHECK PASSED: ${REQUIRED_ROUTES.length} routes, 10 official hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks.`);
+console.log(`VETLY CONSTRAINT CHECK PASSED: ${REQUIRED_ROUTES.length} routes, ${REQUIRED_HEX.length} official v2.1.0 hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks.`);

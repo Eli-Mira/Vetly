@@ -1,0 +1,78 @@
+export const APP_VERSION = '2.1.0';
+
+export const GITHUB_LATEST_RELEASE_URL =
+  'https://api.github.com/repos/Eli-Mira/vetly-preview/releases/latest';
+
+export interface ChangelogRelease {
+  version: string;
+  date: string;
+  title: string;
+  titleAr: string;
+  highlights: string[];
+  highlightsAr: string[];
+}
+
+export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.1.0',
+    date: 'December 2026',
+    title: 'Purple Identity, Cairo Font & Safer Care',
+    titleAr: 'الهوية البنفسجية الجديدة، خط Cairo ورعاية أكثر أماناً',
+    highlights: [
+      'Official VETLY purple theme, refreshed brand logo, circular reveal & smooth animations',
+      'Faster inside-card My Pets quick actions for vaccines, reminders, and QR tags',
+      'Cairo Arabic typography & a warmer, protected AI Pet Care Guide with strict clinic-only safety',
+      'Automatic rolling 7-day local data safety snapshots with 1-tap backup in Settings',
+    ],
+    highlightsAr: [
+      'الثيم البنفسجي الرسمي لـ VETLY والشعار الجديد مع حركات انتقال ناعمة وسلسة',
+      'أزرار سريعة داخل بطاقات حيواناتي للتطعيمات والتذكيرات وبطاقة QR',
+      'خط Cairo العربي الواضح ودليل رعاية ذكي أكثر دفئاً وحماية للزيارات الفعلية فقط',
+      'نسخ احتياطي محلي يومي تلقائي لآخر 7 أيام مع زر حفظ فوري من الإعدادات',
+    ],
+  },
+  {
+    version: '2.0.1',
+    date: 'November 2026',
+    title: 'Health Wallet & Caregiver Sharing',
+    titleAr: 'المحفظة الصحية ومشاركة الرعاية',
+    highlights: [
+      'Free Pet Health Wallet with AI/OCR vaccine sticker & prescription scanning',
+      'Anti-double-dose medication reminders with 10-second undo and Africa/Cairo alarms',
+      '1-Tap Vet Transfer QR handoff packs and zero-GPS Caregiver Guest Passes',
+    ],
+    highlightsAr: [
+      'محفظة صحية مجانية للحيوانات الأليفة مع مسح ذكي لملصقات التطعيمات والروشتات',
+      'تذكيرات أدوية تحمي من تكرار الجرعة مع تراجع خلال 10 ثوانٍ بتوقيت القاهرة',
+      'مشاركة سجل الطبيب بضغطة واحدة عبر QR وتصاريح مؤقتة للمرافقين بدون تتبع موقع',
+    ],
+  },
+];
+
+const STRICT_SEMVER_RE = /^v?(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+function parseSemver(version: string): [number, number, number] {
+  const match = STRICT_SEMVER_RE.exec(version.trim());
+  if (!match) return [0, 0, 0];
+  return [
+    Number.parseInt(match[1], 10),
+    Number.parseInt(match[2], 10),
+    Number.parseInt(match[3], 10),
+  ];
+}
+
+/** Returns > 0 if a > b, < 0 if a < b, 0 if equal. */
+export function compareSemver(a: string, b: string): number {
+  const [aMaj, aMin, aPat] = parseSemver(a);
+  const [bMaj, bMin, bPat] = parseSemver(b);
+  if (aMaj !== bMaj) return aMaj - bMaj;
+  if (aMin !== bMin) return aMin - bMin;
+  return aPat - bPat;
+}
+
+export function getReleasesSince(previousVersion: string): ChangelogRelease[] {
+  const newer = CHANGELOG_RELEASES.filter(
+    (rel) => compareSemver(rel.version, previousVersion) > 0,
+  );
+  return newer.length > 0 ? newer : [CHANGELOG_RELEASES[0]];
+}

@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppText,
   ConfirmationModal,
   EmptyErrorState,
+  FadeSlideIn,
   Icon,
   type IconName,
   PetCard,
@@ -25,21 +27,27 @@ const QUICK_ACCESS_ITEMS: { label: string; icon: IconName; route: string }[] = [
 
 export default function MyPetsDashboardScreen() {
   const store = useVetlyStore();
+  const insets = useSafeAreaInsets();
   const [petToDelete, setPetToDelete] = useState<PetProfile | null>(null);
+
+  // Guard against Android edge-to-edge setups where SafeAreaView top inset can collapse on first paint.
+  const androidFallbackTop =
+    Platform.OS === 'android' && insets.top === 0 ? (RNStatusBar.currentHeight ?? 24) + spacing.sm : 0;
 
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
-        <View style={styles.header}>
-          <View style={{ flex: 1 }}>
+        <View style={[styles.header, { paddingTop: Math.max(spacing.lg, androidFallbackTop) }]}>
+          <View style={{ flex: 1, gap: 2 }}>
             <AppText style={typography.largeSection}>{store.t('tabPets')}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
               {store.pets.length} {store.pets.length === 1 ? 'pet' : 'pets'} in your care hub
             </AppText>
           </View>
           <PrimaryButton
-            label="Add Pet"
+            label={store.t('addPet')}
             leftIcon="Plus"
             onPress={() => router.push('/pets/add')}
           />
@@ -47,83 +55,57 @@ export default function MyPetsDashboardScreen() {
       }
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.sectionHeader}>
-          <AppText style={typography.section}>Pet Care Tools</AppText>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.strip}
-        >
-          {QUICK_ACCESS_ITEMS.map((item) => (
-            <Pressable
-              key={item.route}
-              accessibilityRole="button"
-              accessibilityLabel={item.label}
-              onPress={() => router.push(item.route as never)}
-              style={({ pressed }) => [styles.quickPill, pressed && { opacity: 0.85 }]}
+        <FadeSlideIn delay={0}>
+          <View style={styles.sectionBlock}>
+            <AppText style={typography.section}>{store.t('petCareTools')}</AppText>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              decelerationRate="fast"
+              contentContainerStyle={styles.strip}
             >
-              <View style={styles.quickIconWrap}>
-                <Icon name={item.icon} size={18} color={colors.brand.primary} />
-              </View>
-              <AppText style={typography.supportMedium}>{item.label}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
+              {QUICK_ACCESS_ITEMS.map((item) => (
+                <Pressable
+                  key={item.route}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  onPress={() => router.push(item.route as never)}
+                  style={({ pressed }) => [styles.quickPill, pressed && { opacity: 0.85 }]}
+                >
+                  <View style={styles.quickIconWrap}>
+                    <Icon name={item.icon} size={18} color="#4D26E0" />
+                  </View>
+                  <AppText style={typography.supportMedium}>{item.label}</AppText>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </FadeSlideIn>
 
         {store.pets.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <EmptyErrorState
-              kind="first-run"
-              headline="Add Your First Pet"
-              description="Keep vaccination records, care reminders, and clinic history organized in one place."
-              primaryLabel="Add Your First Pet"
-              onPrimaryPress={() => router.push('/pets/add')}
-            />
-          </View>
+          <FadeSlideIn delay={60}>
+            <View style={styles.emptyWrap}>
+              <EmptyErrorState
+                kind="first-run"
+                headline="Add Your First Pet"
+                description="Keep vaccination records, care reminders, and clinic history organized in one place."
+                primaryLabel="Add Your First Pet"
+                onPrimaryPress={() => router.push('/pets/add')}
+              />
+            </View>
+          </FadeSlideIn>
         ) : (
           <View style={styles.list}>
-            {store.pets.map((pet) => (
-              <View key={pet.id} style={styles.petBlock}>
+            {store.pets.map((pet, index) => (
+              <FadeSlideIn key={pet.id} delay={Math.min(50 + index * 45, 220)}>
                 <PetCard
                   pet={pet}
                   onPress={() => router.push(`/pets/${pet.id}` as never)}
+                  onViewDetails={() => router.push(`/pets/${pet.id}` as never)}
                   onEdit={() => router.push(`/pets/add?petId=${encodeURIComponent(pet.id)}` as never)}
+                  onDelete={() => setPetToDelete(pet)}
                 />
-                <View style={styles.petActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${pet.name} profile`}
-                    onPress={() => router.push(`/pets/${pet.id}` as never)}
-                    style={styles.actionBtn}
-                  >
-                    <Icon name="FileText" size={16} color={colors.brand.primary} />
-                    <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-                      View Profile
-                    </AppText>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit ${pet.name}`}
-                    onPress={() => router.push(`/pets/add?petId=${encodeURIComponent(pet.id)}` as never)}
-                    style={styles.actionBtn}
-                  >
-                    <Icon name="Edit3" size={16} color={colors.text.primary} />
-                    <AppText style={typography.supportMedium}>Edit</AppText>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Delete ${pet.name}`}
-                    onPress={() => setPetToDelete(pet)}
-                    style={styles.actionBtn}
-                  >
-                    <Icon name="Trash2" size={16} color={colors.status.error} />
-                    <AppText style={{ ...typography.supportMedium, color: colors.status.error }}>
-                      Delete
-                    </AppText>
-                  </Pressable>
-                </View>
-              </View>
+              </FadeSlideIn>
             ))}
           </View>
         )}
@@ -150,12 +132,12 @@ export default function MyPetsDashboardScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    minHeight: 76,
+    minHeight: 80,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingBottom: spacing.md,
     backgroundColor: colors.surface.card,
     borderBottomWidth: 1,
     borderBottomColor: colors.border.subtle,
@@ -165,10 +147,8 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  sectionBlock: {
+    gap: spacing.sm,
   },
   strip: {
     gap: spacing.sm,
@@ -198,24 +178,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xl,
   },
   list: {
-    gap: spacing.lg,
-  },
-  petBlock: {
-    gap: spacing.xs,
-  },
-  petActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xs,
-  },
-  actionBtn: {
-    minHeight: layout.minTouchTarget,
-    minWidth: layout.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    gap: spacing.md,
   },
 });

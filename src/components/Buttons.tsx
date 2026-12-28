@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { Icon, type IconName } from './Icon';
+import { AnimatedPressable } from './Motion';
 import { AppText } from './shared';
 
 export interface ButtonProps {
@@ -38,20 +39,22 @@ function Button({
   const borderColor = variant === 'secondary' ? colors.border.subtle : 'transparent';
   const busy = loading || success;
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: disabled || busy, busy: loading }}
       disabled={disabled || busy || !onPress}
       onPress={onPress}
-      style={({ pressed }) => [
+      haptic={variant === 'primary'}
+      scaleTo={0.96}
+      containerStyle={fullWidth ? styles.fullWidth : undefined}
+      style={[
         styles.button,
         {
           backgroundColor,
           borderColor,
           borderWidth: variant === 'secondary' ? 1 : 0,
           width: fullWidth ? '100%' : undefined,
-          opacity: disabled ? 0.5 : pressed ? 0.86 : 1,
         },
         style,
       ]}
@@ -65,24 +68,36 @@ function Button({
           ) : leftIcon ? (
             <Icon name={leftIcon} size={18} color={foreground} />
           ) : null}
-          <AppText style={{ ...typography.bodyMedium, color: foreground }}>
+          <AppText
+            numberOfLines={1}
+            style={{ ...typography.bodyMedium, color: foreground, flexShrink: 1 }}
+          >
             {success ? 'Done' : label}
           </AppText>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
+  fullWidth: {
+    width: '100%',
+  },
   button: {
     minHeight: layout.minTouchTarget,
     borderRadius: radii.chip,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
   },
-  content: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
+  content: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: spacing.xs,
+    maxWidth: '100%',
+  },
 });
 
 export function PrimaryButton(props: ButtonProps) {

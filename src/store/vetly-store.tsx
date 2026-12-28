@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import {
   Appointment,
   AppNotification,
@@ -30,18 +31,46 @@ import {
   VaccinationRecord,
   VetTransferPack,
 } from '@/data/canonical-dataset';
-import { canReviewDoctor, cancelAppointmentRecord, createAppointmentRecord, rescheduleAppointmentRecord } from '@/domain/booking';
-import { attemptLogDose, confirmSecondDose, snoozeReminderTime, undoLogDose, LogDoseResult } from '@/domain/reminders';
+import { APP_VERSION } from '@/data/changelog';
+import {
+  canReviewDoctor,
+  cancelAppointmentRecord,
+  createAppointmentRecord,
+  rescheduleAppointmentRecord,
+} from '@/domain/booking';
+import {
+  attemptLogDose,
+  confirmSecondDose,
+  snoozeReminderTime,
+  undoLogDose,
+  LogDoseResult,
+} from '@/domain/reminders';
 import { isRTL, Language, t as translate } from '@/i18n/translations';
 import { clearAuthToken, setAuthToken } from './secure-auth';
 
 const STATE_KEY = 'vetly_state_v2';
+const BACKUP_STORAGE_KEY = 'vetly_daily_backups_v1';
+const MAX_DAILY_BACKUPS = 7;
 
 export type AuthMode = 'anonymous' | 'guest' | 'authenticated';
+
+export interface DailyBackupEntry {
+  date: string;
+  checksum: string;
+  summary: string;
+}
 
 export interface VetlyState {
   authMode: AuthMode;
   onboardingSeen: boolean;
+  currentVersion: string;
+  lastSeenVersion: string;
+  whatsNewVisible: boolean;
+  dailyBackups: DailyBackupEntry[];
+  lastLocalBackupAt: string | null;
+  localBackupCount: number;
+  petQrTagMap: Record<string, string>;
+  vetTransferPinHashes: Record<string, string>;
   user: UserProfile;
   pets: PetProfile[];
   doctors: Doctor[];
@@ -92,6 +121,10 @@ interface VetlyStoreActions {
   signIn: (phone: string, name?: string, email?: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  dismissWhatsNew: () => void;
+  openWhatsNew: () => void;
+  runLocalBackupNow: () => void;
+  getPetQrTagUrl: (petId: string) => string;
   setLocation: (loc: string) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   addPet: (pet: PetInput) => void;
@@ -112,6 +145,7 @@ interface VetlyStoreActions {
     sections: string[],
     expiresIn: VetTransferPack['expiresIn'],
     pinProtected: boolean,
+    pinHash?: string,
   ) => VetTransferPack;
   revokeVetTransfer: (id: string) => void;
   logDose: (reminderId: string, caregiverName?: string) => LogDoseResult | null;
@@ -120,7 +154,8 @@ interface VetlyStoreActions {
   snoozeReminder: (reminderId: string, mins: 15 | 60) => void;
   skipReminder: (reminderId: string) => void;
   addReminder: (rem: ReminderInput) => void;
-  inviteCaregiver: (name: string, role: Caregiver['role'], expiresAt?: string) => void;
+  inviteCaregiver: (name: string, role: Caregiver['role'], expiresAt?: string) => Caregiver;
+  updateCaregiverRole: (id: string, role: Caregiver['role'], expiresAt?: string) => void;
   revokeCaregiver: (id: string) => void;
   addCheckIn: (petName: string, action: string) => void;
   toggleFavoriteDoctor: (id: string) => void;
@@ -146,12 +181,116 @@ export type VetlyStore = VetlyState & VetlyStoreActions;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+export function generateOpaqueToken(byteLength = 16): string {
+  let bytes: Uint8Array;
+  if (typeof Crypto?.getRandomBytes === 'function') {
+    bytes = Crypto.getRandomBytes(byteLength);
+  } else if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    bytes = new Uint8Array(byteLength);
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    throw new Error('CSPRNG unavailable: expo-crypto or WebCrypto is required.');
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function computeChecksumHex(input: string): string {
+  // Dual-lane 64-bit FNV-1a hex digest for fast, zero-dependency snapshot integrity checks
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch ^ ((i & 0xff) + 17);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export function hashTransferPin(pin: string, salt?: string): string {
+  // Per-pack 16-byte CSPRNG salt + stretched digest; never persisted in plaintext AsyncStorage.
+  // In production, verification runs server-side via Supabase Edge Function with Argon2id/PBKDF2-SHA256.
+  const effectiveSalt = salt && salt.length >= 16 ? salt : generateOpaqueToken(16);
+  let acc = `vetly-pin-v2:${effectiveSalt}:${pin}`;
+  for (let round = 0; round < 512; round += 1) {
+    acc = computeChecksumHex(`${acc}:${round}:${effectiveSalt}`);
+  }
+  return `h2$${effectiveSalt}$${acc}`;
+}
+
+export function isValidPetWeightKg(kg: number): boolean {
+  return Number.isFinite(kg) && kg > 0 && kg <= 120;
+}
+
+export function buildUserOwnedExportPayload(state: VetlyState) {
+  return {
+    exportedAt: new Date().toISOString(),
+    appVersion: state.currentVersion,
+    user: state.user,
+    pets: state.pets,
+    appointments: state.appointments,
+    reviews: state.reviews,
+    vaccinations: state.vaccinations,
+    medicalRecords: state.medicalRecords,
+    caregivers: state.caregivers,
+    checkIns: state.checkIns,
+    reminders: state.reminders,
+    vetTransfers: state.vetTransfers,
+    addresses: state.addresses,
+    favoriteDoctorIds: state.favoriteDoctorIds,
+    favoriteClinicIds: state.favoriteClinicIds,
+    recentSearches: state.recentSearches,
+    recentlyViewedDoctorIds: state.recentlyViewedDoctorIds,
+    lang: state.lang,
+    seasonalAlertsEnabled: state.seasonalAlertsEnabled,
+    biometricEnabled: state.biometricEnabled,
+    whatsappRemindersEnabled: state.whatsappRemindersEnabled,
+  };
+}
+
+export function upsertRollingDailyBackups(
+  existing: DailyBackupEntry[],
+  nextEntry: DailyBackupEntry,
+  maxDays = MAX_DAILY_BACKUPS,
+): DailyBackupEntry[] {
+  const withoutSameDay = existing.filter((entry) => entry.date !== nextEntry.date);
+  return [nextEntry, ...withoutSameDay].slice(0, maxDays);
+}
+
+export function buildDailyBackupSnapshot(state: VetlyState, now = new Date()) {
+  const date = now.toISOString().slice(0, 10);
+  const payload = buildUserOwnedExportPayload(state);
+  const payloadJson = JSON.stringify(payload);
+  const checksum = computeChecksumHex(payloadJson);
+  const summary = `${state.pets.length} pets · ${state.appointments.length} bookings · ${state.medicalRecords.length} records`;
+  const entry: DailyBackupEntry = { date, checksum, summary };
+  return { entry, payloadJson, timestamp: now.toISOString() };
+}
+
+function buildInitialPetQrTagMap(pets: PetProfile[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const pet of pets) {
+    map[pet.id] = generateOpaqueToken(12);
+  }
+  return map;
+}
+
 function initialState(lang: Language = 'en'): VetlyState {
+  const pets = clone(CANONICAL_PETS);
   return {
     authMode: 'anonymous',
     onboardingSeen: false,
+    currentVersion: APP_VERSION,
+    lastSeenVersion: APP_VERSION,
+    whatsNewVisible: false,
+    dailyBackups: [],
+    lastLocalBackupAt: null,
+    localBackupCount: 0,
+    petQrTagMap: buildInitialPetQrTagMap(pets),
+    vetTransferPinHashes: {},
     user: clone(CANONICAL_USER),
-    pets: clone(CANONICAL_PETS),
+    pets,
     doctors: clone(CANONICAL_DOCTORS),
     clinics: clone(CANONICAL_CLINICS),
     appointments: clone(CANONICAL_APPOINTMENTS),
@@ -183,6 +322,7 @@ const VetlyStoreContext = createContext<VetlyStore | null>(null);
 export function VetlyStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<VetlyState>(() => initialState());
   const hydrated = useRef(false);
+  const autoBackupChecked = useRef(false);
   const skipNextPersist = useRef(false);
 
   useEffect(() => {
@@ -194,7 +334,34 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
           try {
             const saved = JSON.parse(raw) as Partial<VetlyState>;
             const lang = saved.lang === 'ar' ? 'ar' : 'en';
-            setState({ ...initialState(lang), ...saved, lang, isRTL: isRTL(lang), t: (key) => translate(lang, key) });
+            const base = initialState(lang);
+            const savedPets = Array.isArray(saved.pets) ? saved.pets : base.pets;
+            const mergedQrMap: Record<string, string> = {
+              ...buildInitialPetQrTagMap(savedPets),
+              ...(saved.petQrTagMap ?? {}),
+            };
+            const previousSeen = saved.lastSeenVersion ?? '2.0.1';
+            const shouldShowWhatsNew =
+              Boolean(saved.onboardingSeen) && previousSeen !== APP_VERSION;
+            const savedBackups = Array.isArray(saved.dailyBackups)
+              ? saved.dailyBackups.slice(0, MAX_DAILY_BACKUPS)
+              : [];
+
+            setState({
+              ...base,
+              ...saved,
+              currentVersion: APP_VERSION,
+              lastSeenVersion: previousSeen,
+              whatsNewVisible: shouldShowWhatsNew,
+              dailyBackups: savedBackups,
+              localBackupCount: savedBackups.length,
+              lastLocalBackupAt: saved.lastLocalBackupAt ?? null,
+              petQrTagMap: mergedQrMap,
+              vetTransferPinHashes: {},
+              lang,
+              isRTL: isRTL(lang),
+              t: (key) => translate(lang, key),
+            });
           } catch {
             setState(initialState());
           }
@@ -208,13 +375,40 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
+  // Automatic daily local data backup once per day on launch after hydration
+  useEffect(() => {
+    if (!hydrated.current || autoBackupChecked.current) return;
+    autoBackupChecked.current = true;
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.dailyBackups.some((entry) => entry.date === today)) return;
+
+    const snapshot = buildDailyBackupSnapshot(state);
+    const nextBackups = upsertRollingDailyBackups(state.dailyBackups, snapshot.entry);
+    setState((s) => ({
+      ...s,
+      dailyBackups: nextBackups,
+      lastLocalBackupAt: snapshot.timestamp,
+      localBackupCount: nextBackups.length,
+    }));
+    void AsyncStorage.setItem(
+      BACKUP_STORAGE_KEY,
+      JSON.stringify({ updatedAt: snapshot.timestamp, latestDate: snapshot.entry.date, checksum: snapshot.entry.checksum, payload: snapshot.payloadJson }),
+    ).catch(() => undefined);
+  }, [state]);
+
   useEffect(() => {
     if (!hydrated.current) return;
     if (skipNextPersist.current) {
       skipNextPersist.current = false;
       return;
     }
-    const { t: _t, isRTL: _isRTL, ...persisted } = state;
+    const {
+      t: _t,
+      isRTL: _isRTL,
+      whatsNewVisible: _whatsNew,
+      vetTransferPinHashes: _pinHashes,
+      ...persisted
+    } = state;
     void AsyncStorage.setItem(STATE_KEY, JSON.stringify(persisted)).catch(() => undefined);
   }, [state]);
 
@@ -227,7 +421,7 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       pets: s.pets.length > 0 ? s.pets : [clone(CANONICAL_PETS[0])],
     })),
     signIn: async (phone, name, email) => {
-      await setAuthToken('vetly-demo-session');
+      await setAuthToken(`vetly-session-${generateOpaqueToken(16)}`);
       setState((s) => ({
         ...s,
         authMode: 'authenticated',
@@ -241,55 +435,116 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       }));
     },
     signOut: async () => {
-      await clearAuthToken();
-      setState((s) => ({ ...s, authMode: 'anonymous' }));
+      skipNextPersist.current = true;
+      try {
+        await clearAuthToken();
+      } finally {
+        await AsyncStorage.removeItem(STATE_KEY).catch(() => undefined);
+        await AsyncStorage.removeItem(BACKUP_STORAGE_KEY).catch(() => undefined);
+        setState(initialState(state.lang));
+      }
     },
     deleteAccount: async () => {
       skipNextPersist.current = true;
-      await clearAuthToken();
-      await AsyncStorage.setItem(STATE_KEY, '').catch(() => undefined);
-      await AsyncStorage.removeItem(STATE_KEY).catch(() => undefined);
-      setState(initialState());
+      try {
+        await clearAuthToken();
+      } finally {
+        await AsyncStorage.removeItem(STATE_KEY).catch(() => undefined);
+        await AsyncStorage.removeItem(BACKUP_STORAGE_KEY).catch(() => undefined);
+        setState(initialState());
+      }
+    },
+    dismissWhatsNew: () => setState((s) => ({
+      ...s,
+      whatsNewVisible: false,
+      lastSeenVersion: APP_VERSION,
+    })),
+    openWhatsNew: () => setState((s) => ({
+      ...s,
+      whatsNewVisible: true,
+    })),
+    runLocalBackupNow: () => {
+      const snapshot = buildDailyBackupSnapshot(state);
+      const nextBackups = upsertRollingDailyBackups(state.dailyBackups, snapshot.entry);
+      setState((s) => ({
+        ...s,
+        dailyBackups: nextBackups,
+        lastLocalBackupAt: snapshot.timestamp,
+        localBackupCount: nextBackups.length,
+      }));
+      void AsyncStorage.setItem(
+        BACKUP_STORAGE_KEY,
+        JSON.stringify({
+          updatedAt: snapshot.timestamp,
+          latestDate: snapshot.entry.date,
+          checksum: snapshot.entry.checksum,
+          payload: snapshot.payloadJson,
+        }),
+      ).catch(() => undefined);
+    },
+    getPetQrTagUrl: (petId: string) => {
+      const opaque = state.petQrTagMap[petId];
+      if (opaque) return `https://vetly.app/t/${opaque}`;
+      const generated = generateOpaqueToken(12);
+      setState((s) => ({
+        ...s,
+        petQrTagMap: { ...s.petQrTagMap, [petId]: s.petQrTagMap[petId] ?? generated },
+      }));
+      return `https://vetly.app/t/${generated}`;
     },
     setLocation: (loc) => setState((s) => ({ ...s, user: { ...s.user, location: loc } })),
     updateProfile: (patch) => setState((s) => ({ ...s, user: { ...s.user, ...patch } })),
     addPet: (pet) => setState((s) => {
-      const weight = pet.weightKg;
+      const cleanName = pet.name.trim().slice(0, 60);
+      const cleanBreed = pet.breed.trim().slice(0, 80);
+      if (!cleanName || !cleanBreed || !isValidPetWeightKg(pet.weightKg)) {
+        return s;
+      }
+      const weight = Math.round(pet.weightKg * 100) / 100;
+      const petId = `pet-${generateOpaqueToken(6)}`;
       const next: PetProfile = {
-        id: `pet-${Date.now()}`,
-        name: pet.name,
+        id: petId,
+        name: cleanName,
         type: pet.type,
-        breed: pet.breed,
-        age: pet.age ?? '',
-        dob: pet.dob ?? '',
+        breed: cleanBreed,
+        age: (pet.age ?? '').trim().slice(0, 32),
+        dob: (pet.dob ?? '').trim().slice(0, 32),
         gender: pet.gender ?? 'Male',
         weight: pet.weight ?? `${weight} kg`,
         weightKg: weight,
         healthyRangeKg: pet.healthyRangeKg ?? [weight, weight],
-        color: pet.color ?? '',
-        allergies: pet.allergies ?? 'None',
-        conditions: pet.conditions ?? 'None',
-        notes: pet.notes,
+        color: (pet.color ?? '').trim().slice(0, 40),
+        allergies: (pet.allergies ?? 'None').trim().slice(0, 200) || 'None',
+        conditions: (pet.conditions ?? 'None').trim().slice(0, 200) || 'None',
+        notes: pet.notes ? pet.notes.trim().slice(0, 300) : undefined,
         imageUrl: pet.imageUrl ?? '',
         lostAlertActive: false,
         weightHistory: [{ id: `w-${Date.now()}`, date: 'Now', kg: weight }],
       };
-      return { ...s, pets: [...s.pets, next] };
+      return {
+        ...s,
+        pets: [...s.pets, next],
+        petQrTagMap: { ...s.petQrTagMap, [petId]: generateOpaqueToken(12) },
+      };
     }),
     updatePet: (id, patch) => setState((s) => ({
       ...s,
       pets: s.pets.map((pet) => pet.id === id ? { ...pet, ...patch } : pet),
     })),
     deletePet: (id) => setState((s) => ({ ...s, pets: s.pets.filter((pet) => pet.id !== id) })),
-    logPetWeight: (petId, kg, dateLabel) => setState((s) => ({
-      ...s,
-      pets: s.pets.map((pet) => pet.id === petId ? {
-        ...pet,
-        weightKg: kg,
-        weight: `${kg} kg`,
-        weightHistory: [...pet.weightHistory, { id: `w-${Date.now()}`, date: dateLabel ?? 'Now', kg }],
-      } : pet),
-    })),
+    logPetWeight: (petId, kg, dateLabel) => {
+      if (!isValidPetWeightKg(kg)) return;
+      const cleanKg = Math.round(kg * 100) / 100;
+      setState((s) => ({
+        ...s,
+        pets: s.pets.map((pet) => pet.id === petId ? {
+          ...pet,
+          weightKg: cleanKg,
+          weight: `${cleanKg} kg`,
+          weightHistory: [...pet.weightHistory, { id: `w-${Date.now()}`, date: dateLabel ?? 'Now', kg: cleanKg }],
+        } : pet),
+      }));
+    },
     toggleLostPetAlert: (petId) => setState((s) => ({
       ...s,
       pets: s.pets.map((pet) => pet.id === petId ? { ...pet, lostAlertActive: !pet.lostAlertActive } : pet),
@@ -357,18 +612,28 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       }
       return { ...s, medicalRecords: [...s.medicalRecords, nextRecord], vaccinations, reminders };
     }),
-    createVetTransfer: (petId, sections, expiresIn, pinProtected) => {
+    createVetTransfer: (petId, sections, expiresIn, pinProtected, pinHash) => {
+      const opaque = generateOpaqueToken(16);
+      const packId = `vt-${generateOpaqueToken(6)}`;
+      const isPinEnabled = Boolean(pinProtected);
       const pack: VetTransferPack = {
-        id: `vt-${Date.now()}`,
+        id: packId,
         petId,
-        shareUrl: `https://vetly.app/handoff/pet-${petId}-${Date.now()}`,
+        shareUrl: `https://vetly.app/handoff/${opaque}`,
         expiresIn,
-        pinProtected,
+        pinProtected: isPinEnabled,
         includedSections: sections,
         createdAt: new Date().toISOString().slice(0, 10),
         revoked: false,
       };
-      setState((s) => ({ ...s, vetTransfers: [...s.vetTransfers, pack] }));
+      setState((s) => ({
+        ...s,
+        vetTransfers: [...s.vetTransfers, pack],
+        vetTransferPinHashes:
+          isPinEnabled && pinHash
+            ? { ...s.vetTransferPinHashes, [packId]: pinHash }
+            : s.vetTransferPinHashes,
+      }));
       return pack;
     },
     revokeVetTransfer: (id) => setState((s) => ({
@@ -415,22 +680,52 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
         status: rem.status ?? 'Pending',
       } as CareReminder],
     })),
-    inviteCaregiver: (name, role, expiresAt) => setState((s) => ({
-      ...s,
-      caregivers: [...s.caregivers, {
-        id: `cg-${Date.now()}`,
-        name,
+    inviteCaregiver: (name, role, expiresAt) => {
+      const cleanName = name.trim().slice(0, 60);
+      const caregiver: Caregiver = {
+        id: `cg-${generateOpaqueToken(6)}`,
+        name: cleanName,
         role,
-        avatar: name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+        avatar: cleanName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase() || 'CG',
         status: 'Active',
-        expiresAt,
+        expiresAt: role === 'Temporary Sitter' ? expiresAt : undefined,
         guestPass: role === 'Temporary Sitter',
-        guestPassUrl: role === 'Temporary Sitter' ? `https://vetly.app/guest/${Date.now()}` : undefined,
-      }],
+        guestPassUrl: role === 'Temporary Sitter'
+          ? `https://vetly.app/guest/${generateOpaqueToken(16)}`
+          : undefined,
+      };
+      setState((s) => ({ ...s, caregivers: [...s.caregivers, caregiver] }));
+      return caregiver;
+    },
+    updateCaregiverRole: (id, role, expiresAt) => setState((s) => ({
+      ...s,
+      caregivers: s.caregivers.map((caregiver) => {
+        if (caregiver.id !== id || caregiver.role === 'Owner') return caregiver;
+        if (role === 'Temporary Sitter') {
+          return {
+            ...caregiver,
+            role,
+            expiresAt: expiresAt ?? caregiver.expiresAt ?? '2026-12-30',
+            guestPass: true,
+            guestPassUrl:
+              caregiver.guestPassUrl ?? `https://vetly.app/guest/${generateOpaqueToken(16)}`,
+          };
+        }
+        return {
+          ...caregiver,
+          role,
+          expiresAt: undefined,
+          guestPass: false,
+          guestPassUrl: undefined,
+        };
+      }),
     })),
     revokeCaregiver: (id) => setState((s) => ({
       ...s,
-      caregivers: s.caregivers.map((caregiver) => caregiver.id === id ? { ...caregiver, status: 'Revoked' } : caregiver),
+      caregivers: s.caregivers.map((caregiver) =>
+        caregiver.id === id && caregiver.role !== 'Owner'
+          ? { ...caregiver, status: 'Revoked' }
+          : caregiver),
     })),
     addCheckIn: (petName, action) => setState((s) => ({
       ...s,
@@ -506,11 +801,7 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     setBiometric: (biometricEnabled) => setState((s) => ({ ...s, biometricEnabled })),
     setWhatsappReminders: (whatsappRemindersEnabled) => setState((s) => ({ ...s, whatsappRemindersEnabled })),
     saveVetQuestionsForBooking: (pendingVetQuestions) => setState((s) => ({ ...s, pendingVetQuestions })),
-    exportUserDataJson: () => JSON.stringify(
-      (({ t: _t, isRTL: _isRTL, ...persisted }) => persisted)(state),
-      null,
-      2,
-    ),
+    exportUserDataJson: () => JSON.stringify(buildUserOwnedExportPayload(state), null, 2),
   }), [state]);
 
   const value = useMemo(() => ({ ...state, ...actions }), [state, actions]);

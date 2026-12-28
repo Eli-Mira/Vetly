@@ -5,21 +5,19 @@ import {
   AppText,
   BottomSheet,
   Divider,
+  FadeSlideIn,
   Icon,
   ScreenShell,
-  StatusBadge,
 } from '@/components';
 import { EGYPT_GOVERNORATES } from '@/data/canonical-dataset';
 import type { Language } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 
 export default function LocalizationScreen() {
   const store = useVetlyStore();
   const [governorateSheetOpen, setGovernorateSheetOpen] = useState(false);
-  const [dateFormat, setDateFormat] = useState<'DD MMM YYYY · 12h' | 'DD/MM/YYYY · 24h'>('DD MMM YYYY · 12h');
   const [localAlarmsEnabled, setLocalAlarmsEnabled] = useState(true);
-  const [pushEnabled, setPushEnabled] = useState(true);
 
   const handleLanguageChange = (nextLang: Language) => {
     store.setLanguage(nextLang);
@@ -30,272 +28,140 @@ export default function LocalizationScreen() {
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
           onPress={() => router.back()}
           style={styles.headerButton}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
-        <View style={{ flex: 1 }}>
-          <AppText style={typography.section}>{store.t('languageAndRegion')}</AppText>
-          <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-            {store.lang === 'ar' ? 'الإعدادات الإقليمية لمصر والشرق الأوسط' : 'Egypt & MENA Regional Preferences'}
-          </AppText>
-        </View>
+        <AppText style={{ ...typography.section, flex: 1 }} numberOfLines={1}>
+          {store.t('languageAndRegion')}
+        </AppText>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        {/* Live Language Switcher */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Icon name="Globe" size={20} color={colors.brand.primary} />
-            <AppText style={typography.cardTitle}>
-              {store.lang === 'ar' ? 'لغة التطبيق والاتجاه' : 'App Language & Direction'}
-            </AppText>
-          </View>
-
-          <View style={styles.langList}>
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ selected: store.lang === 'en' }}
-              onPress={() => handleLanguageChange('en')}
-              style={[styles.langOption, store.lang === 'en' && styles.langOptionActive]}
-            >
-              <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>English (LTR)</AppText>
-                <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Left-to-right layout · Egypt English
+        <FadeSlideIn delay={0}>
+          <View style={styles.section}>
+            <AppText style={styles.sectionLabel}>{store.t('languageSection')}</AppText>
+            <View style={styles.segmentedTrack}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ selected: store.lang === 'en' }}
+                onPress={() => handleLanguageChange('en')}
+                style={[styles.segment, store.lang === 'en' && styles.segmentActive]}
+              >
+                <AppText
+                  style={{
+                    ...typography.supportMedium,
+                    color: store.lang === 'en' ? '#4D26E0' : colors.text.secondary,
+                    fontWeight: store.lang === 'en' ? '700' : '500',
+                  }}
+                >
+                  English
                 </AppText>
-              </View>
-              {store.lang === 'en' ? <Icon name="CheckCircle2" size={20} color={colors.brand.primary} /> : null}
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ selected: store.lang === 'ar' }}
-              onPress={() => handleLanguageChange('ar')}
-              style={[styles.langOption, store.lang === 'ar' && styles.langOptionActive]}
-            >
-              <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>العربية (RTL — مصر / MENA)</AppText>
-                <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  اتجاه من اليمين لليسار · العربية المصرية
+              </Pressable>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ selected: store.lang === 'ar' }}
+                onPress={() => handleLanguageChange('ar')}
+                style={[styles.segment, store.lang === 'ar' && styles.segmentActive]}
+              >
+                <AppText
+                  style={{
+                    ...typography.supportMedium,
+                    fontFamily: store.lang === 'ar' ? 'Cairo_700Bold' : 'Cairo_600SemiBold',
+                    color: store.lang === 'ar' ? '#4D26E0' : colors.text.secondary,
+                  }}
+                >
+                  العربية · Cairo
                 </AppText>
+              </Pressable>
+            </View>
+            <AppText style={styles.caption}>{store.t('cairoFontNote')}</AppText>
+          </View>
+        </FadeSlideIn>
+
+        <FadeSlideIn delay={50}>
+          <View style={styles.section}>
+            <AppText style={styles.sectionLabel}>{store.t('regionSection')}</AppText>
+            <View style={styles.card}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={store.t('governorate')}
+                onPress={() => setGovernorateSheetOpen(true)}
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.72 }]}
+              >
+                <Icon name="MapPin" size={18} color="#4D26E0" />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                    {store.t('governorate')}
+                  </AppText>
+                  <AppText style={typography.bodyMedium} numberOfLines={1}>
+                    {store.user.location}
+                  </AppText>
+                </View>
+                <Icon name="ChevronDown" size={18} color={colors.text.secondary} />
+              </Pressable>
+
+              <Divider />
+
+              <View style={styles.row}>
+                <Icon name="Globe" size={18} color="#4D26E0" />
+                <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
+                  {store.t('currency')}
+                </AppText>
+                <View style={styles.egpPill}>
+                  <AppText style={styles.egpText}>EGP</AppText>
+                </View>
               </View>
-              {store.lang === 'ar' ? <Icon name="CheckCircle2" size={20} color={colors.brand.primary} /> : null}
-            </Pressable>
-          </View>
-
-          <Divider />
-
-          {/* Instant Live Directional Preview */}
-          <View style={styles.previewBox}>
-            <View style={styles.previewTop}>
-              <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '700' }}>
-                {store.lang === 'ar' ? 'معاينة فورية (RTL)' : 'Live Directional Preview (LTR)'}
-              </AppText>
-              <StatusBadge label="0 EGP booking fee" />
-            </View>
-            <AppText style={typography.cardTitle}>{store.t('heroTitle')}</AppText>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.t('brandTagline')}
-            </AppText>
-            <AppText style={{ ...typography.chip, color: colors.brand.primary }}>
-              {store.t('bookAppointment')} · 350 EGP
-            </AppText>
-          </View>
-        </View>
-
-        {/* Country & Governorate Selector */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Icon name="MapPin" size={20} color={colors.brand.primary} />
-            <AppText style={typography.cardTitle}>
-              {store.lang === 'ar' ? 'الدولة والمحافظة' : 'Country & Governorate'}
-            </AppText>
-          </View>
-
-          <View style={styles.infoRow}>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.lang === 'ar' ? 'الدولة' : 'Country'}
-            </AppText>
-            <AppText style={typography.bodyMedium}>
-              {store.lang === 'ar' ? 'مصر (Egypt)' : 'Egypt'}
-            </AppText>
-          </View>
-
-          <Divider />
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setGovernorateSheetOpen(true)}
-            style={styles.selectorRow}
-          >
-            <View style={{ flex: 1 }}>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {store.lang === 'ar' ? 'المحافظة / المنطقة' : 'Governorate / Area'}
-              </AppText>
-              <AppText style={typography.bodyMedium}>{store.user.location}</AppText>
-            </View>
-            <Icon name="ChevronDown" size={18} color={colors.text.secondary} />
-          </Pressable>
-        </View>
-
-        {/* Currency, Date/Time & Local Vaccine Protocol */}
-        <View style={styles.card}>
-          <View style={styles.infoRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                {store.lang === 'ar' ? 'العملة الافتراضية' : 'Default Currency'}
-              </AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {store.lang === 'ar' ? 'الجنيه المصري فقط في كل العيادات' : 'Egyptian Pound strictly across all clinics'}
-              </AppText>
-            </View>
-            <View style={styles.egpPill}>
-              <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>EGP</AppText>
             </View>
           </View>
+        </FadeSlideIn>
 
-          <Divider />
+        <FadeSlideIn delay={100}>
+          <View style={styles.section}>
+            <AppText style={styles.sectionLabel}>{store.t('alertsSection')}</AppText>
+            <View style={styles.card}>
+              <View style={styles.toggleRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText style={typography.bodyMedium}>{store.t('seasonalAlerts')}</AppText>
+                  <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                    {store.t('seasonalAlertsSub')}
+                  </AppText>
+                </View>
+                <Switch
+                  value={store.seasonalAlertsEnabled}
+                  onValueChange={store.setSeasonalAlerts}
+                  trackColor={{ false: colors.border.subtle, true: colors.brand.lavender }}
+                  thumbColor={store.seasonalAlertsEnabled ? '#4D26E0' : colors.surface.card}
+                />
+              </View>
 
-          <View style={styles.formatBlock}>
-            <AppText style={typography.bodyMedium}>
-              {store.lang === 'ar' ? 'تنسيق التاريخ والوقت' : 'Date & Time Format'}
-            </AppText>
-            <View style={styles.formatRow}>
-              {(['DD MMM YYYY · 12h', 'DD/MM/YYYY · 24h'] as const).map((fmt) => {
-                const active = dateFormat === fmt;
-                return (
-                  <Pressable
-                    key={fmt}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setDateFormat(fmt)}
-                    style={[styles.formatChip, active && styles.formatChipActive]}
-                  >
-                    <AppText
-                      style={{
-                        ...typography.chip,
-                        color: active ? colors.brand.primary : colors.text.secondary,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {fmt}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
+              <Divider />
+
+              <View style={styles.toggleRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText style={typography.bodyMedium}>{store.t('localAlarms')}</AppText>
+                  <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                    {store.t('localAlarmsSub')}
+                  </AppText>
+                </View>
+                <Switch
+                  value={localAlarmsEnabled}
+                  onValueChange={setLocalAlarmsEnabled}
+                  trackColor={{ false: colors.border.subtle, true: colors.brand.lavender }}
+                  thumbColor={localAlarmsEnabled ? '#4D26E0' : colors.surface.card}
+                />
+              </View>
             </View>
           </View>
-
-          <Divider />
-
-          <View style={styles.infoRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                {store.lang === 'ar' ? 'بروتوكول التطعيمات المحلي' : 'Local Vaccine Protocol'}
-              </AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                DHPPi, Rabies, FVRCP & Parasite Shield
-              </AppText>
-            </View>
-            <View style={styles.protocolBadge}>
-              <AppText style={{ ...typography.chip, color: colors.status.success, fontWeight: '600' }}>
-                Egypt Veterinary Standard
-              </AppText>
-            </View>
-          </View>
-        </View>
-
-        {/* Seasonal Alerts & Reminder Delivery Channels */}
-        <View style={styles.card}>
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                {store.lang === 'ar' ? 'تنبيهات الحر والطفيليات الموسمية' : 'Seasonal Heatstroke & Parasite Alerts'}
-              </AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {store.lang === 'ar'
-                  ? 'تنبيهات الصيف ومواسم القراد في مصر'
-                  : 'Summer walk-hour warnings & tick-season reminders'}
-              </AppText>
-            </View>
-            <Switch
-              value={store.seasonalAlertsEnabled}
-              onValueChange={store.setSeasonalAlerts}
-              trackColor={{ false: colors.border.subtle, true: colors.brand.lavender }}
-              thumbColor={store.seasonalAlertsEnabled ? colors.brand.primary : colors.surface.card}
-            />
-          </View>
-
-          <Divider />
-
-          <AppText style={typography.cardTitle}>
-            {store.lang === 'ar' ? 'قنوات تسليم التذكيرات' : 'Reminder Delivery Channels'}
-          </AppText>
-
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                {store.lang === 'ar' ? 'تنبيهات الجهاز المحلية (يعمل بدون إنترنت)' : 'Local Device Alarms'}
-              </AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                Default offline-safe medication & meal alarms
-              </AppText>
-            </View>
-            <Switch
-              value={localAlarmsEnabled}
-              onValueChange={setLocalAlarmsEnabled}
-              trackColor={{ false: colors.border.subtle, true: colors.brand.lavender }}
-              thumbColor={localAlarmsEnabled ? colors.brand.primary : colors.surface.card}
-            />
-          </View>
-
-          <Divider />
-
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                {store.lang === 'ar' ? 'إشعارات التطبيق' : 'Push Notifications'}
-              </AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                Clinic appointment & caregiver sync alerts
-              </AppText>
-            </View>
-            <Switch
-              value={pushEnabled}
-              onValueChange={setPushEnabled}
-              trackColor={{ false: colors.border.subtle, true: colors.brand.lavender }}
-              thumbColor={pushEnabled ? colors.brand.primary : colors.surface.card}
-            />
-          </View>
-
-          <Divider />
-
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1 }}>
-              <AppText style={typography.bodyMedium}>
-                {store.lang === 'ar' ? 'نسخة احتياطية واتساب / SMS' : 'WhatsApp / SMS Backup'}
-              </AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                Backup delivery for critical booster & vaccine due dates
-              </AppText>
-            </View>
-            <Switch
-              value={store.whatsappRemindersEnabled}
-              onValueChange={store.setWhatsappReminders}
-              trackColor={{ false: colors.border.subtle, true: colors.brand.lavender }}
-              thumbColor={store.whatsappRemindersEnabled ? colors.brand.primary : colors.surface.card}
-            />
-          </View>
-        </View>
+        </FadeSlideIn>
       </ScrollView>
 
       <BottomSheet
         visible={governorateSheetOpen}
         onClose={() => setGovernorateSheetOpen(false)}
-        title="Select Governorate / Area"
+        title={store.t('selectGovernorate')}
       >
         {EGYPT_GOVERNORATES.map((gov) => {
           const active = store.user.location === gov;
@@ -310,17 +176,17 @@ export default function LocalizationScreen() {
               }}
               style={[styles.govRow, active && styles.govRowActive]}
             >
-              <Icon name="MapPin" size={18} color={active ? colors.brand.primary : colors.text.secondary} />
+              <Icon name="MapPin" size={18} color={active ? '#4D26E0' : colors.text.secondary} />
               <AppText
                 style={{
                   ...typography.bodyMedium,
-                  color: active ? colors.brand.primary : colors.text.primary,
+                  color: active ? '#4D26E0' : colors.text.primary,
                   flex: 1,
                 }}
               >
                 {gov}
               </AppText>
-              {active ? <Icon name="Check" size={18} color={colors.brand.primary} /> : null}
+              {active ? <Icon name="Check" size={18} color="#4D26E0" /> : null}
             </Pressable>
           );
         })}
@@ -331,10 +197,10 @@ export default function LocalizationScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    minHeight: 68,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     paddingHorizontal: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border.subtle,
@@ -348,61 +214,62 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.xl,
     paddingBottom: spacing.xxxl,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  sectionLabel: {
+    ...typography.chip,
+    color: colors.text.secondary,
+    fontWeight: '600',
+    paddingHorizontal: spacing.xs,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: radii.input,
+    backgroundColor: colors.border.subtle,
+    gap: 4,
+  },
+  segment: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.chip,
+  },
+  segmentActive: {
+    backgroundColor: colors.surface.card,
+    ...shadows.card,
+  },
+  caption: {
+    ...typography.chip,
+    color: colors.text.secondary,
+    paddingHorizontal: spacing.xs,
   },
   card: {
     backgroundColor: colors.surface.card,
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border.subtle,
-    padding: spacing.lg,
-    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  langList: {
-    gap: spacing.sm,
-  },
-  langOption: {
-    minHeight: 56,
+  row: {
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.input,
-    backgroundColor: colors.surface.bg,
+    paddingVertical: spacing.sm,
   },
-  langOptionActive: {
-    backgroundColor: colors.brand.lavenderSoft,
-  },
-  previewBox: {
-    backgroundColor: colors.surface.bg,
-    borderRadius: radii.input,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  previewTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  infoRow: {
-    minHeight: layout.minTouchTarget,
+  toggleRow: {
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
-  },
-  selectorRow: {
-    minHeight: layout.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    paddingVertical: spacing.md,
   },
   egpPill: {
     borderRadius: radii.full,
@@ -410,40 +277,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  formatBlock: {
-    gap: spacing.sm,
-  },
-  formatRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  formatChip: {
-    flex: 1,
-    minHeight: layout.minTouchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.chip,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    backgroundColor: colors.surface.bg,
-    paddingHorizontal: spacing.sm,
-  },
-  formatChipActive: {
-    borderColor: colors.brand.primary,
-    backgroundColor: colors.brand.lavenderSoft,
-  },
-  protocolBadge: {
-    borderRadius: radii.full,
-    backgroundColor: colors.status.successBg,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  toggleRow: {
-    minHeight: layout.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+  egpText: {
+    ...typography.chip,
+    color: '#4D26E0',
+    fontWeight: '700',
   },
   govRow: {
     minHeight: layout.minTouchTarget,
@@ -458,7 +295,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.bg,
   },
   govRowActive: {
-    borderColor: colors.brand.primary,
+    borderColor: '#4D26E0',
     backgroundColor: colors.brand.lavenderSoft,
   },
 });

@@ -1,29 +1,62 @@
 export const colors = {
   brand: {
-    primary: '#4D2BCF',
-    lavender: '#CEBFFF',
-    lavenderSoft: '#F3EEFF',
+    primary: '#4D26E0',
+    scale: {
+      50: '#F1EDFF',
+      100: '#E2D7FF',
+      200: '#C5B2FF',
+      300: '#A488FF',
+      400: '#7E59FF',
+      500: '#4D26E0',
+      600: '#3E1BC6',
+      700: '#3013A4',
+      800: '#230B82',
+      900: '#15055C',
+    },
+    lavender: '#C5B2FF',
+    lavenderSoft: '#F1EDFF',
+  },
+  accent: {
+    amber: '#FF9F1C',
+    amberBg: '#FFF6E8',
+    coral: '#FF5A5F',
+    coralBg: '#FFECEC',
+    emerald: '#10B981',
+    emeraldBg: '#ECFDF5',
+    sky: '#0EA5E9',
+    skyBg: '#E0F2FE',
   },
   surface: {
     card: '#FFFFFF',
-    bg: '#F8F7FC',
+    bg: '#FBFAFC',
+    soft: '#F1F5F9',
   },
   text: {
-    primary: '#211B32',
-    secondary: '#777386',
+    primary: '#0F172A',
+    body: '#334155',
+    secondary: '#64748B',
     inverse: '#FFFFFF',
   },
   border: {
-    subtle: '#EBE8F3',
+    subtle: '#E2E8F0',
+    strong: '#CBD5E1',
   },
   status: {
-    success: '#20A675',
-    successBg: '#EAF8F2',
-    warning: '#F2A64B',
-    warningBg: '#FEF6EB',
-    error: '#E34D59',
-    errorBg: '#FDEEEF',
+    success: '#10B981',
+    successBg: '#ECFDF5',
+    warning: '#F59E0B',
+    warningBg: '#FFFBEB',
+    error: '#EF4444',
+    errorBg: '#FEF2F2',
+    info: '#2563EB',
+    infoBg: '#EFF6FF',
   },
+} as const;
+
+export const fonts = {
+  regular: 'Cairo_400Regular',
+  semibold: 'Cairo_600SemiBold',
+  bold: 'Cairo_700Bold',
 } as const;
 
 export const spacing = {
@@ -59,7 +92,7 @@ export const typography = {
 
 export const shadows = {
   card: {
-    shadowColor: '#211B32',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 10,

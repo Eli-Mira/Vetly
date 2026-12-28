@@ -1,9 +1,13 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon, type IconName } from '@/components';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, spacing } from '@/theme/tokens';
+
+const ACTIVE_COLOR = '#4D26E0';
+const INACTIVE_COLOR = '#64748B';
 
 const TAB_ICONS: Record<string, IconName> = {
   home: 'Home',
@@ -12,6 +16,77 @@ const TAB_ICONS: Record<string, IconName> = {
   pets: 'PawPrint',
   profile: 'User',
 };
+
+interface TabBarItemProps {
+  iconName: IconName;
+  label: string;
+  focused: boolean;
+  onPress: () => void;
+}
+
+function TabBarItem({ iconName, label, focused, onPress }: TabBarItemProps) {
+  const scale = useRef(new Animated.Value(focused ? 1.08 : 1)).current;
+  const indicator = useRef(new Animated.Value(focused ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: focused ? 1.08 : 1,
+        tension: 240,
+        friction: 16,
+        useNativeDriver: true,
+      }),
+      Animated.timing(indicator, {
+        toValue: focused ? 1 : 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [focused, indicator, scale]);
+
+  const color = focused ? ACTIVE_COLOR : INACTIVE_COLOR;
+
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      onPressIn={() => {
+        Animated.spring(scale, {
+          toValue: 0.92,
+          tension: 320,
+          friction: 18,
+          useNativeDriver: true,
+        }).start();
+      }}
+      onPressOut={() => {
+        Animated.spring(scale, {
+          toValue: focused ? 1.08 : 1,
+          tension: 240,
+          friction: 16,
+          useNativeDriver: true,
+        }).start();
+      }}
+      style={styles.item}
+    >
+      <Animated.View style={[styles.indicator, { opacity: indicator }]} />
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Icon name={iconName} size={22} color={color} filled={focused} />
+      </Animated.View>
+      <AppText
+        style={{
+          ...styles.label,
+          color,
+          fontWeight: focused ? '700' : '500',
+        }}
+        numberOfLines={1}
+      >
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
 
 export default function TabsLayout() {
   const { t, isRTL } = useVetlyStore();
@@ -34,15 +109,14 @@ export default function TabsLayout() {
             const { options } = descriptors[route.key];
             const focused = state.index === index;
             const label = typeof options.title === 'string' ? options.title : route.name;
-            const color = focused ? colors.brand.primary : colors.text.secondary;
             const iconName = TAB_ICONS[route.name] ?? 'Home';
 
             return (
-              <Pressable
+              <TabBarItem
                 key={route.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel={label}
+                iconName={iconName}
+                label={label}
+                focused={focused}
                 onPress={() => {
                   const event = navigation.emit({
                     type: 'tabPress',
@@ -53,16 +127,7 @@ export default function TabsLayout() {
                     navigation.navigate(route.name);
                   }
                 }}
-                style={styles.item}
-              >
-                <Icon name={iconName} size={22} color={color} />
-                <AppText
-                  style={{ ...styles.label, color, fontWeight: focused ? '700' : '500' }}
-                  numberOfLines={1}
-                >
-                  {label}
-                </AppText>
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -82,15 +147,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.card,
     borderTopWidth: 1,
     borderTopColor: colors.border.subtle,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     paddingHorizontal: spacing.xs,
   },
   item: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    paddingTop: spacing.xs,
+  },
+  indicator: {
+    position: 'absolute',
+    top: 0,
+    width: 24,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: ACTIVE_COLOR,
   },
   label: {
     fontSize: 11,
