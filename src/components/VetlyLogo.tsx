@@ -7,10 +7,11 @@ export const USE_PNG_ASSET = true;
 export interface VetlyLogoProps {
   size?: number;
   wordmarkOnly?: boolean;
-  variant?: 'mark' | 'boxed';
+  variant?: 'mark' | 'white' | 'boxed';
 }
 
 const VETLY_LOGO_MARK_SOURCE = require('../../assets/images/vetly-logo-mark.png');
+const VETLY_LOGO_WHITE_SOURCE = require('../../assets/images/vetly-logo-white.png');
 const VETLY_LOGO_BOXED_SOURCE = require('../../assets/images/vetly-logo.png');
 
 export function VetlyLogo({ size = 44, wordmarkOnly = false, variant = 'mark' }: VetlyLogoProps) {
@@ -27,6 +28,17 @@ export function VetlyLogo({ size = 44, wordmarkOnly = false, variant = 'mark' }:
       >
         VETLY
       </AppText>
+    );
+  }
+
+  if (variant === 'white') {
+    return (
+      <Image
+        accessibilityLabel="Vetly"
+        source={VETLY_LOGO_WHITE_SOURCE}
+        resizeMode="contain"
+        style={{ width: size, height: size, backgroundColor: 'transparent' }}
+      />
     );
   }
 

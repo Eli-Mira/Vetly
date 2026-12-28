@@ -3,7 +3,7 @@ import type { Appointment } from '@/data/canonical-dataset';
 import { t, translatePetLabel, translateSpecialty, type Language } from '@/i18n/translations';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { PrimaryButton, SecondaryButton } from './Buttons';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { AnimatedPressable } from './Motion';
 import { StatusBadge } from './StatusBadge';
 import { AppText } from './shared';
@@ -13,9 +13,12 @@ export interface AppointmentCardProps {
   onPrimaryAction?: () => void;
   onSecondaryAction?: () => void;
   onCancel?: () => void;
+  onFooterLink?: () => void;
   primaryLabel?: string;
   secondaryLabel?: string;
   cancelLabel?: string;
+  footerLinkLabel?: string;
+  footerLinkIcon?: IconName;
   lang?: Language;
 }
 
@@ -24,9 +27,12 @@ export function AppointmentCard({
   onPrimaryAction,
   onSecondaryAction,
   onCancel,
+  onFooterLink,
   primaryLabel,
   secondaryLabel,
   cancelLabel,
+  footerLinkLabel,
+  footerLinkIcon = 'FileText',
   lang = 'en',
 }: AppointmentCardProps) {
   const primary =
@@ -38,6 +44,7 @@ export function AppointmentCard({
       ? t(lang, 'reschedule')
       : undefined);
   const cancelText = cancelLabel ?? t(lang, 'cancelAppointment');
+  const footerLinkText = footerLinkLabel ?? t(lang, 'viewDetails');
 
   return (
     <View style={styles.card}>
@@ -99,23 +106,47 @@ export function AppointmentCard({
         </View>
       </View>
 
-      {onCancel ? (
-        <View style={styles.cancelWrap}>
-          <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityLabel={cancelText}
-            onPress={onCancel}
-            scaleTo={0.97}
-            style={styles.cancelBtn}
-          >
-            <Icon name="XCircle" size={17} color={colors.status.error} />
-            <AppText
-              numberOfLines={1}
-              style={{ ...typography.supportMedium, color: colors.status.error, fontWeight: '600' }}
-            >
-              {cancelText}
-            </AppText>
-          </AnimatedPressable>
+      {onFooterLink || onCancel ? (
+        <View style={styles.footerStack}>
+          {onFooterLink ? (
+            <View style={styles.footerActionRow}>
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel={footerLinkText}
+                onPress={onFooterLink}
+                scaleTo={0.97}
+                style={styles.footerActionBtn}
+              >
+                <Icon name={footerLinkIcon} size={17} color={colors.brand.primary} />
+                <AppText
+                  numberOfLines={1}
+                  style={{ ...typography.supportMedium, color: colors.brand.primary, fontWeight: '600' }}
+                >
+                  {footerLinkText}
+                </AppText>
+              </AnimatedPressable>
+            </View>
+          ) : null}
+
+          {onCancel ? (
+            <View style={styles.footerActionRow}>
+              <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel={cancelText}
+                onPress={onCancel}
+                scaleTo={0.97}
+                style={styles.footerActionBtn}
+              >
+                <Icon name="XCircle" size={17} color={colors.status.error} />
+                <AppText
+                  numberOfLines={1}
+                  style={{ ...typography.supportMedium, color: colors.status.error, fontWeight: '600' }}
+                >
+                  {cancelText}
+                </AppText>
+              </AnimatedPressable>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -156,14 +187,16 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  cancelWrap: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border.subtle,
+  footerStack: {
     marginTop: spacing.xs,
     marginHorizontal: -spacing.lg,
     marginBottom: -spacing.lg,
   },
-  cancelBtn: {
+  footerActionRow: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border.subtle,
+  },
+  footerActionBtn: {
     minHeight: layout.minTouchTarget,
     flexDirection: 'row',
     alignItems: 'center',

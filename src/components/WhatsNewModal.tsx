@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useMemo } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { APP_VERSION, getReleasesSince } from '@/data/changelog';
+import { type Language, t } from '@/i18n/translations';
 import {
-  APP_VERSION,
-  compareSemver,
-  getReleasesSince,
-  GITHUB_LATEST_RELEASE_URL,
-} from '@/data/changelog';
-import type { Language } from '@/i18n/translations';
+  getLocalizedUpdateNotification,
+  type InAppUpdateStatus,
+} from '@/services/in-app-updates';
+import { useVetlyStore } from '@/store/vetly-store';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { BottomSheet } from './BottomSheet';
 import { PrimaryButton, SecondaryButton } from './Buttons';
@@ -18,28 +18,8 @@ export interface WhatsNewModalProps {
   onClose: () => void;
   lastSeenVersion?: string;
   lang?: Language;
-}
-
-interface RemoteUpdateInfo {
-  tag: string;
-  url: string;
-}
-
-const STRICT_TAG_RE = /^v?\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-const TRUSTED_RELEASE_URL_RE =
-  /^https:\/\/github\.com\/Eli-Mira\/vetly-preview\/releases\/tag\/v?\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-
-export function parseTrustedReleaseUpdate(
-  data: { tag_name?: unknown; html_url?: unknown } | null,
-): RemoteUpdateInfo | null {
-  if (!data || typeof data.tag_name !== 'string') return null;
-  const tag = data.tag_name.trim();
-  if (!STRICT_TAG_RE.test(tag)) return null;
-  if (compareSemver(tag, APP_VERSION) <= 0) return null;
-  // Construct release URL deterministically from validated semver tag instead of trusting arbitrary remote html_url.
-  const canonicalUrl = `https://github.com/Eli-Mira/vetly-preview/releases/tag/${encodeURIComponent(tag)}`;
-  if (!TRUSTED_RELEASE_URL_RE.test(canonicalUrl)) return null;
-  return { tag, url: canonicalUrl };
+  updateStatus?: InAppUpdateStatus;
+  onApplyUpdate?: () => void;
 }
 
 export function WhatsNewModal({
@@ -47,51 +27,27 @@ export function WhatsNewModal({
   onClose,
   lastSeenVersion = APP_VERSION,
   lang = 'en',
+  updateStatus,
+  onApplyUpdate,
 }: WhatsNewModalProps) {
-  const [remoteUpdate, setRemoteUpdate] = useState<RemoteUpdateInfo | null>(null);
+  const store = useVetlyStore();
+  const status = updateStatus ?? store.updateStatus;
+  const applyUpdate =
+    onApplyUpdate ??
+    (() => {
+      void store.applyInAppUpdateNow();
+    });
+
   const isAr = lang === 'ar';
+  const isDownloading = status === 'downloading';
+  const showUpdatePanel =
+    status === 'available' || status === 'downloading' || status === 'error';
+  const updateCopy = getLocalizedUpdateNotification(lang);
 
   const releases = useMemo(
     () => getReleasesSince(lastSeenVersion),
     [lastSeenVersion],
   );
-
-  useEffect(() => {
-    if (!visible) return;
-    let active = true;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-
-    fetch(GITHUB_LATEST_RELEASE_URL, {
-      headers: { Accept: 'application/vnd.github+json' },
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { tag_name?: unknown; html_url?: unknown } | null) => {
-        if (!active) return;
-        const parsed = parseTrustedReleaseUpdate(data);
-        if (parsed) {
-          setRemoteUpdate(parsed);
-        }
-      })
-      .catch(() => {
-        // Fails silently offline or on timeout — never blocks What's New sheet
-      })
-      .finally(() => {
-        clearTimeout(timer);
-      });
-
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [visible]);
-
-  const handleOpenUpdate = () => {
-    if (!remoteUpdate || !TRUSTED_RELEASE_URL_RE.test(remoteUpdate.url)) return;
-    void Linking.openURL(remoteUpdate.url).catch(() => undefined);
-  };
 
   return (
     <BottomSheet
@@ -100,15 +56,18 @@ export function WhatsNewModal({
       title={isAr ? `ما الجديد في VETLY v${APP_VERSION}` : `What's New in VETLY v${APP_VERSION}`}
       footer={
         <View style={styles.footerStack}>
-          {remoteUpdate ? (
+          {showUpdatePanel ? (
             <SecondaryButton
               label={
-                isAr
-                  ? `تحميل التحديث (${remoteUpdate.tag})`
-                  : `Download Update (${remoteUpdate.tag})`
+                isDownloading
+                  ? t(lang, 'downloadingUpdate')
+                  : isAr
+                    ? 'تحديث الآن داخل التطبيق'
+                    : 'Update Now (In-App)'
               }
               leftIcon="Download"
-              onPress={handleOpenUpdate}
+              loading={isDownloading}
+              onPress={applyUpdate}
               fullWidth
             />
           ) : null}
@@ -121,19 +80,37 @@ export function WhatsNewModal({
         </View>
       }
     >
-      {remoteUpdate ? (
-        <View style={styles.updateBanner}>
-          <Icon name="Sparkles" size={18} color={colors.brand.primary} />
+      {showUpdatePanel ? (
+        <View
+          style={[
+            styles.updateBanner,
+            status === 'error' && styles.updateBannerError,
+          ]}
+        >
+          {isDownloading ? (
+            <ActivityIndicator size="small" color={colors.brand.primary} />
+          ) : (
+            <Icon
+              name={status === 'error' ? 'AlertTriangle' : 'Sparkles'}
+              size={18}
+              color={status === 'error' ? colors.status.error : colors.brand.primary}
+            />
+          )}
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-              {isAr
-                ? `إصدار أحدث متاح الآن (${remoteUpdate.tag})`
-                : `Newer release available (${remoteUpdate.tag})`}
+            <AppText
+              style={{
+                ...typography.supportMedium,
+                color: status === 'error' ? colors.status.error : colors.brand.primary,
+              }}
+            >
+              {isDownloading
+                ? t(lang, 'downloadingUpdate')
+                : status === 'error'
+                  ? t(lang, 'updateErrorLabel')
+                  : updateCopy.title}
             </AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              {isAr
-                ? 'اضغط تحميل التحديث للحصول على أحدث تحسينات VETLY.'
-                : 'Tap Download Update below to grab the latest VETLY build.'}
+              {updateCopy.body}
             </AppText>
           </View>
         </View>
@@ -186,6 +163,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.lavenderSoft,
     borderRadius: radii.input,
     padding: spacing.md,
+  },
+  updateBannerError: {
+    backgroundColor: colors.status.errorBg,
   },
   releaseBlock: {
     gap: spacing.sm,

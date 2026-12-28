@@ -97,3 +97,12 @@
 - [x] Arabic & Navigation polish: `العربية · Cairo` -> `العربية`, 100% Arabic translation + RTL across Home, Search, Bookings, My Pets, Profile, Settings & all cards, outlined active bottom-nav icons with soft lavender pill (zero obscured shapes)
 - [x] Global Mira Skill Vault mandate (`D:\MIRA_HUB\05_MIRA_BUSINESS\06_SKILL_SETS\`) codified across `GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `SUBAGENTS.md`
 - [x] Post-implementation Security Audit (all 10 skills): **0 P0 · 0 P1**, all 3 P2 polish items closed; `npm run typecheck` (0 err) · `npm test` (88/88) · `verify:constraints` (PASS) · `e2e:mobile` (27/27 + 4 clicks) · EN + AR RTL `390×844` visual QA verified
+
+## v2.3.0 Upgrade — White Splash Contrast Fix, 4 UI Bug Fixes & Seamless In-App OTA Updates (`agent/vetly-v2-3-upgrade`)
+- [x] Splash circular reveal contrast fixed: pure white transparent `assets/images/vetly-logo-white.png` (`variant="white"`) on `#4D26E0` with sequential choreography (zero box, zero contrast issue)
+- [x] Bookings Completed card fixed: `View Details` moved inside `AppointmentCard` footer slot (`extraActionRow` removed)
+- [x] Home `Main Services` (and all horizontal rows) flush left-edge aligned (`marginHorizontal: -spacing.lg` full-bleed track)
+- [x] Bottom navigation top active indicator rendered deterministically on every active tab with crisp spacing above the icon pill
+- [x] Pet Profile (`Max`) sticky header hardened with solid opaque background, `zIndex: 20` / `elevation: 6`, and `overflow: 'hidden'` scroll container bounds in `ScreenShell` + `[id].tsx`
+- [x] Seamless in-app OTA updates (`expo-updates`, fixed `runtimeVersion: "2.3.0"`) + localized OS & in-app update notifications (`expo-notifications`, `UpdateNotificationBanner`, `WhatsNewModal`, Settings `App Updates` row) — zero external websites or full APK re-downloads for future updates
+- [x] Fresh verification: `npm run typecheck` (0 err) · `npm test` (**89/89 passed**) · `verify:constraints` (PASS) · `e2e:mobile` (27/27 + 4 clicks) · Hermes `.hbc` + Android prebuild (`expo-updates`, `POST_NOTIFICATIONS`, `allowBackup="false"`, `v2+v3` signing) + 6 targeted `390×844` visual QA screenshots verified

@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -16,6 +17,8 @@ import { spacing } from '@/theme/tokens';
 const SPLASH_BG = '#FBFAFC';
 const REVEAL_COLOR = '#4D26E0';
 const SPLASH_DURATION_MS = 1350;
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const EASE_OUT_UI = Easing.bezier(0.23, 1, 0.32, 1);
 
 export default function SplashScreen() {
   const { onboardingSeen } = useVetlyStore();
@@ -28,6 +31,7 @@ export default function SplashScreen() {
   const circleOpacity = useRef(new Animated.Value(0)).current;
   const wordmarkOpacity = useRef(new Animated.Value(0)).current;
   const wordmarkTranslateY = useRef(new Animated.Value(12)).current;
+  const brandScale = useRef(new Animated.Value(0.92)).current;
 
   const targetRoute = onboardingSeen ? '/(tabs)/home' : '/onboarding';
 
@@ -49,11 +53,12 @@ export default function SplashScreen() {
 
         if (reduceMotion) {
           logoScale.setValue(1);
-          logoOpacity.setValue(1);
+          logoOpacity.setValue(0);
           circleScale.setValue(18);
           circleOpacity.setValue(1);
           wordmarkOpacity.setValue(1);
           wordmarkTranslateY.setValue(0);
+          brandScale.setValue(1);
           setDarkStatus(true);
           routeTimer = setTimeout(navigateNow, 750);
           return;
@@ -65,52 +70,58 @@ export default function SplashScreen() {
             toValue: 1,
             tension: 65,
             friction: 8,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(logoOpacity, {
             toValue: 1,
             duration: 240,
             easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }),
         ]).start();
 
-        // Beat 2 (Reveal): Expanding #4D26E0 circle + white brand wordmark
+        // Beat 2 (Reveal): Expanding #4D26E0 circle covers center first, then crisp white mark springs in
         revealTimer = setTimeout(() => {
           if (!active) return;
           setDarkStatus(true);
           Animated.parallel([
             Animated.timing(circleOpacity, {
               toValue: 1,
-              duration: 120,
-              useNativeDriver: true,
+              duration: 100,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.timing(circleScale, {
               toValue: 18,
-              duration: 540,
+              duration: 460,
               easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.timing(logoOpacity, {
               toValue: 0,
-              duration: 180,
+              duration: 100,
               easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
+              useNativeDriver: USE_NATIVE_DRIVER,
             }),
             Animated.sequence([
-              Animated.delay(140),
+              Animated.delay(200),
               Animated.parallel([
                 Animated.timing(wordmarkOpacity, {
                   toValue: 1,
-                  duration: 340,
+                  duration: 220,
                   easing: Easing.out(Easing.cubic),
-                  useNativeDriver: true,
+                  useNativeDriver: USE_NATIVE_DRIVER,
                 }),
                 Animated.timing(wordmarkTranslateY, {
                   toValue: 0,
-                  duration: 340,
-                  easing: Easing.out(Easing.cubic),
-                  useNativeDriver: true,
+                  duration: 240,
+                  easing: EASE_OUT_UI,
+                  useNativeDriver: USE_NATIVE_DRIVER,
+                }),
+                Animated.spring(brandScale, {
+                  toValue: 1,
+                  tension: 120,
+                  friction: 14,
+                  useNativeDriver: USE_NATIVE_DRIVER,
                 }),
               ]),
             ]),
@@ -126,6 +137,7 @@ export default function SplashScreen() {
       if (routeTimer) clearTimeout(routeTimer);
     };
   }, [
+    brandScale,
     circleOpacity,
     circleScale,
     logoOpacity,
@@ -154,7 +166,7 @@ export default function SplashScreen() {
           },
         ]}
       >
-        <VetlyLogo size={96} />
+        <VetlyLogo size={96} variant="mark" />
       </Animated.View>
 
       <Animated.View
@@ -174,11 +186,11 @@ export default function SplashScreen() {
           styles.brandWrap,
           {
             opacity: wordmarkOpacity,
-            transform: [{ translateY: wordmarkTranslateY }],
+            transform: [{ translateY: wordmarkTranslateY }, { scale: brandScale }],
           },
         ]}
       >
-        <VetlyLogo size={108} variant="boxed" />
+        <VetlyLogo size={112} variant="white" />
         <AppText style={styles.wordmark}>VETLY</AppText>
         <AppText style={styles.tagline}>Better Veterinary Care, Made Simple.</AppText>
       </Animated.View>

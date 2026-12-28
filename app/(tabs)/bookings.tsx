@@ -10,7 +10,6 @@ import {
   Icon,
   PrimaryButton,
   ScreenShell,
-  TextButton,
 } from '@/components';
 import {
   BOOKING_DATES,
@@ -170,25 +169,20 @@ export default function MyBookingsScreen() {
 
             if (apt.status === 'Completed') {
               return (
-                <View key={apt.id} style={styles.cardGroup}>
-                  <AppointmentCard
-                    appointment={apt}
-                    lang={store.lang}
-                    primaryLabel={store.t('writeReview')}
-                    onPrimaryAction={() => router.push(`/discovery/reviews/${apt.doctorId}`)}
-                    secondaryLabel={store.t('bookAgain')}
-                    onSecondaryAction={() =>
-                      router.push(`/booking/new?doctorId=${encodeURIComponent(apt.doctorId)}&petId=${encodeURIComponent(apt.petId)}`)
-                    }
-                  />
-                  <View style={styles.extraActionRow}>
-                    <TextButton
-                      label={store.t('viewDetails')}
-                      leftIcon="FileText"
-                      onPress={() => router.push(`/booking/${apt.id}`)}
-                    />
-                  </View>
-                </View>
+                <AppointmentCard
+                  key={apt.id}
+                  appointment={apt}
+                  lang={store.lang}
+                  primaryLabel={store.t('writeReview')}
+                  onPrimaryAction={() => router.push(`/discovery/reviews/${apt.doctorId}`)}
+                  secondaryLabel={store.t('bookAgain')}
+                  onSecondaryAction={() =>
+                    router.push(`/booking/new?doctorId=${encodeURIComponent(apt.doctorId)}&petId=${encodeURIComponent(apt.petId)}`)
+                  }
+                  onFooterLink={() => router.push(`/booking/${apt.id}`)}
+                  footerLinkLabel={store.t('viewDetails')}
+                  footerLinkIcon="FileText"
+                />
               );
             }
 
@@ -378,12 +372,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xxxl,
-  },
-  cardGroup: {
-    gap: spacing.xs,
-  },
-  extraActionRow: {
-    alignItems: 'flex-end',
   },
   dateRow: {
     gap: spacing.sm,

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'web', select: (obj: Record<string, unknown>) => obj.web ?? obj.default },
+  AppState: { addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
@@ -19,6 +20,21 @@ vi.mock('expo-secure-store', () => ({
 }));
 vi.mock('expo-crypto', () => ({
   getRandomBytes: (len: number) => new Uint8Array(randomBytes(len)),
+}));
+vi.mock('expo-updates', () => ({
+  isEnabled: false,
+  checkForUpdateAsync: vi.fn(async () => ({ isAvailable: false })),
+  fetchUpdateAsync: vi.fn(async () => ({ isNew: false })),
+  reloadAsync: vi.fn(async () => undefined),
+}));
+vi.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 4 },
+  IosAuthorizationStatus: { PROVISIONAL: 3 },
+  setNotificationHandler: vi.fn(),
+  setNotificationChannelAsync: vi.fn(async () => undefined),
+  getPermissionsAsync: vi.fn(async () => ({ granted: false, status: 'denied', canAskAgain: false })),
+  requestPermissionsAsync: vi.fn(async () => ({ granted: false, status: 'denied' })),
+  scheduleNotificationAsync: vi.fn(async () => 'mock-notif-id'),
 }));
 
 import {
@@ -47,6 +63,12 @@ import {
   validateOutputGuardrails,
 } from '../src/domain/ai-guardrails';
 import {
+  checkForInAppUpdate,
+  getLocalizedUpdateNotification,
+  isNativeOtaSupported,
+  scheduleLocalizedUpdateNotification,
+} from '../src/services/in-app-updates';
+import {
   buildUserOwnedExportPayload,
   computeChecksumHex,
   generateOpaqueToken,
@@ -71,6 +93,8 @@ function makeMinimalVetlyState(): VetlyState {
     currentVersion: APP_VERSION,
     lastSeenVersion: APP_VERSION,
     whatsNewVisible: false,
+    updateStatus: 'idle',
+    updateBannerDismissed: false,
     dailyBackups: [],
     lastLocalBackupAt: null,
     localBackupCount: 0,
@@ -724,20 +748,20 @@ describe('Stage 5-6: Output safety, secret/PII scrubbing & strict route allowlis
 });
 
 describe('Changelog, backup payload, tokens & PIN hashing', () => {
-  it('tracks APP_VERSION 2.2.0 and strictly parses clean semver tags', () => {
-    expect(APP_VERSION).toBe('2.2.0');
-    expect(CHANGELOG_RELEASES[0].version).toBe('2.2.0');
-    expect(compareSemver('v2.3.0', '2.2.0')).toBeGreaterThan(0);
-    expect(compareSemver('2.1.0', '2.2.0')).toBeLessThan(0);
+  it('tracks APP_VERSION 2.3.0 and strictly parses clean semver tags', () => {
+    expect(APP_VERSION).toBe('2.3.0');
+    expect(CHANGELOG_RELEASES[0].version).toBe('2.3.0');
+    expect(compareSemver('v2.4.0', '2.3.0')).toBeGreaterThan(0);
+    expect(compareSemver('2.2.0', '2.3.0')).toBeLessThan(0);
     // Spoofed/phishing tag strings are rejected safely (parsed as 0.0.0)
-    expect(compareSemver('v9.9.9 - URGENT phishing', '2.2.0')).toBeLessThan(0);
+    expect(compareSemver('v9.9.9 - URGENT phishing', '2.3.0')).toBeLessThan(0);
   });
 
   it('satisfies compareSemver antisymmetry property', () => {
     const pairs: [string, string][] = [
       ['2.0.1', '2.1.0'],
       ['1.9.9', '2.0.0'],
-      ['2.1.0', '2.1.0'],
+      ['2.3.0', '2.3.0'],
     ];
     for (const [a, b] of pairs) {
       const s1 = Math.sign(compareSemver(a, b)) || 0;
@@ -746,10 +770,45 @@ describe('Changelog, backup payload, tokens & PIN hashing', () => {
     }
   });
 
-  it('returns 2.2.0 summary for getReleasesSince("2.1.0") and fallback entry for "2.2.0"', () => {
-    expect(getReleasesSince('2.1.0').map((r) => r.version)).toEqual(['2.2.0']);
-    expect(getReleasesSince('2.0.1').map((r) => r.version)).toEqual(['2.2.0', '2.1.0']);
-    expect(getReleasesSince('2.2.0').map((r) => r.version)).toEqual(['2.2.0']);
+  it('returns 2.3.0 summary for getReleasesSince("2.2.0") and fallback entry for "2.3.0"', () => {
+    expect(getReleasesSince('2.2.0').map((r) => r.version)).toEqual(['2.3.0']);
+    expect(getReleasesSince('2.1.0').map((r) => r.version)).toEqual(['2.3.0', '2.2.0']);
+    expect(getReleasesSince('2.3.0').map((r) => r.version)).toEqual(['2.3.0']);
+  });
+
+  it('provides localized EN/AR in-app update notifications with zero external URLs or raw emojis, and fails safely on web', async () => {
+    const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+    const externalUrlRe = /https?:\/\/|github\.com/i;
+
+    const enCopy = getLocalizedUpdateNotification('en');
+    const arCopy = getLocalizedUpdateNotification('ar');
+
+    expect(enCopy.title).toBe('New VETLY Update Ready');
+    expect(enCopy.ctaLabel).toBe('Update Now');
+    expect(arCopy.title).toContain('VETLY');
+    expect(arCopy.ctaLabel).toBe('تحديث الآن');
+    expect(enCopy.title).not.toBe(arCopy.title);
+    expect(enCopy.body).not.toBe(arCopy.body);
+
+    for (const text of [
+      enCopy.title,
+      enCopy.body,
+      enCopy.ctaLabel,
+      arCopy.title,
+      arCopy.body,
+      arCopy.ctaLabel,
+    ]) {
+      expect(emojiRe.test(text)).toBe(false);
+      expect(externalUrlRe.test(text)).toBe(false);
+    }
+
+    expect(isNativeOtaSupported()).toBe(false);
+    await expect(checkForInAppUpdate()).resolves.toEqual({
+      isAvailable: false,
+      supported: false,
+    });
+    await expect(scheduleLocalizedUpdateNotification('en')).resolves.toBe(false);
+    await expect(scheduleLocalizedUpdateNotification('ar')).resolves.toBe(false);
   });
 
   it('excludes catalog doctors, clinics, notifications, and pin hashes from export payload', () => {

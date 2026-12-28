@@ -1,7 +1,4 @@
-export const APP_VERSION = '2.2.0';
-
-export const GITHUB_LATEST_RELEASE_URL =
-  'https://api.github.com/repos/Eli-Mira/vetly-preview/releases/latest';
+export const APP_VERSION = '2.3.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -13,6 +10,24 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.3.0',
+    date: 'December 2026',
+    title: 'Seamless In-App Updates & Visual Polish',
+    titleAr: 'تحديثات فورية داخل التطبيق وتحسينات بصرية',
+    highlights: [
+      'Seamless in-app over-the-air updates with localized English & Arabic notifications—install directly inside VETLY with no external downloads',
+      'Crisp white VETLY logo on the splash reveal screen for sharper brand contrast',
+      'Completed booking View Details moved inside the card alongside flush Main Services alignment',
+      'Consistent bottom-navigation active indicator and smooth Pet Profile sticky header',
+    ],
+    highlightsAr: [
+      'تحديثات فورية مباشرة داخل التطبيق مع إشعارات بلغة المستخدم المختارة (العربية أو الإنجليزية) بدون تحميل ملفات خارجية',
+      'شعار VETLY الأبيض الواضح على شاشة البداية لتباين وأناقة أعلى',
+      'نقل زر عرض التفاصيل داخل بطاقة الحجوزات المكتملة ومحاذاة دقيقة لقسم الخدمات الرئيسية',
+      'مؤشر نشط متناسق لشريط التنقل السفلي وترويسة ثابتة سلسة لملف الحيوان الأليف',
+    ],
+  },
   {
     version: '2.2.0',
     date: 'December 2026',

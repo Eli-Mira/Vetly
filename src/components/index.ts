@@ -60,6 +60,7 @@ export { ReviewCard, type ReviewCardProps } from './ReviewCard';
 export { QrCodeSvg, type QrCodeSvgProps } from './QrCodeSvg';
 export { WeightChartSvg, type WeightChartSvgProps } from './WeightChartSvg';
 export { MobileMapPreview, type MobileMapPreviewProps } from './MobileMapPreview';
+export { UpdateNotificationBanner } from './UpdateNotificationBanner';
 export {
   AppText,
   Avatar,

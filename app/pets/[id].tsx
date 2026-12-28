@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppText,
   AppointmentCard,
@@ -34,6 +35,9 @@ const RECORD_TYPES: MedicalRecord['type'][] = [
 export default function PetProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useVetlyStore();
+  const insets = useSafeAreaInsets();
+  const topClearance =
+    Platform.OS === 'android' && insets.top === 0 ? (StatusBar.currentHeight ?? 0) : 0;
   const pet = store.pets.find((p) => p.id === id);
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('Overview');
@@ -77,12 +81,15 @@ export default function PetProfileScreen() {
     return (
       <ScreenShell
         noPadding
+        rtl={store.isRTL}
         header={
-          <View style={styles.header}>
-            <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.headerBtn}>
-              <Icon name="ChevronLeft" size={22} flipInRTL />
-            </Pressable>
-            <AppText style={{ ...typography.section, flex: 1 }}>Pet Profile</AppText>
+          <View style={[styles.headerWrap, { paddingTop: topClearance }]}>
+            <View style={styles.header}>
+              <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.headerBtn}>
+                <Icon name="ChevronLeft" size={22} flipInRTL />
+              </Pressable>
+              <AppText style={{ ...typography.section, flex: 1 }}>Pet Profile</AppText>
+            </View>
           </View>
         }
       >
@@ -160,8 +167,9 @@ export default function PetProfileScreen() {
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
-        <View style={styles.headerWrap}>
+        <View style={[styles.headerWrap, { paddingTop: topClearance }]}>
           <View style={styles.header}>
             <Pressable
               accessibilityRole="button"
@@ -184,23 +192,31 @@ export default function PetProfileScreen() {
             </Pressable>
           </View>
           <View style={styles.headerActions}>
-            <SecondaryButton
-              label="Scan Record (OCR)"
-              leftIcon="Camera"
-              onPress={() => router.push(`/pets/ocr-scanner?petId=${encodeURIComponent(pet.id)}` as never)}
-              style={{ flex: 1 }}
-            />
-            <PrimaryButton
-              label="Transfer to Vet"
-              leftIcon="Share2"
-              onPress={() => router.push(`/pets/vet-transfer?petId=${encodeURIComponent(pet.id)}` as never)}
-              style={{ flex: 1 }}
-            />
+            <View style={styles.headerActionSlot}>
+              <SecondaryButton
+                label="Scan Record"
+                leftIcon="Camera"
+                onPress={() => router.push(`/pets/ocr-scanner?petId=${encodeURIComponent(pet.id)}` as never)}
+                fullWidth
+              />
+            </View>
+            <View style={styles.headerActionSlot}>
+              <PrimaryButton
+                label="Transfer to Vet"
+                leftIcon="Share2"
+                onPress={() => router.push(`/pets/vet-transfer?petId=${encodeURIComponent(pet.id)}` as never)}
+                fullWidth
+              />
+            </View>
           </View>
         </View>
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.heroCard}>
           <ImageFrame
             uri={pet.imageUrl}
@@ -643,6 +659,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   headerWrap: {
     backgroundColor: colors.surface.card,
+    zIndex: 20,
+    elevation: 6,
     borderBottomWidth: 1,
     borderBottomColor: colors.border.subtle,
     paddingBottom: spacing.md,
@@ -664,8 +682,17 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
+  headerActionSlot: {
+    flex: 1,
+    minWidth: 0,
+  },
+  scrollView: {
+    flex: 1,
+    backgroundColor: colors.surface.bg,
+  },
   content: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
     gap: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
@@ -710,7 +737,7 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     gap: spacing.sm,
-    paddingRight: spacing.lg,
+    paddingEnd: spacing.lg,
   },
   tabPill: {
     minHeight: layout.minTouchTarget,

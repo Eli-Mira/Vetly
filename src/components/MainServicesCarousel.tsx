@@ -61,6 +61,7 @@ export function MainServicesCarousel({
       horizontal
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"
+      style={styles.bleed}
       contentContainerStyle={styles.track}
     >
       {SERVICES.map((service) => {
@@ -131,6 +132,9 @@ export function MainServicesCarousel({
 }
 
 const styles = StyleSheet.create({
+  bleed: {
+    marginHorizontal: -spacing.lg,
+  },
   track: {
     flexDirection: 'row',
     gap: spacing.md,
