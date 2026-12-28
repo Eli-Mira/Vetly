@@ -43,20 +43,34 @@ export function ScreenShell({
   return (
     <View style={{ flex: 1, backgroundColor }}>
       <SafeAreaView style={pageStyle}>
-        {header}
+        {header ? <View style={styles.headerContainer}>{header}</View> : null}
         {scroll ? (
-          <ScrollView
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.xl, direction: rtl ? 'rtl' : 'ltr' }}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </ScrollView>
+          <View style={styles.scrollContainer}>
+            <ScrollView
+              contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.xl, direction: rtl ? 'rtl' : 'ltr' }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          </View>
         ) : (
-          <View style={{ flex: 1, direction: rtl ? 'rtl' : 'ltr' }}>{children}</View>
+          <View style={[styles.scrollContainer, { direction: rtl ? 'rtl' : 'ltr' }]}>{children}</View>
         )}
         {footer}
       </SafeAreaView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  headerContainer: {
+    backgroundColor: colors.surface.card,
+    zIndex: 20,
+    elevation: 6,
+  },
+  scrollContainer: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+});

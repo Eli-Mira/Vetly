@@ -305,6 +305,7 @@ export default function HomeScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               decelerationRate="fast"
+              style={styles.rowBleed}
               contentContainerStyle={styles.categoryRow}
             >
               {PET_CATEGORIES.map((category) => {
@@ -352,6 +353,7 @@ export default function HomeScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               decelerationRate="fast"
+              style={styles.rowBleed}
               contentContainerStyle={styles.specialtyRow}
             >
               {SPECIALTIES.map((specialty, index) => (
@@ -539,6 +541,7 @@ export default function HomeScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               decelerationRate="fast"
+              style={styles.rowBleed}
               contentContainerStyle={styles.clinicRow}
             >
               {store.clinics.map((clinic) => (
@@ -616,6 +619,7 @@ export default function HomeScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               decelerationRate="fast"
+              style={styles.rowBleed}
               contentContainerStyle={styles.recentRow}
             >
               {recent.map((doctor) =>
@@ -723,7 +727,8 @@ const styles = StyleSheet.create({
   sectionBlock: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   linkHit: { minHeight: layout.minTouchTarget, justifyContent: 'center', paddingStart: spacing.sm },
-  categoryRow: { gap: spacing.sm, paddingEnd: spacing.lg },
+  rowBleed: { marginHorizontal: -spacing.lg },
+  categoryRow: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   categoryChip: {
     height: 46,
     flexDirection: 'row',
@@ -744,7 +749,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  specialtyRow: { gap: spacing.sm, paddingEnd: spacing.lg },
+  specialtyRow: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   aiCard: {
     backgroundColor: colors.surface.card,
     borderRadius: radii.card,
@@ -878,7 +883,7 @@ const styles = StyleSheet.create({
   aiSendBtnDisabled: {
     opacity: 0.45,
   },
-  clinicRow: { gap: spacing.md, paddingEnd: spacing.lg },
+  clinicRow: { gap: spacing.md, paddingHorizontal: spacing.lg },
   clinicCard: { width: 256 },
   doctorsList: { gap: spacing.md },
   promo: {
@@ -900,7 +905,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  recentRow: { gap: spacing.sm, paddingEnd: spacing.lg },
+  recentRow: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   recentCard: {
     width: 132,
     alignItems: 'center',

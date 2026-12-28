@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import {
@@ -46,11 +47,20 @@ import {
   LogDoseResult,
 } from '@/domain/reminders';
 import { isRTL, Language, t as translate } from '@/i18n/translations';
+import {
+  checkForInAppUpdate,
+  downloadAndApplyInAppUpdate,
+  getLocalizedUpdateNotification,
+  type InAppUpdateStatus,
+  scheduleLocalizedUpdateNotification,
+} from '@/services/in-app-updates';
 import { clearAuthToken, setAuthToken } from './secure-auth';
 
 const STATE_KEY = 'vetly_state_v2';
 const BACKUP_STORAGE_KEY = 'vetly_daily_backups_v1';
 const MAX_DAILY_BACKUPS = 7;
+const IN_APP_UPDATE_NOTIF_ID = 'notif-in-app-update';
+const UPDATE_CHECK_DEBOUNCE_MS = 60_000;
 
 export type AuthMode = 'anonymous' | 'guest' | 'authenticated';
 
@@ -66,6 +76,8 @@ export interface VetlyState {
   currentVersion: string;
   lastSeenVersion: string;
   whatsNewVisible: boolean;
+  updateStatus: InAppUpdateStatus;
+  updateBannerDismissed: boolean;
   dailyBackups: DailyBackupEntry[];
   lastLocalBackupAt: string | null;
   localBackupCount: number;
@@ -123,6 +135,9 @@ interface VetlyStoreActions {
   deleteAccount: () => Promise<void>;
   dismissWhatsNew: () => void;
   openWhatsNew: () => void;
+  checkInAppUpdateNow: () => Promise<void>;
+  applyInAppUpdateNow: () => Promise<void>;
+  dismissUpdateBanner: () => void;
   runLocalBackupNow: () => void;
   getPetQrTagUrl: (petId: string) => string;
   setLocation: (loc: string) => void;
@@ -284,6 +299,8 @@ function initialState(lang: Language = 'en'): VetlyState {
     currentVersion: APP_VERSION,
     lastSeenVersion: APP_VERSION,
     whatsNewVisible: false,
+    updateStatus: 'idle',
+    updateBannerDismissed: false,
     dailyBackups: [],
     lastLocalBackupAt: null,
     localBackupCount: 0,
@@ -321,9 +338,17 @@ const VetlyStoreContext = createContext<VetlyStore | null>(null);
 
 export function VetlyStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<VetlyState>(() => initialState());
+  const [hydrationDone, setHydrationDone] = useState(false);
   const hydrated = useRef(false);
   const autoBackupChecked = useRef(false);
   const skipNextPersist = useRef(false);
+  const langRef = useRef<Language>(state.lang);
+  const lastUpdateCheckAtRef = useRef(0);
+  const updateCheckInFlightRef = useRef(false);
+  const updateApplyInFlightRef = useRef(false);
+  const osUpdateNotifiedRef = useRef(false);
+
+  langRef.current = state.lang;
 
   useEffect(() => {
     let active = true;
@@ -347,12 +372,15 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
               ? saved.dailyBackups.slice(0, MAX_DAILY_BACKUPS)
               : [];
 
+            langRef.current = lang;
             setState({
               ...base,
               ...saved,
               currentVersion: APP_VERSION,
               lastSeenVersion: previousSeen,
               whatsNewVisible: shouldShowWhatsNew,
+              updateStatus: 'idle',
+              updateBannerDismissed: false,
               dailyBackups: savedBackups,
               localBackupCount: savedBackups.length,
               lastLocalBackupAt: saved.lastLocalBackupAt ?? null,
@@ -368,12 +396,93 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
         }
       })
       .finally(() => {
-        if (active) hydrated.current = true;
+        if (active) {
+          hydrated.current = true;
+          setHydrationDone(true);
+        }
       });
     return () => {
       active = false;
     };
   }, []);
+
+  const runInAppUpdateCheck = useCallback(async (force: boolean) => {
+    if (updateCheckInFlightRef.current || updateApplyInFlightRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastUpdateCheckAtRef.current < UPDATE_CHECK_DEBOUNCE_MS) {
+      return;
+    }
+
+    updateCheckInFlightRef.current = true;
+    lastUpdateCheckAtRef.current = now;
+    if (force) {
+      setState((s) => ({ ...s, updateStatus: 'checking' }));
+    }
+
+    try {
+      const { isAvailable, error } = await checkForInAppUpdate();
+      if (error) {
+        if (force) {
+          setState((s) => ({ ...s, updateStatus: 'error' }));
+        }
+        return;
+      }
+      if (isAvailable) {
+        const activeLang = langRef.current;
+        const localized = getLocalizedUpdateNotification(activeLang);
+        const updateNotif: AppNotification = {
+          id: IN_APP_UPDATE_NOTIF_ID,
+          group: 'Today',
+          type: 'announcement',
+          title: localized.title,
+          description: localized.body,
+          time: activeLang === 'ar' ? 'الآن' : 'Just now',
+          read: false,
+          route: '/account/settings',
+        };
+        setState((s) => ({
+          ...s,
+          updateStatus: 'available',
+          updateBannerDismissed: false,
+          notifications: [
+            updateNotif,
+            ...s.notifications.filter((n) => n.id !== IN_APP_UPDATE_NOTIF_ID),
+          ],
+        }));
+
+        if (!osUpdateNotifiedRef.current) {
+          osUpdateNotifiedRef.current = true;
+          void scheduleLocalizedUpdateNotification(activeLang).catch(() => false);
+        }
+      } else if (force) {
+        setState((s) => ({
+          ...s,
+          updateStatus: s.updateStatus === 'available' ? 'available' : 'up_to_date',
+        }));
+      }
+    } catch {
+      if (force) {
+        setState((s) => ({ ...s, updateStatus: 'error' }));
+      }
+    } finally {
+      updateCheckInFlightRef.current = false;
+    }
+  }, []);
+
+  // Silent in-app OTA update check on launch (after hydration) and when returning to foreground
+  useEffect(() => {
+    if (!hydrationDone) return;
+    void runInAppUpdateCheck(false);
+    if (typeof AppState?.addEventListener !== 'function') return;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void runInAppUpdateCheck(false);
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [hydrationDone, runInAppUpdateCheck]);
 
   // Automatic daily local data backup once per day on launch after hydration
   useEffect(() => {
@@ -406,6 +515,8 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       t: _t,
       isRTL: _isRTL,
       whatsNewVisible: _whatsNew,
+      updateStatus: _updateStatus,
+      updateBannerDismissed: _updateBannerDismissed,
       vetTransferPinHashes: _pinHashes,
       ...persisted
     } = state;
@@ -462,6 +573,31 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     openWhatsNew: () => setState((s) => ({
       ...s,
       whatsNewVisible: true,
+    })),
+    checkInAppUpdateNow: () => runInAppUpdateCheck(true),
+    applyInAppUpdateNow: async () => {
+      if (updateApplyInFlightRef.current) return;
+      updateApplyInFlightRef.current = true;
+      setState((s) => ({
+        ...s,
+        updateStatus: 'downloading',
+        updateBannerDismissed: false,
+      }));
+      try {
+        const result = await downloadAndApplyInAppUpdate();
+        setState((s) => ({
+          ...s,
+          updateStatus: result.applied ? 'ready' : 'error',
+        }));
+      } catch {
+        setState((s) => ({ ...s, updateStatus: 'error' }));
+      } finally {
+        updateApplyInFlightRef.current = false;
+      }
+    },
+    dismissUpdateBanner: () => setState((s) => ({
+      ...s,
+      updateBannerDismissed: true,
     })),
     runLocalBackupNow: () => {
       const snapshot = buildDailyBackupSnapshot(state);
@@ -791,18 +927,32 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       ...s,
       addresses: s.addresses.map((address) => ({ ...address, isDefault: address.id === id })),
     })),
-    setLanguage: (lang) => setState((s) => ({
-      ...s,
-      lang,
-      isRTL: isRTL(lang),
-      t: (key) => translate(lang, key),
-    })),
+    setLanguage: (lang) => setState((s) => {
+      const localized = getLocalizedUpdateNotification(lang);
+      const notifications = s.notifications.map((n) =>
+        n.id === IN_APP_UPDATE_NOTIF_ID
+          ? {
+              ...n,
+              title: localized.title,
+              description: localized.body,
+              time: lang === 'ar' ? 'الآن' : 'Just now',
+            }
+          : n,
+      );
+      return {
+        ...s,
+        lang,
+        isRTL: isRTL(lang),
+        t: (key) => translate(lang, key),
+        notifications,
+      };
+    }),
     setSeasonalAlerts: (seasonalAlertsEnabled) => setState((s) => ({ ...s, seasonalAlertsEnabled })),
     setBiometric: (biometricEnabled) => setState((s) => ({ ...s, biometricEnabled })),
     setWhatsappReminders: (whatsappRemindersEnabled) => setState((s) => ({ ...s, whatsappRemindersEnabled })),
     saveVetQuestionsForBooking: (pendingVetQuestions) => setState((s) => ({ ...s, pendingVetQuestions })),
     exportUserDataJson: () => JSON.stringify(buildUserOwnedExportPayload(state), null, 2),
-  }), [state]);
+  }), [state, runInAppUpdateCheck]);
 
   const value = useMemo(() => ({ ...state, ...actions }), [state, actions]);
 

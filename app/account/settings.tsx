@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import {
   AppText,
@@ -97,6 +97,29 @@ export default function SettingsScreen() {
   };
 
   const strength = getPasswordStrength(newPassword);
+  const updateBusy =
+    store.updateStatus === 'checking' || store.updateStatus === 'downloading';
+  const updateSubtitle =
+    store.updateStatus === 'checking'
+      ? store.t('checkingUpdates')
+      : store.updateStatus === 'available'
+        ? store.t('updateAvailableLabel')
+        : store.updateStatus === 'downloading'
+          ? store.t('downloadingUpdate')
+          : store.updateStatus === 'ready'
+            ? store.t('applyingUpdate')
+            : store.updateStatus === 'error'
+              ? store.t('updateErrorLabel')
+              : `${store.t('upToDateLabel')} (v${store.currentVersion})`;
+
+  const handleUpdatePress = () => {
+    if (updateBusy) return;
+    if (store.updateStatus === 'available') {
+      void store.applyInAppUpdateNow();
+    } else {
+      void store.checkInAppUpdateNow();
+    }
+  };
 
   return (
     <ScreenShell
@@ -281,6 +304,49 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <AppText style={styles.sectionLabel}>{store.t('sectionAboutSecurity')}</AppText>
           <View style={styles.card}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: updateBusy, busy: updateBusy }}
+              disabled={updateBusy}
+              onPress={handleUpdatePress}
+              style={styles.row}
+            >
+              <Icon
+                name={store.updateStatus === 'error' ? 'AlertTriangle' : 'Download'}
+                size={20}
+                color={
+                  store.updateStatus === 'error'
+                    ? colors.status.error
+                    : colors.brand.primary
+                }
+              />
+              <View style={{ flex: 1 }}>
+                <AppText style={typography.bodyMedium}>{store.t('checkForUpdates')}</AppText>
+                <AppText
+                  style={{
+                    ...typography.support,
+                    color:
+                      store.updateStatus === 'available'
+                        ? colors.brand.primary
+                        : store.updateStatus === 'error'
+                          ? colors.status.error
+                          : colors.text.secondary,
+                  }}
+                >
+                  {updateSubtitle}
+                </AppText>
+              </View>
+              {updateBusy ? (
+                <ActivityIndicator size="small" color={colors.brand.primary} />
+              ) : store.updateStatus === 'available' ? (
+                <View style={styles.updateNowPill}>
+                  <AppText style={styles.updateNowPillText}>{store.t('updateNow')}</AppText>
+                </View>
+              ) : (
+                <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
+              )}
+            </Pressable>
+            <Divider />
             <Pressable
               accessibilityRole="button"
               onPress={() => store.openWhatsNew()}
@@ -523,6 +589,17 @@ const styles = StyleSheet.create({
   },
   backupBtnSaved: {
     backgroundColor: colors.status.successBg,
+  },
+  updateNowPill: {
+    backgroundColor: colors.brand.primary,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  updateNowPillText: {
+    ...typography.chip,
+    color: colors.text.inverse,
+    fontWeight: '600',
   },
   planCard: {
     backgroundColor: colors.brand.lavenderSoft,

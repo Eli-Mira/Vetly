@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon, type IconName } from '@/components';
@@ -8,6 +8,7 @@ import { colors, spacing } from '@/theme/tokens';
 
 const ACTIVE_COLOR = '#4D26E0';
 const INACTIVE_COLOR = '#64748B';
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const TAB_ICONS: Record<string, IconName> = {
   home: 'Home',
@@ -26,23 +27,15 @@ interface TabBarItemProps {
 
 function TabBarItem({ iconName, label, focused, onPress }: TabBarItemProps) {
   const scale = useRef(new Animated.Value(focused ? 1.08 : 1)).current;
-  const indicator = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scale, {
-        toValue: focused ? 1.08 : 1,
-        tension: 240,
-        friction: 16,
-        useNativeDriver: true,
-      }),
-      Animated.timing(indicator, {
-        toValue: focused ? 1 : 0,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [focused, indicator, scale]);
+    Animated.spring(scale, {
+      toValue: focused ? 1.08 : 1,
+      tension: 240,
+      friction: 16,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [focused, scale]);
 
   const color = focused ? ACTIVE_COLOR : INACTIVE_COLOR;
 
@@ -57,7 +50,7 @@ function TabBarItem({ iconName, label, focused, onPress }: TabBarItemProps) {
           toValue: 0.92,
           tension: 320,
           friction: 18,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}
       onPressOut={() => {
@@ -65,12 +58,12 @@ function TabBarItem({ iconName, label, focused, onPress }: TabBarItemProps) {
           toValue: focused ? 1.08 : 1,
           tension: 240,
           friction: 16,
-          useNativeDriver: true,
+          useNativeDriver: USE_NATIVE_DRIVER,
         }).start();
       }}
       style={styles.item}
     >
-      <Animated.View style={[styles.indicator, { opacity: indicator }]} />
+      {focused ? <View style={styles.indicator} /> : null}
       <Animated.View
         style={[
           styles.iconPill,
@@ -159,21 +152,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.card,
     borderTopWidth: 1,
     borderTopColor: colors.border.subtle,
-    paddingTop: spacing.xs,
+    paddingTop: 0,
     paddingHorizontal: spacing.xs,
   },
   item: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 58,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingTop: spacing.xs,
+    paddingTop: 10,
   },
   indicator: {
     position: 'absolute',
     top: 0,
-    width: 24,
+    width: 28,
     height: 3,
     borderRadius: 2,
     backgroundColor: ACTIVE_COLOR,

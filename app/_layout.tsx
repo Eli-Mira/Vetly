@@ -9,6 +9,7 @@ import {
   Cairo_700Bold,
   useFonts,
 } from '@expo-google-fonts/cairo';
+import { UpdateNotificationBanner } from '@/components/UpdateNotificationBanner';
 import { WhatsNewModal } from '@/components/WhatsNewModal';
 import { VetlyStoreProvider, useVetlyStore } from '@/store/vetly-store';
 import { colors, layout } from '@/theme/tokens';
@@ -20,11 +21,16 @@ function RootNavigator() {
     <>
       <StatusBar style="dark" backgroundColor={colors.surface.bg} />
       <Stack screenOptions={{ headerShown: false }} />
+      <UpdateNotificationBanner />
       <WhatsNewModal
         visible={store.whatsNewVisible}
         onClose={store.dismissWhatsNew}
         lastSeenVersion={store.lastSeenVersion}
         lang={store.lang}
+        updateStatus={store.updateStatus}
+        onApplyUpdate={() => {
+          void store.applyInAppUpdateNow();
+        }}
       />
     </>
   );
