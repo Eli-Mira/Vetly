@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { translateStatus, type Language } from '@/i18n/translations';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { AnimatedPressable } from './Motion';
@@ -25,9 +26,10 @@ const trustIcons: Record<TrustLabel, IconName> = {
 export interface StatusBadgeProps {
   label: StatusLabel | TrustLabel;
   onPress?: () => void;
+  lang?: Language;
 }
 
-function Badge({ label, onPress }: StatusBadgeProps) {
+function Badge({ label, onPress, lang = 'en' }: StatusBadgeProps) {
   const trust = label in trustIcons;
   const status = label as StatusLabel;
   const foreground = trust || positiveStatuses.includes(status)
@@ -44,11 +46,12 @@ function Badge({ label, onPress }: StatusBadgeProps) {
       : errorStatuses.includes(status)
         ? colors.status.errorBg
         : colors.surface.soft;
+  const displayLabel = translateStatus(lang, label);
   const content = (
     <View style={[styles.pill, onPress ? styles.interactive : undefined, { backgroundColor: background }]}>
       {trust ? <Icon name={trustIcons[label as TrustLabel]} size={14} color={foreground} strokeWidth={2} /> : null}
       <AppText numberOfLines={1} style={{ ...typography.chip, color: foreground, fontWeight: '600' }}>
-        {label}
+        {displayLabel}
       </AppText>
     </View>
   );
@@ -72,6 +75,7 @@ export function StatusBadge(props: StatusBadgeProps) {
 export interface TrustBadgeProps {
   label: TrustLabel;
   onPress?: () => void;
+  lang?: Language;
 }
 
 export function TrustBadge(props: TrustBadgeProps) {

@@ -50,6 +50,11 @@ export { DoctorCard, type DoctorCardProps } from './DoctorCard';
 export { ClinicCard, type ClinicCardProps } from './ClinicCard';
 export { PetCard, type PetCardProps } from './PetCard';
 export { SpecialtyCard, type SpecialtyCardProps } from './SpecialtyCard';
+export {
+  MainServicesCarousel,
+  type MainServiceId,
+  type MainServicesCarouselProps,
+} from './MainServicesCarousel';
 export { AppointmentCard, type AppointmentCardProps } from './AppointmentCard';
 export { ReviewCard, type ReviewCardProps } from './ReviewCard';
 export { QrCodeSvg, type QrCodeSvgProps } from './QrCodeSvg';

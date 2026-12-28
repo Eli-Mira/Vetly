@@ -12,7 +12,8 @@ export type IconName =
   | 'Globe' | 'Phone' | 'Lock' | 'Eye' | 'EyeOff' | 'Trash2' | 'Edit3'
   | 'Check' | 'HelpCircle' | 'LogOut' | 'RotateCcw' | 'ArrowUpDown'
   | 'Map' | 'List' | 'Download' | 'Copy' | 'Users' | 'Activity' | 'Scale'
-  | 'Syringe' | 'Pill' | 'Utensils' | 'ShieldAlert' | 'ExternalLink';
+  | 'Syringe' | 'Pill' | 'Utensils' | 'ShieldAlert' | 'ExternalLink'
+  | 'FlaskConical' | 'BriefcaseMedical';
 
 const iconMap: Record<IconName, Lucide.LucideIcon> = {
   Home: Lucide.Home,
@@ -73,6 +74,8 @@ const iconMap: Record<IconName, Lucide.LucideIcon> = {
   Utensils: Lucide.Utensils,
   ShieldAlert: Lucide.ShieldAlert,
   ExternalLink: Lucide.ExternalLink,
+  FlaskConical: Lucide.FlaskConical,
+  BriefcaseMedical: Lucide.BriefcaseMedical,
 };
 
 export interface IconProps {

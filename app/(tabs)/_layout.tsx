@@ -71,8 +71,20 @@ function TabBarItem({ iconName, label, focused, onPress }: TabBarItemProps) {
       style={styles.item}
     >
       <Animated.View style={[styles.indicator, { opacity: indicator }]} />
-      <Animated.View style={{ transform: [{ scale }] }}>
-        <Icon name={iconName} size={22} color={color} filled={focused} />
+      <Animated.View
+        style={[
+          styles.iconPill,
+          focused && styles.iconPillActive,
+          { transform: [{ scale }] },
+        ]}
+      >
+        <Icon
+          name={iconName}
+          size={21}
+          color={color}
+          filled={false}
+          strokeWidth={focused ? 2.3 : 1.75}
+        />
       </Animated.View>
       <AppText
         style={{
@@ -165,6 +177,16 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
     backgroundColor: ACTIVE_COLOR,
+  },
+  iconPill: {
+    width: 48,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconPillActive: {
+    backgroundColor: '#F1EDFF',
   },
   label: {
     fontSize: 11,

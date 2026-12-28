@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Clinic } from '@/data/canonical-dataset';
+import type { Language } from '@/i18n/translations';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { StatusBadge } from './StatusBadge';
@@ -9,21 +10,26 @@ export interface ClinicCardProps {
   clinic: Clinic;
   compact?: boolean;
   onPress?: () => void;
+  lang?: Language;
 }
 
-export function ClinicCard({ clinic, compact = false, onPress }: ClinicCardProps) {
+export function ClinicCard({ clinic, compact = false, onPress, lang = 'en' }: ClinicCardProps) {
   if (compact) {
     return (
       <View style={[styles.card, styles.compact]}>
         <ImageFrame uri={clinic.imageUrl} style={styles.compactImage} />
         <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-          <AppText style={typography.cardTitle} numberOfLines={1}>{clinic.name}</AppText>
+          <AppText style={typography.cardTitle} numberOfLines={1}>
+            {clinic.name}
+          </AppText>
           <View style={styles.row}>
             <Icon name="Star" size={15} color={colors.accent.amber} filled />
             <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }}>· {clinic.distance}</AppText>
+            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+              · {clinic.distance}
+            </AppText>
           </View>
-          <StatusBadge label={clinic.status} onPress={onPress} />
+          <StatusBadge label={clinic.status} onPress={onPress} lang={lang} />
         </View>
       </View>
     );
@@ -34,7 +40,7 @@ export function ClinicCard({ clinic, compact = false, onPress }: ClinicCardProps
         <ImageFrame uri={clinic.imageUrl} style={styles.cover} />
         {clinic.inspected ? (
           <View style={styles.inspected}>
-            <StatusBadge label="Clinic Inspected" />
+            <StatusBadge label="Clinic Inspected" lang={lang} />
           </View>
         ) : null}
       </View>
@@ -43,21 +49,32 @@ export function ClinicCard({ clinic, compact = false, onPress }: ClinicCardProps
         <View style={styles.row}>
           <Icon name="Star" size={15} color={colors.accent.amber} filled />
           <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
-          <AppText style={{ ...typography.support, color: colors.text.secondary }}>({clinic.reviews})</AppText>
+          <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+            ({clinic.reviews})
+          </AppText>
           <View style={{ flex: 1 }} />
           <Icon name="MapPin" size={15} color={colors.text.secondary} />
-          <AppText style={{ ...typography.support, color: colors.text.secondary }}>{clinic.distance}</AppText>
+          <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+            {clinic.distance}
+          </AppText>
         </View>
-        <AppText style={{ ...typography.support, color: colors.text.secondary }}>{clinic.address}</AppText>
+        <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+          {clinic.address}
+        </AppText>
         <View style={styles.row}>
-          <StatusBadge label={clinic.status} onPress={onPress} />
-          <AppText style={{ ...typography.support, color: colors.text.secondary, flex: 1 }} numberOfLines={1}>
+          <StatusBadge label={clinic.status} onPress={onPress} lang={lang} />
+          <AppText
+            style={{ ...typography.support, color: colors.text.secondary, flex: 1 }}
+            numberOfLines={1}
+          >
             {clinic.hours}
           </AppText>
         </View>
         <View style={styles.services}>
           {clinic.services.slice(0, 3).map((service) => (
-            <AppText key={service} style={styles.service} numberOfLines={1}>{service}</AppText>
+            <AppText key={service} style={styles.service} numberOfLines={1}>
+              {service}
+            </AppText>
           ))}
         </View>
       </View>
@@ -89,5 +106,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   compact: { flexDirection: 'row', padding: spacing.sm, gap: spacing.md, alignItems: 'center' },
-  compactImage: { width: 84, height: 84, borderRadius: radii.chip, backgroundColor: colors.brand.lavenderSoft },
+  compactImage: {
+    width: 84,
+    height: 84,
+    borderRadius: radii.chip,
+    backgroundColor: colors.brand.lavenderSoft,
+  },
 });

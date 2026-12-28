@@ -238,3 +238,34 @@ rules:
       owasp:
         - "A01:2021 - Broken Access Control"
       confidence: HIGH
+
+  - id: vetly-no-unvalidated-ai-card-actionroute-anywhere
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Unvalidated AI triage actionRoute passed to expo-router outside an
+      isSafeInternalRoute(...) guard (including embedded Home AI chat).
+    patterns:
+      - pattern-either:
+          - pattern: router.push($CARD.actionRoute)
+          - pattern: router.push($CARD.actionRoute as $T)
+          - pattern: router.replace($CARD.actionRoute)
+          - pattern: router.replace($CARD.actionRoute as $T)
+          - pattern: router.navigate($CARD.actionRoute)
+      - pattern-not-inside: |
+          if (isSafeInternalRoute($R)) {
+            ...
+          }
+    paths:
+      include:
+        - "app/**"
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH

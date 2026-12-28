@@ -4,17 +4,39 @@ import { router } from 'expo-router';
 import { AppText, Icon, ScreenShell } from '@/components';
 import { PET_CATEGORIES, SPECIALTIES } from '@/data/canonical-dataset';
 import { mapPetCategoryToAnimalType } from '@/domain/discovery';
+import {
+  translatePetLabel,
+  translateSpecialty,
+  translateStatus,
+} from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 type SearchScope = 'All' | 'Doctor' | 'Clinic' | 'Specialty' | 'Location' | 'Animal type';
 const SCOPES: SearchScope[] = ['All', 'Doctor', 'Clinic', 'Specialty', 'Location', 'Animal type'];
-const POPULAR = [
-  { label: 'Dr. Ahmed Hassan', route: '/discovery/results?query=Dr.%20Ahmed%20Hassan' },
-  { label: 'Dermatology', route: '/discovery/results?specialty=Dermatology' },
-  { label: 'Vaccination', route: '/discovery/results?specialty=Vaccination%20and%20Preventive%20Care' },
-  { label: '24/7 Emergency Clinic', route: '/discovery/results?view=map&query=Vet%20House' },
-  { label: 'Dentistry', route: '/discovery/results?specialty=Dentistry' },
+const SCOPE_KEYS: Record<SearchScope, string> = {
+  All: 'scopeAll',
+  Doctor: 'scopeDoctor',
+  Clinic: 'scopeClinic',
+  Specialty: 'scopeSpecialty',
+  Location: 'scopeLocation',
+  'Animal type': 'scopeAnimalType',
+};
+
+type PopularItem = {
+  id: string;
+  queryLabel: string;
+  specialtyKey?: string;
+  i18nKey?: string;
+  route: string;
+};
+
+const POPULAR: PopularItem[] = [
+  { id: 'doc', queryLabel: 'Dr. Ahmed Hassan', route: '/discovery/results?query=Dr.%20Ahmed%20Hassan' },
+  { id: 'derm', queryLabel: 'Dermatology', specialtyKey: 'Dermatology', route: '/discovery/results?specialty=Dermatology' },
+  { id: 'vax', queryLabel: 'Vaccination', specialtyKey: 'Vaccination', route: '/discovery/results?specialty=Vaccination%20and%20Preventive%20Care' },
+  { id: 'er', queryLabel: '24/7 Emergency Clinic', i18nKey: 'popularEmergencyClinic', route: '/discovery/results?view=map&query=Vet%20House' },
+  { id: 'dent', queryLabel: 'Dentistry', specialtyKey: 'Dentistry', route: '/discovery/results?specialty=Dentistry' },
 ];
 
 export default function SearchScreen() {
@@ -41,8 +63,10 @@ export default function SearchScreen() {
   const specialtySuggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q && scope !== 'Specialty') return [];
-    return SPECIALTIES.filter((s) => !q || s.toLowerCase().includes(q)).slice(0, 6);
-  }, [query, scope]);
+    return SPECIALTIES.filter(
+      (s) => !q || s.toLowerCase().includes(q) || translateSpecialty(store.lang, s).toLowerCase().includes(q),
+    ).slice(0, 6);
+  }, [query, scope, store.lang]);
 
   const submit = (value: string) => {
     const clean = value.trim();
@@ -66,7 +90,7 @@ export default function SearchScreen() {
               placeholder={store.t('searchPlaceholder')}
               placeholderTextColor={colors.text.secondary}
               style={styles.input}
-              accessibilityLabel="Search doctors, clinics or specialties"
+              accessibilityLabel={store.t('searchPlaceholder')}
             />
             {query ? (
               <Pressable
@@ -106,7 +130,7 @@ export default function SearchScreen() {
                     color: active ? colors.brand.primary : colors.text.primary,
                   }}
                 >
-                  {item}
+                  {store.t(SCOPE_KEYS[item])}
                 </AppText>
               </Pressable>
             );
@@ -115,7 +139,7 @@ export default function SearchScreen() {
 
         {scope === 'Animal type' ? (
           <View style={styles.section}>
-            <AppText style={typography.section}>Choose Pet Type</AppText>
+            <AppText style={typography.section}>{store.t('choosePetType')}</AppText>
             <View style={styles.chipsWrap}>
               {PET_CATEGORIES.map((cat) => (
                 <Pressable
@@ -128,14 +152,16 @@ export default function SearchScreen() {
                     )
                   }
                 >
-                  <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{cat}</AppText>
+                  <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
+                    {translatePetLabel(store.lang, cat)}
+                  </AppText>
                 </Pressable>
               ))}
             </View>
           </View>
         ) : hasLiveMode ? (
           <View style={styles.section}>
-            <AppText style={typography.section}>Suggested Results</AppText>
+            <AppText style={typography.section}>{store.t('suggestedResults')}</AppText>
             {(scope === 'All' || scope === 'Doctor') &&
               doctorSuggestions.map((doctor) => (
                 <Pressable
@@ -151,7 +177,7 @@ export default function SearchScreen() {
                   <View style={{ flex: 1 }}>
                     <AppText style={typography.bodyMedium}>{doctor.name}</AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {doctor.specialty} · {doctor.clinic} · {doctor.fee}
+                      {translateSpecialty(store.lang, doctor.specialty)} · {doctor.clinic} · {doctor.fee}
                     </AppText>
                   </View>
                   <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -172,7 +198,7 @@ export default function SearchScreen() {
                   <View style={{ flex: 1 }}>
                     <AppText style={typography.bodyMedium}>{clinic.name}</AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {clinic.location} · {clinic.distance} · {clinic.status}
+                      {clinic.location} · {clinic.distance} · {translateStatus(store.lang, clinic.status)}
                     </AppText>
                   </View>
                   <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -185,15 +211,17 @@ export default function SearchScreen() {
                   accessibilityRole="button"
                   style={styles.suggestion}
                   onPress={() => {
-                    store.addRecentSearch(spec);
+                    store.addRecentSearch(translateSpecialty(store.lang, spec));
                     router.push(`/discovery/results?specialty=${encodeURIComponent(spec)}`);
                   }}
                 >
                   <Icon name="Activity" size={20} color={colors.brand.primary} />
                   <View style={{ flex: 1 }}>
-                    <AppText style={typography.bodyMedium}>{spec}</AppText>
+                    <AppText style={typography.bodyMedium}>
+                      {translateSpecialty(store.lang, spec)}
+                    </AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      Veterinary Specialty
+                      {store.t('veterinarySpecialty')}
                     </AppText>
                   </View>
                   <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -203,7 +231,7 @@ export default function SearchScreen() {
             clinicSuggestions.length === 0 &&
             specialtySuggestions.length === 0 ? (
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                No matching suggestions for &quot;{query}&quot;. Tap Enter to browse all filters.
+                {store.t('noMatchingSuggestions')}
               </AppText>
             ) : null}
           </View>
@@ -211,7 +239,7 @@ export default function SearchScreen() {
           <>
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <AppText style={typography.section}>Recent Searches</AppText>
+                <AppText style={typography.section}>{store.t('recentSearches')}</AppText>
               </View>
               {store.recentSearches.length ? (
                 store.recentSearches.map((search) => (
@@ -222,7 +250,7 @@ export default function SearchScreen() {
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Remove ${search}`}
+                      accessibilityLabel={`${store.t('delete')} ${search}`}
                       onPress={() => store.removeRecentSearch(search)}
                       style={styles.remove}
                     >
@@ -232,28 +260,35 @@ export default function SearchScreen() {
                 ))
               ) : (
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Your recent searches will appear here.
+                  {store.t('recentSearchesEmpty')}
                 </AppText>
               )}
             </View>
             <View style={styles.section}>
-              <AppText style={typography.section}>Popular Searches</AppText>
+              <AppText style={typography.section}>{store.t('popularSearches')}</AppText>
               <View style={styles.chipsWrap}>
-                {POPULAR.map((item) => (
-                  <Pressable
-                    key={item.label}
-                    accessibilityRole="button"
-                    style={styles.popularChip}
-                    onPress={() => {
-                      store.addRecentSearch(item.label);
-                      router.push(item.route);
-                    }}
-                  >
-                    <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-                      {item.label}
-                    </AppText>
-                  </Pressable>
-                ))}
+                {POPULAR.map((item) => {
+                  const displayLabel = item.i18nKey
+                    ? store.t(item.i18nKey)
+                    : item.specialtyKey
+                      ? translateSpecialty(store.lang, item.specialtyKey)
+                      : item.queryLabel;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      style={styles.popularChip}
+                      onPress={() => {
+                        store.addRecentSearch(displayLabel);
+                        router.push(item.route);
+                      }}
+                    >
+                      <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
+                        {displayLabel}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
           </>
