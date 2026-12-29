@@ -1,9 +1,18 @@
 import { MedicalRecord, PetProfile, TOXIC_SAFETY_DB } from '@/data/canonical-dataset';
 import { Language } from '@/i18n/translations';
 import {
+  AI_CHAT_HAS_PRIVILEGED_TOOLS,
   evaluateInputGuardrails,
+  fetchWithTimeoutAndBackoff,
+  type FetchTimeoutBackoffOptions,
   validateOutputGuardrails,
 } from './ai-guardrails';
+
+export {
+  AI_CHAT_HAS_PRIVILEGED_TOOLS,
+  fetchWithTimeoutAndBackoff,
+  type FetchTimeoutBackoffOptions,
+};
 
 export type TriageSeverity = 'monitor' | 'book_soon' | 'urgent_er';
 
