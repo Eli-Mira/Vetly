@@ -18,8 +18,17 @@ import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const GENDERS: NonNullable<UserProfile['gender']>[] = ['Female', 'Male', 'Prefer not to say'];
 
+const GENDER_AR: Record<NonNullable<UserProfile['gender']>, string> = {
+  Female: 'أنثى',
+  Male: 'ذكر',
+  'Prefer not to say': 'أفضل عدم التحديد',
+};
+
 export default function EditProfileScreen() {
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const [fullName, setFullName] = useState(store.user.fullName);
   const [phone, setPhone] = useState(store.user.phone);
   const [email, setEmail] = useState(store.user.email);
@@ -31,12 +40,21 @@ export default function EditProfileScreen() {
   const handleSave = () => {
     const nextErrors: { fullName?: string; phone?: string; email?: string } = {};
     if (!fullName.trim()) {
-      nextErrors.fullName = 'Full name is required.';
+      nextErrors.fullName = tr(
+        'Enter your full name before saving. Your other details remain unchanged.',
+        'أدخل اسمك الكامل قبل الحفظ. باقي بياناتك ما زالت محفوظة.',
+      );
     }
     const phoneErr = validateEgyptPhone(phone);
-    if (phoneErr) nextErrors.phone = phoneErr;
+    if (phoneErr) {
+      nextErrors.phone = store.t('errInvalidEgyptPhone');
+    }
     const emailErr = validateEmail(email);
-    if (emailErr) nextErrors.email = emailErr;
+    if (emailErr) {
+      nextErrors.email = isAr
+        ? 'أدخل بريداً إلكترونياً صحيحاً قبل الحفظ.'
+        : emailErr;
+    }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -61,24 +79,27 @@ export default function EditProfileScreen() {
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.backBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
-          <AppText style={{ ...typography.section, flex: 1 }}>Edit Profile</AppText>
+          <AppText style={{ ...typography.section, flex: 1 }}>
+            {store.t('editProfileTitle')}
+          </AppText>
         </View>
       }
       footer={
         <View style={styles.footer}>
-          <SecondaryButton label="Cancel" onPress={() => router.back()} style={{ flex: 1 }} />
+          <SecondaryButton label={store.t('cancelLabel')} onPress={() => router.back()} style={{ flex: 1 }} />
           <PrimaryButton
-            label="Save Changes"
+            label={store.t('saveChanges')}
             success={savedBanner}
             onPress={handleSave}
             style={{ flex: 1 }}
@@ -99,7 +120,7 @@ export default function EditProfileScreen() {
             <View style={styles.feedbackBanner}>
               <Icon name="CheckCircle2" size={18} color={colors.status.success} />
               <AppText style={{ ...typography.supportMedium, color: colors.status.success, flex: 1 }}>
-                Your profile changes have been saved.
+                {store.t('profileSavedMsg')}
               </AppText>
             </View>
           ) : null}
@@ -111,7 +132,7 @@ export default function EditProfileScreen() {
               size={72}
             />
             <View style={{ flex: 1, gap: spacing.sm }}>
-              <AppText style={typography.cardTitle}>Profile Photo</AppText>
+              <AppText style={typography.cardTitle}>{tr('Profile Photo', 'صورة الحساب')}</AppText>
               <View style={styles.avatarActions}>
                 <Pressable
                   accessibilityRole="button"
@@ -123,7 +144,7 @@ export default function EditProfileScreen() {
                 >
                   <Icon name="Camera" size={16} color={colors.brand.primary} />
                   <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-                    {avatarUrl ? 'Restore Photo' : 'Add Photo'}
+                    {avatarUrl ? tr('Restore Photo', 'استعادة الصورة') : store.t('addPhotoBtn')}
                   </AppText>
                 </Pressable>
                 {avatarUrl ? (
@@ -137,7 +158,7 @@ export default function EditProfileScreen() {
                   >
                     <Icon name="Trash2" size={16} color={colors.status.error} />
                     <AppText style={{ ...typography.supportMedium, color: colors.status.error }}>
-                      Remove
+                      {store.t('removeBtn')}
                     </AppText>
                   </Pressable>
                 ) : null}
@@ -146,9 +167,9 @@ export default function EditProfileScreen() {
           </View>
 
           <InputField
-            label="Full Name *"
+            label={`${store.t('fullNameLabel')} *`}
             leadingIcon="User"
-            placeholder="Sarah Mahmoud"
+            placeholder={tr('Sarah Mahmoud', 'سارة محمود')}
             value={fullName}
             onChangeText={(value) => {
               setFullName(value);
@@ -159,7 +180,7 @@ export default function EditProfileScreen() {
           />
 
           <InputField
-            label="Mobile Number *"
+            label={`${store.t('phoneLabel')} *`}
             leadingIcon="Phone"
             placeholder="+20 100 555 0192"
             keyboardType="phone-pad"
@@ -173,7 +194,7 @@ export default function EditProfileScreen() {
           />
 
           <InputField
-            label="Email Address *"
+            label={`${store.t('emailLabel')} *`}
             placeholder="sarah.mahmoud@example.com"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -187,7 +208,9 @@ export default function EditProfileScreen() {
           />
 
           <View style={{ gap: spacing.sm }}>
-            <AppText style={typography.supportMedium}>Gender (Optional)</AppText>
+            <AppText style={typography.supportMedium}>
+              {store.t('genderLabel')} ({store.t('optionalLabel')})
+            </AppText>
             <View style={styles.chipsWrap}>
               {GENDERS.map((option) => {
                 const active = gender === option;
@@ -208,7 +231,7 @@ export default function EditProfileScreen() {
                         color: active ? colors.brand.primary : colors.text.primary,
                       }}
                     >
-                      {option}
+                      {isAr ? GENDER_AR[option] : option}
                     </AppText>
                   </Pressable>
                 );

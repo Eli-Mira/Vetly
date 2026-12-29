@@ -1,6 +1,7 @@
 import { I18nManager, type StyleProp, type ViewStyle } from 'react-native';
 import * as Lucide from 'lucide-react-native';
 import { colors } from '@/theme/tokens';
+import { useAppRtl } from '@/theme/rtl-context';
 
 export type IconName =
   | 'Home' | 'Search' | 'Calendar' | 'Clock' | 'MapPin' | 'Stethoscope'
@@ -85,6 +86,7 @@ export interface IconProps {
   strokeWidth?: number;
   filled?: boolean;
   flipInRTL?: boolean;
+  rtl?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -95,8 +97,11 @@ export function Icon({
   strokeWidth = 1.75,
   filled = false,
   flipInRTL = false,
+  rtl,
   style,
 }: IconProps) {
+  const appRtl = useAppRtl();
+  const effectiveRtl = rtl ?? (appRtl.isRTL || I18nManager.isRTL);
   const Component = iconMap[name];
   return (
     <Component
@@ -106,7 +111,7 @@ export function Icon({
       strokeWidth={strokeWidth}
       style={[
         style,
-        flipInRTL && I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined,
+        flipInRTL && effectiveRtl ? { transform: [{ scaleX: -1 }] } : undefined,
       ]}
     />
   );

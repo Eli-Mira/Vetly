@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Icon, InputField, PrimaryButton, ScreenShell, type IconName } from '@/components';
 import { CareReminder, ReminderCategory } from '@/data/canonical-dataset';
+import { translateReminderCategory } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -17,18 +18,18 @@ const PRESETS: { label: ReminderCategory; icon: IconName }[] = [
   { label: 'Custom', icon: 'Bell' },
 ];
 
-const SCHEDULES: CareReminder['schedule'][] = [
-  'Once',
-  'Daily',
-  'Every X Hours',
-  'Weekly',
-  'Monthly',
+const SCHEDULES: { value: CareReminder['schedule']; key: string }[] = [
+  { value: 'Once', key: 'scheduleOnce' },
+  { value: 'Daily', key: 'scheduleDaily' },
+  { value: 'Every X Hours', key: 'scheduleEveryXHours' },
+  { value: 'Weekly', key: 'scheduleWeekly' },
+  { value: 'Monthly', key: 'scheduleMonthly' },
 ];
 
-const CHANNELS: CareReminder['channels'][number][] = [
-  'Local Push',
-  'Critical Alarm',
-  'WhatsApp Reminder',
+const CHANNELS: { value: CareReminder['channels'][number]; key: string }[] = [
+  { value: 'Local Push', key: 'channelLocalPush' },
+  { value: 'Critical Alarm', key: 'channelCriticalAlarm' },
+  { value: 'WhatsApp Reminder', key: 'channelWhatsApp' },
 ];
 
 const TIME_PRESETS = ['08:00 AM', '01:00 PM', '06:00 PM', '09:00 PM'];
@@ -74,7 +75,7 @@ export default function AddReminderScreen() {
 
   const handleSave = () => {
     if (!title.trim()) {
-      setErrorText('Please enter a reminder title.');
+      setErrorText(store.t('errReminderTitleRequired'));
       return;
     }
     setErrorText('');
@@ -102,16 +103,16 @@ export default function AddReminderScreen() {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.headerBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.cardTitle}>Add Reminder</AppText>
+            <AppText style={typography.cardTitle}>{store.t('addReminderTitle')}</AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Africa/Cairo · Local Alarm
+              {`Africa/Cairo · ${store.t('tzLocalAlarmSuffix')}`}
             </AppText>
           </View>
         </View>
@@ -119,7 +120,7 @@ export default function AddReminderScreen() {
       footer={
         <View style={styles.footer}>
           <PrimaryButton
-            label="Save Reminder"
+            label={store.t('saveReminderBtn')}
             leftIcon="Check"
             onPress={handleSave}
             fullWidth
@@ -133,7 +134,7 @@ export default function AddReminderScreen() {
         contentContainerStyle={styles.content}
       >
         <View style={styles.section}>
-          <AppText style={typography.section}>Category Preset</AppText>
+          <AppText style={typography.section}>{store.t('categoryPresetTitle')}</AppText>
           <View style={styles.chipRow}>
             {PRESETS.map((preset) => {
               const active = preset.label === category;
@@ -141,6 +142,7 @@ export default function AddReminderScreen() {
                 <Pressable
                   key={preset.label}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setCategory(preset.label)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -156,7 +158,7 @@ export default function AddReminderScreen() {
                       fontWeight: '600',
                     }}
                   >
-                    {preset.label}
+                    {translateReminderCategory(store.lang, preset.label)}
                   </AppText>
                 </Pressable>
               );
@@ -165,7 +167,7 @@ export default function AddReminderScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.supportMedium}>Pet</AppText>
+          <AppText style={typography.supportMedium}>{store.t('petFieldLabel')}</AppText>
           <View style={styles.chipRow}>
             {store.pets.map((pet) => {
               const active = pet.id === selectedPetId;
@@ -173,6 +175,7 @@ export default function AddReminderScreen() {
                 <Pressable
                   key={pet.id}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setSelectedPetId(pet.id)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -191,8 +194,8 @@ export default function AddReminderScreen() {
         </View>
 
         <InputField
-          label="Title"
-          placeholder="e.g., Apoquel 16mg or Evening Meal"
+          label={store.t('reminderTitleLabel')}
+          placeholder={store.t('reminderTitlePlaceholder')}
           value={title}
           onChangeText={(value) => {
             setTitle(value);
@@ -204,23 +207,24 @@ export default function AddReminderScreen() {
         />
 
         <InputField
-          label="Dose / Notes"
-          placeholder="e.g., 1 tablet with breakfast"
+          label={store.t('doseNotesLabel')}
+          placeholder={store.t('doseNotesPlaceholder')}
           value={dose}
           onChangeText={setDose}
           leadingIcon="Edit3"
         />
 
         <View style={styles.section}>
-          <AppText style={typography.supportMedium}>Schedule Frequency</AppText>
+          <AppText style={typography.supportMedium}>{store.t('scheduleFrequencyLabel')}</AppText>
           <View style={styles.chipRow}>
             {SCHEDULES.map((item) => {
-              const active = item === schedule;
+              const active = item.value === schedule;
               return (
                 <Pressable
-                  key={item}
+                  key={item.value}
                   accessibilityRole="button"
-                  onPress={() => setSchedule(item)}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setSchedule(item.value)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
                   <AppText
@@ -229,7 +233,7 @@ export default function AddReminderScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {item}
+                    {store.t(item.key)}
                   </AppText>
                 </Pressable>
               );
@@ -239,7 +243,7 @@ export default function AddReminderScreen() {
 
         <View style={styles.section}>
           <InputField
-            label="Exact Time"
+            label={store.t('exactTimeLabel')}
             placeholder="08:00 AM"
             value={exactTime}
             onChangeText={setExactTime}
@@ -252,6 +256,7 @@ export default function AddReminderScreen() {
                 <Pressable
                   key={preset}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setExactTime(preset)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -271,16 +276,16 @@ export default function AddReminderScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.supportMedium}>Notification Channels</AppText>
+          <AppText style={typography.supportMedium}>{store.t('notificationChannelsLabel')}</AppText>
           <View style={styles.chipRow}>
             {CHANNELS.map((channel) => {
-              const active = channels.includes(channel);
+              const active = channels.includes(channel.value);
               return (
                 <Pressable
-                  key={channel}
+                  key={channel.value}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: active }}
-                  onPress={() => toggleChannel(channel)}
+                  onPress={() => toggleChannel(channel.value)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
                   <Icon
@@ -294,7 +299,7 @@ export default function AddReminderScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {channel}
+                    {store.t(channel.key)}
                   </AppText>
                 </Pressable>
               );
@@ -306,14 +311,14 @@ export default function AddReminderScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <View style={styles.inlineTitle}>
               <Icon name="Users" size={18} color={colors.brand.primary} />
-              <AppText style={typography.supportMedium}>Notify All Caregivers</AppText>
+              <AppText style={typography.supportMedium}>{store.t('notifyAllGuardiansLabel')}</AppText>
             </View>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Syncs status with family & sitters to prevent double dosing
+              {store.t('notifyAllGuardiansSub')}
             </AppText>
           </View>
           <Switch
-            accessibilityLabel="Notify all caregivers"
+            accessibilityLabel={store.t('notifyAllGuardiansLabel')}
             value={notifyAllCaregivers}
             onValueChange={setNotifyAllCaregivers}
             trackColor={{ false: colors.border.subtle, true: colors.brand.primary }}

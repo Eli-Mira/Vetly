@@ -17,6 +17,7 @@ import {
   TextButton,
 } from '@/components';
 import {
+  createIdentityRateLimiter,
   getPasswordStrength,
   type PasswordStrength,
   validateEgyptPhone,
@@ -26,6 +27,13 @@ import {
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
+// Client-side defense-in-depth limiter; authoritative throttling lives server-side.
+const forgotPasswordRateLimiter = createIdentityRateLimiter({
+  maxAttempts: 5,
+  windowMs: 60_000,
+  lockoutMs: 60_000,
+});
+
 type RecoveryStep = 1 | 2 | 3 | 4 | 'success';
 type ContactMethod = 'phone' | 'email';
 
@@ -34,15 +42,18 @@ const RESEND_SECONDS = 60;
 
 const STRENGTH_META: Record<
   PasswordStrength,
-  { label: string; color: string; segments: number }
+  { en: string; ar: string; color: string; segments: number }
 > = {
-  weak: { label: 'Weak', color: colors.status.error, segments: 1 },
-  fair: { label: 'Fair', color: colors.status.warning, segments: 2 },
-  strong: { label: 'Strong', color: colors.status.success, segments: 3 },
+  weak: { en: 'Weak', ar: 'ضعيفة', color: colors.status.error, segments: 1 },
+  fair: { en: 'Fair', ar: 'متوسطة', color: colors.status.warning, segments: 2 },
+  strong: { en: 'Strong', ar: 'قوية', color: colors.status.success, segments: 3 },
 };
 
 export default function ForgotPasswordScreen() {
-  const { isRTL } = useVetlyStore();
+  const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const [step, setStep] = useState<RecoveryStep>(1);
 
   // Step 1: Phone / Email
@@ -100,12 +111,26 @@ export default function ForgotPasswordScreen() {
   };
 
   const handleSendCode = () => {
-    const err =
+    const rawErr =
       method === 'phone'
         ? validateEgyptPhone(phone) ?? undefined
         : validateEmail(email) ?? undefined;
+    const err = rawErr
+      ? method === 'phone'
+        ? store.t('errInvalidEgyptPhone')
+        : isAr
+          ? 'أدخل بريداً إلكترونياً صحيحاً.'
+          : rawErr
+      : undefined;
     setContactError(err);
     if (err) return;
+
+    const identity = method === 'phone' ? phone : email;
+    const rateVerdict = forgotPasswordRateLimiter.check(identity);
+    if (!rateVerdict.allowed) {
+      setContactError(store.t('errAuthRateLimited'));
+      return;
+    }
 
     setOtpDigits(Array(OTP_LENGTH).fill(''));
     setOtpError(null);
@@ -151,24 +176,45 @@ export default function ForgotPasswordScreen() {
     if (secondsLeft > 0) return;
     setOtpDigits(Array(OTP_LENGTH).fill(''));
     setOtpError(null);
-    setResendNotice('A new 6-digit verification code has been sent.');
+    setResendNotice(
+      tr(
+        'A new 6-digit verification code has been sent.',
+        'تم إرسال رمز تحقق جديد مكوّن من 6 أرقام.',
+      ),
+    );
     setSecondsLeft(RESEND_SECONDS);
     otpRefs.current[0]?.focus();
   };
 
   const handleVerifyOtp = () => {
-    const result = verifyOtpCode(otpDigits.join(''));
-    if (!result.ok) {
-      setOtpError(result.error);
+    const identity = method === 'phone' ? phone : email;
+    const rateVerdict = forgotPasswordRateLimiter.check(identity);
+    if (!rateVerdict.allowed) {
+      setOtpError(store.t('errAuthRateLimited'));
       return;
     }
+    const result = verifyOtpCode(otpDigits.join(''));
+    if (!result.ok) {
+      const failureVerdict = forgotPasswordRateLimiter.recordFailure(identity);
+      setOtpError(
+        failureVerdict.locked
+          ? store.t('errAuthRateLimited')
+          : isAr
+            ? result.error.includes('all 6 digits')
+              ? 'أدخل الأرقام الستة كاملة من رمز التحقق.'
+              : 'رمز التحقق غير صحيح. راجع الرسالة وأعد المحاولة.'
+            : result.error,
+      );
+      return;
+    }
+    forgotPasswordRateLimiter.reset(identity);
     setOtpError(null);
     setStep(3);
   };
 
   const handleContinuePassword = () => {
     if (newPassword.length < 6) {
-      setNewPasswordError('Password must be at least 6 characters.');
+      setNewPasswordError(store.t('errNewPasswordLength'));
       return;
     }
     setNewPasswordError(undefined);
@@ -177,7 +223,7 @@ export default function ForgotPasswordScreen() {
 
   const handleConfirmReset = () => {
     if (confirmPassword !== newPassword) {
-      setConfirmError('Passwords do not match.');
+      setConfirmError(store.t('errPasswordMismatch'));
       return;
     }
     setConfirmError(undefined);
@@ -187,20 +233,25 @@ export default function ForgotPasswordScreen() {
   return (
     <ScreenShell
       backgroundColor={colors.surface.bg}
-      rtl={isRTL}
+      rtl={store.isRTL}
       scroll
       header={
         step === 'success' ? null : (
           <View style={styles.header}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel={store.t('back')}
               onPress={handleBack}
               style={styles.backButton}
             >
               <Icon name="ChevronLeft" size={22} color={colors.text.primary} flipInRTL />
             </Pressable>
-            <AppText style={styles.stepLabel}>Step {step} of 4</AppText>
+            <AppText style={styles.stepLabel}>
+              {store
+                .t('bookingStepOf')
+                .replace('{step}', String(step))
+                .replace('{total}', '4')}
+            </AppText>
             <View style={styles.headerSpacer} />
           </View>
         )
@@ -230,10 +281,8 @@ export default function ForgotPasswordScreen() {
 
           {step === 1 ? (
             <View style={styles.stepBody}>
-              <AppText style={styles.title}>Forgot Password</AppText>
-              <AppText style={styles.subtitle}>
-                Enter your registered phone number or email address to receive a verification code.
-              </AppText>
+              <AppText style={styles.title}>{store.t('authForgotTitle')}</AppText>
+              <AppText style={styles.subtitle}>{store.t('authForgotSub')}</AppText>
 
               <View style={styles.methodTabs}>
                 <Pressable
@@ -251,7 +300,7 @@ export default function ForgotPasswordScreen() {
                       color: method === 'phone' ? colors.brand.primary : colors.text.secondary,
                     }}
                   >
-                    Phone Number
+                    {store.t('phoneLabel')}
                   </AppText>
                 </Pressable>
                 <Pressable
@@ -269,7 +318,7 @@ export default function ForgotPasswordScreen() {
                       color: method === 'email' ? colors.brand.primary : colors.text.secondary,
                     }}
                   >
-                    Email Address
+                    {store.t('emailLabel')}
                   </AppText>
                 </Pressable>
               </View>
@@ -281,7 +330,7 @@ export default function ForgotPasswordScreen() {
                   </View>
                   <View style={styles.phoneInputWrap}>
                     <InputField
-                      label="Phone Number"
+                      label={store.t('phoneLabel')}
                       leadingIcon="Phone"
                       placeholder="100 555 0192"
                       keyboardType="phone-pad"
@@ -297,7 +346,7 @@ export default function ForgotPasswordScreen() {
                 </View>
               ) : (
                 <InputField
-                  label="Email Address"
+                  label={store.t('emailLabel')}
                   placeholder="sarah.mahmoud@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -312,7 +361,7 @@ export default function ForgotPasswordScreen() {
               )}
 
               <PrimaryButton
-                label="Send Verification Code"
+                label={store.t('authSendResetBtn')}
                 onPress={handleSendCode}
                 fullWidth
               />
@@ -324,12 +373,12 @@ export default function ForgotPasswordScreen() {
               <View style={styles.iconBadge}>
                 <Icon name="ShieldCheck" size={32} color={colors.brand.primary} />
               </View>
-              <AppText style={styles.centeredTitle}>Enter Verification Code</AppText>
+              <AppText style={styles.centeredTitle}>{store.t('authOtpTitle')}</AppText>
               <AppText style={styles.centeredSubtitle}>
-                Enter the 6-digit code sent to {contactLabel}.
+                {store.t('authOtpSub').replace('{phone}', contactLabel)}
               </AppText>
 
-              <View style={styles.otpRow}>
+              <View style={[styles.otpRow, { direction: 'ltr' }]}>
                 {otpDigits.map((digit, index) => {
                   const isFocused = focusedIndex === index;
                   const borderColor = otpError
@@ -344,7 +393,7 @@ export default function ForgotPasswordScreen() {
                       ref={(node) => {
                         otpRefs.current[index] = node;
                       }}
-                      accessibilityLabel={`Reset digit ${index + 1}`}
+                      accessibilityLabel={tr(`Reset digit ${index + 1}`, `رقم الاستعادة ${index + 1}`)}
                       autoComplete={index === 0 ? 'one-time-code' : 'off'}
                       keyboardType="number-pad"
                       maxLength={OTP_LENGTH}
@@ -367,28 +416,38 @@ export default function ForgotPasswordScreen() {
               <View style={styles.resendRow}>
                 {secondsLeft > 0 ? (
                   <AppText style={styles.timerText}>
-                    Resend code in 00:{String(secondsLeft).padStart(2, '0')}
+                    {tr(
+                      `Resend code in 00:${String(secondsLeft).padStart(2, '0')}`,
+                      `إعادة الإرسال خلال 00:${String(secondsLeft).padStart(2, '0')}`,
+                    )}
                   </AppText>
                 ) : (
-                  <TextButton label="Resend Code" onPress={handleResendOtp} />
+                  <TextButton label={store.t('authOtpResendBtn')} onPress={handleResendOtp} />
                 )}
               </View>
 
-              <PrimaryButton label="Verify Code" onPress={handleVerifyOtp} fullWidth />
+              <PrimaryButton
+                label={store.t('authOtpVerifyBtn')}
+                onPress={handleVerifyOtp}
+                fullWidth
+              />
             </View>
           ) : null}
 
           {step === 3 ? (
             <View style={styles.stepBody}>
-              <AppText style={styles.title}>Create New Password</AppText>
+              <AppText style={styles.title}>{tr('Create New Password', 'إنشاء كلمة مرور جديدة')}</AppText>
               <AppText style={styles.subtitle}>
-                Choose a strong password to protect your VETLY account.
+                {tr(
+                  'Choose a strong password to protect your VETLY account.',
+                  'اختر كلمة مرور قوية لحماية حسابك في VETLY.',
+                )}
               </AppText>
 
               <InputField
-                label="New Password"
+                label={store.t('newPassword')}
                 leadingIcon="Lock"
-                placeholder="Enter new password"
+                placeholder={tr('Enter new password', 'أدخل كلمة المرور الجديدة')}
                 secureTextEntry={!showNewPassword}
                 value={newPassword}
                 onChangeText={(value) => {
@@ -420,30 +479,36 @@ export default function ForgotPasswordScreen() {
                   </View>
                   <View style={styles.strengthRow}>
                     <AppText style={styles.strengthHint}>
-                      Use 8+ chars with uppercase, number & symbol
+                      {tr(
+                        'Use 8+ chars with uppercase, number & symbol',
+                        'استخدم 8 أحرف فأكثر مع حرف كبير ورقم ورمز',
+                      )}
                     </AppText>
                     <AppText style={{ ...typography.supportMedium, color: strengthMeta.color }}>
-                      {strengthMeta.label}
+                      {isAr ? strengthMeta.ar : strengthMeta.en}
                     </AppText>
                   </View>
                 </View>
               ) : null}
 
-              <PrimaryButton label="Continue" onPress={handleContinuePassword} fullWidth />
+              <PrimaryButton label={store.t('continueLabel')} onPress={handleContinuePassword} fullWidth />
             </View>
           ) : null}
 
           {step === 4 ? (
             <View style={styles.stepBody}>
-              <AppText style={styles.title}>Confirm New Password</AppText>
+              <AppText style={styles.title}>{store.t('confirmNewPassword')}</AppText>
               <AppText style={styles.subtitle}>
-                Re-enter your new password to confirm the reset.
+                {tr(
+                  'Re-enter your new password to confirm the reset.',
+                  'أعد إدخال كلمة المرور الجديدة لتأكيد التغيير.',
+                )}
               </AppText>
 
               <InputField
-                label="Confirm Password"
+                label={store.t('confirmNewPassword')}
                 leadingIcon="Lock"
-                placeholder="Re-enter your new password"
+                placeholder={tr('Re-enter your new password', 'أعد إدخال كلمة المرور الجديدة')}
                 secureTextEntry={!showConfirmPassword}
                 value={confirmPassword}
                 onChangeText={(value) => {
@@ -456,7 +521,11 @@ export default function ForgotPasswordScreen() {
                 errorText={confirmError}
               />
 
-              <PrimaryButton label="Reset Password" onPress={handleConfirmReset} fullWidth />
+              <PrimaryButton
+                label={store.t('authForgotTitle')}
+                onPress={handleConfirmReset}
+                fullWidth
+              />
             </View>
           ) : null}
 
@@ -465,12 +534,17 @@ export default function ForgotPasswordScreen() {
               <View style={styles.successBadge}>
                 <Icon name="CheckCircle2" size={40} color={colors.status.success} />
               </View>
-              <AppText style={styles.centeredTitle}>Password Updated</AppText>
+              <AppText style={styles.centeredTitle}>
+                {tr('Password Updated', 'تم تحديث كلمة المرور')}
+              </AppText>
               <AppText style={styles.centeredSubtitle}>
-                Your password has been reset successfully. You can now log in with your new password.
+                {tr(
+                  'Your password has been reset successfully. You can now log in with your new password.',
+                  'تم إعادة تعيين كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.',
+                )}
               </AppText>
               <PrimaryButton
-                label="Back to Login"
+                label={tr('Back to Login', 'العودة لتسجيل الدخول')}
                 onPress={() => router.replace('/(auth)/login')}
                 fullWidth
               />

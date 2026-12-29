@@ -71,7 +71,7 @@ export default function AiAssistantScreen() {
   }, [pet, store.medicalRecords]);
 
   const starterChips = useMemo(() => {
-    const name = pet?.name ?? 'Max';
+    const name = pet?.name ?? store.t('petFallbackName');
     if (isAr) {
       return [
         { id: 'symptom', label: `فحص عرض سريع لـ ${name}`, prompt: `أشعر بقلق على ${name}: قيء خفيف أو خمول` },
@@ -245,11 +245,11 @@ export default function AiAssistantScreen() {
             <View style={styles.attachedPill}>
               <Icon name="FileText" size={15} color={colors.brand.primary} />
               <AppText style={{ ...typography.chip, color: colors.brand.primary, flex: 1 }} numberOfLines={1}>
-                Attached: {attachedRecord.title}
+                {isAr ? `مرفق: ${attachedRecord.title}` : `Attached: ${attachedRecord.title}`}
               </AppText>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Remove attached record"
+                accessibilityLabel={isAr ? 'إزالة السجل المرفق' : 'Remove attached record'}
                 onPress={() => setAttachedRecord(undefined)}
                 style={styles.removeAttachButton}
               >
@@ -260,7 +260,7 @@ export default function AiAssistantScreen() {
           <View style={styles.inputBar}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Attach Health Wallet record"
+              accessibilityLabel={isAr ? 'إرفاق سجل من المحفظة الصحية' : 'Attach Health Wallet record'}
               onPress={() => setRecordPickerOpen(true)}
               style={styles.iconActionButton}
             >
@@ -276,13 +276,16 @@ export default function AiAssistantScreen() {
                   : `Ask about ${pet?.name ?? 'your pet'}...`
               }
               placeholderTextColor={colors.text.secondary}
-              style={styles.textInput}
+              style={[
+                styles.textInput,
+                isAr ? { textAlign: 'right', writingDirection: 'rtl' } : undefined,
+              ]}
               returnKeyType="send"
               onSubmitEditing={() => handleSendPrompt(input)}
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Send message"
+              accessibilityLabel={isAr ? 'إرسال الرسالة' : 'Send message'}
               onPress={() => handleSendPrompt(input)}
               disabled={!input.trim() && !attachedRecord}
               style={({ pressed }) => [
@@ -291,7 +294,7 @@ export default function AiAssistantScreen() {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Icon name="Send" size={18} color={colors.text.inverse} />
+              <Icon name="Send" size={18} color={colors.text.inverse} flipInRTL />
             </Pressable>
           </View>
           {showCharCounter ? (
@@ -312,7 +315,7 @@ export default function AiAssistantScreen() {
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
           onPress={() => router.back()}
           style={styles.headerButton}
         >
@@ -321,12 +324,12 @@ export default function AiAssistantScreen() {
 
         <View style={{ flex: 1, gap: 2 }}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
-            VETLY Care Assistant
+            {isAr ? 'مساعد رعاية VETLY' : 'VETLY Care Assistant'}
           </AppText>
           {pet ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Switch active pet context"
+              accessibilityLabel={isAr ? 'تبديل الحيوان الأليف' : 'Switch active pet context'}
               onPress={() => setPetPickerOpen(true)}
               style={styles.petContextPill}
             >
@@ -341,7 +344,7 @@ export default function AiAssistantScreen() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="New Chat"
+          accessibilityLabel={isAr ? 'محادثة جديدة' : 'New Chat'}
           onPress={handleNewChat}
           style={styles.newChatButton}
         >
@@ -454,7 +457,7 @@ export default function AiAssistantScreen() {
       <BottomSheet
         visible={petPickerOpen}
         onClose={() => setPetPickerOpen(false)}
-        title="Select Active Pet Context"
+        title={store.t('aiSelectPetTitle')}
       >
         {store.pets.map((item) => {
           const active = item.id === pet?.id;
@@ -486,11 +489,13 @@ export default function AiAssistantScreen() {
       <BottomSheet
         visible={recordPickerOpen}
         onClose={() => setRecordPickerOpen(false)}
-        title="Attach Health Wallet Record"
+        title={store.t('aiAttachRecordTitle')}
       >
         {petRecords.length === 0 ? (
           <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-            No medical records saved yet. Scan a record in Pet Health Wallet first.
+            {isAr
+              ? 'لا توجد سجلات طبية محفوظة بعد. امسح سجلاً من المحفظة الصحية أولاً.'
+              : 'No medical records saved yet. Scan a record in Pet Health Wallet first.'}
           </AppText>
         ) : (
           petRecords.map((rec) => (
@@ -691,7 +696,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     backgroundColor: colors.brand.lavenderSoft,
     borderRadius: radii.chip,
-    paddingLeft: spacing.sm,
+    paddingStart: spacing.sm,
   },
   removeAttachButton: {
     minWidth: layout.minTouchTarget,

@@ -12,40 +12,39 @@ import {
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
-interface Slide {
-  title: string;
-  description: string;
+interface SlideConfig {
+  titleKey: string;
+  descKey: string;
   image: string;
 }
 
-const slides: Slide[] = [
+const SLIDES: SlideConfig[] = [
   {
-    title: 'Find the Right Vet for Your Pet',
-    description: 'Discover trusted veterinary doctors and clinics near you.',
+    titleKey: 'onboardingTitle1',
+    descKey: 'onboardingSub1',
     image: 'https://images.unsplash.com/photo-1628009368231-7bb7cfcb0def?auto=format&fit=crop&w=800&h=560&q=80',
   },
   {
-    title: 'Care for Every Kind of Pet',
-    description: 'Find the right specialist for your pet\u2019s unique needs.',
+    titleKey: 'onboardingTitle2',
+    descKey: 'onboardingSub2',
     image: 'https://images.unsplash.com/photo-1548681528-6a5c45b66b42?w=800&h=560&fit=crop',
   },
   {
-    title: 'Your Pet\u2019s Next Visit, Made Easy',
-    description:
-      'Compare doctors, choose your preferred time, and book your appointment in minutes.',
+    titleKey: 'onboardingTitle3',
+    descKey: 'onboardingSub3',
     image: 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=800&h=560&fit=crop',
   },
 ];
 
 export default function OnboardingScreen() {
   const [slideIndex, setSlideIndex] = useState(0);
-  const { completeOnboarding, continueAsGuest, isRTL } = useVetlyStore();
+  const store = useVetlyStore();
 
-  const isLastSlide = slideIndex === slides.length - 1;
-  const slide = slides[slideIndex];
+  const isLastSlide = slideIndex === SLIDES.length - 1;
+  const slide = SLIDES[slideIndex];
 
   const goToLogin = () => {
-    completeOnboarding();
+    store.completeOnboarding();
     router.replace('/(auth)/login');
   };
 
@@ -62,13 +61,13 @@ export default function OnboardingScreen() {
   };
 
   const handleContinueAsGuest = () => {
-    continueAsGuest();
-    completeOnboarding();
+    store.continueAsGuest();
+    store.completeOnboarding();
     router.replace('/(tabs)/home');
   };
 
   return (
-    <ScreenShell backgroundColor={colors.surface.bg} scroll rtl={isRTL}>
+    <ScreenShell backgroundColor={colors.surface.bg} scroll rtl={store.isRTL}>
       <View style={styles.container}>
         <View style={styles.logoRow}>
           <VetlyLogo size={40} />
@@ -79,27 +78,27 @@ export default function OnboardingScreen() {
         </View>
 
         <View style={styles.copyBlock}>
-          <AppText style={styles.title}>{slide.title}</AppText>
-          <AppText style={styles.description}>{slide.description}</AppText>
+          <AppText style={styles.title}>{store.t(slide.titleKey)}</AppText>
+          <AppText style={styles.description}>{store.t(slide.descKey)}</AppText>
         </View>
 
         <View style={styles.dotsRow}>
-          {slides.map((item, index) => (
+          {SLIDES.map((item, index) => (
             <View
-              key={item.title}
+              key={item.titleKey}
               style={[styles.dot, index === slideIndex && styles.activeDot]}
             />
           ))}
         </View>
 
         <View style={styles.actions}>
-          <SecondaryButton label="Skip" onPress={handleSkip} fullWidth />
+          <SecondaryButton label={store.t('onboardingSkip')} onPress={handleSkip} fullWidth />
           {isLastSlide ? (
-            <PrimaryButton label="Get Started" onPress={goToLogin} fullWidth />
+            <PrimaryButton label={store.t('onboardingGetStarted')} onPress={goToLogin} fullWidth />
           ) : (
-            <PrimaryButton label="Next" onPress={handleNext} fullWidth />
+            <PrimaryButton label={store.t('onboardingNext')} onPress={handleNext} fullWidth />
           )}
-          <TextButton label="Continue as Guest" onPress={handleContinueAsGuest} />
+          <TextButton label={store.t('continueAsGuest')} onPress={handleContinueAsGuest} />
         </View>
       </View>
     </ScreenShell>

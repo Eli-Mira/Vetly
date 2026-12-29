@@ -95,7 +95,7 @@ export default function SearchScreen() {
             {query ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Clear search"
+                accessibilityLabel={store.isRTL ? 'مسح البحث' : 'Clear search'}
                 onPress={() => setQuery('')}
                 style={styles.clear}
               >
@@ -105,7 +105,7 @@ export default function SearchScreen() {
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open filters"
+            accessibilityLabel={store.isRTL ? 'فتح الفلاتر' : 'Open filters'}
             onPress={() => router.push('/discovery/results?openFilters=1')}
             style={styles.filter}
           >

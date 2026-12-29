@@ -13,6 +13,7 @@ import {
   initialsFromName,
 } from '@/components';
 import { BOOKING_DATES, TIME_SLOTS } from '@/data/canonical-dataset';
+import { translatePetLabel, translateStatus } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -23,9 +24,18 @@ const DEFAULT_TIME =
     .find((s) => s.available)?.time ??
   '05:30 PM';
 
+const PERIOD_AR: Record<string, string> = {
+  Morning: 'صباحاً',
+  Afternoon: 'ظهراً',
+  Evening: 'مساءً',
+};
+
 export default function DoctorProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const doctor = store.doctors.find((item) => item.id === id) ?? store.doctors[0];
   const clinic = store.clinics.find((item) => item.id === doctor.clinicId);
   const reviews = store.reviews.filter((item) => item.doctorId === doctor.id);
@@ -39,13 +49,13 @@ export default function DoctorProfileScreen() {
   const handleShare = async () => {
     const message = `${doctor.name} (${doctor.specialty}) at ${doctor.clinic} — ${doctor.fee} · 0 EGP booking fee on VETLY`;
     if (Platform.OS === 'web') {
-      setShareNote(`Profile link ready: ${doctor.name} · ${doctor.clinic}`);
+      setShareNote(tr(`Profile link ready: ${doctor.name} · ${doctor.clinic}`, `رابط الملف جاهز: ${doctor.name} · ${doctor.clinic}`));
       return;
     }
     try {
       await Share.share({ message });
     } catch {
-      setShareNote(`Profile link ready: ${doctor.name}`);
+      setShareNote(tr(`Profile link ready: ${doctor.name}`, `رابط الملف جاهز: ${doctor.name}`));
     }
   };
 
@@ -58,11 +68,11 @@ export default function DoctorProfileScreen() {
           <View>
             <AppText style={typography.cardTitle}>{doctor.fee}</AppText>
             <AppText style={{ ...typography.chip, color: colors.status.success, fontWeight: '600' }}>
-              0 EGP booking fee
+              {store.t('zeroBookingFee')}
             </AppText>
           </View>
           <PrimaryButton
-            label="Book Appointment"
+            label={store.t('bookAppointment')}
             onPress={() => {
               router.push(
                 `/booking/new?doctorId=${encodeURIComponent(doctor.id)}&date=${encodeURIComponent(selectedDate.full)}&time=${encodeURIComponent(time)}`,
@@ -77,7 +87,7 @@ export default function DoctorProfileScreen() {
           onPress={() => router.back()}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
@@ -86,15 +96,15 @@ export default function DoctorProfileScreen() {
           onPress={() => store.toggleFavoriteDoctor(doctor.id)}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel="Favorite doctor"
+          accessibilityLabel={tr('Favorite doctor', 'إضافة الطبيب للمفضلة')}
         >
-          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} />
+          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} filled={favorite} />
         </Pressable>
         <Pressable
           onPress={() => void handleShare()}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel="Share doctor profile"
+          accessibilityLabel={tr('Share doctor profile', 'مشاركة ملف الطبيب')}
         >
           <Icon name="Share2" size={22} />
         </Pressable>
@@ -117,27 +127,27 @@ export default function DoctorProfileScreen() {
               <Icon name="Star" size={17} color={colors.status.warning} />
               <AppText style={typography.supportMedium}>{doctor.rating.toFixed(1)}</AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                ({doctor.reviews} reviews) · {doctor.exp}
+                ({doctor.reviews} {store.t('reviewsWord')}) · {doctor.exp}
               </AppText>
             </View>
             <Pressable
               onPress={() => setVerifiedOpen(true)}
               style={styles.verified}
               accessibilityRole="button"
-              accessibilityLabel="View Syndicate Verification details"
+              accessibilityLabel={tr('View Syndicate Verification details', 'عرض تفاصيل توثيق النقابة')}
             >
-              <StatusBadge label="Syndicate Verified" />
+              <StatusBadge label="Syndicate Verified" lang={store.lang} />
             </Pressable>
           </View>
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>About</AppText>
+          <AppText style={typography.section}>{store.t('doctorAboutTitle')}</AppText>
           <AppText style={{ ...typography.body, color: colors.text.secondary }}>{doctor.about}</AppText>
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Education & Credentials</AppText>
+          <AppText style={typography.section}>{store.t('doctorEducationTitle')}</AppText>
           {doctor.education.map((item) => (
             <View key={item} style={styles.bulletRow}>
               <Icon name="CheckCircle2" size={18} color={colors.status.success} />
@@ -147,18 +157,20 @@ export default function DoctorProfileScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Animals Treated</AppText>
+          <AppText style={typography.section}>{store.t('doctorAnimalsTreated')}</AppText>
           <View style={styles.chips}>
             {doctor.animalsTreated.map((item) => (
               <View key={item} style={styles.chip}>
-                <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{item}</AppText>
+                <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
+                  {translatePetLabel(store.lang, item)}
+                </AppText>
               </View>
             ))}
           </View>
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Available Clinic Services</AppText>
+          <AppText style={typography.section}>{store.t('doctorServicesTitle')}</AppText>
           <View style={styles.chips}>
             {doctor.services.map((item) => (
               <View key={item} style={styles.serviceChip}>
@@ -181,7 +193,7 @@ export default function DoctorProfileScreen() {
                 {clinic.address} · {clinic.distance}
               </AppText>
               <AppText style={{ ...typography.chip, color: colors.status.success }}>
-                {clinic.status} · {clinic.hours}
+                {translateStatus(store.lang, clinic.status)} · {clinic.hours}
               </AppText>
             </View>
             <Icon name="ChevronRight" size={20} flipInRTL />
@@ -189,13 +201,17 @@ export default function DoctorProfileScreen() {
         ) : null}
 
         <View style={styles.sectionHeader}>
-          <AppText style={typography.section}>Reviews ({doctor.reviews})</AppText>
+          <AppText style={typography.section}>
+            {store.t('doctorReviewsTitle')} ({doctor.reviews})
+          </AppText>
           <Pressable
             style={styles.linkHit}
             onPress={() => router.push(`/discovery/reviews/${doctor.id}`)}
             accessibilityRole="button"
           >
-            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>View All</AppText>
+            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
+              {store.t('viewAll')}
+            </AppText>
           </Pressable>
         </View>
         <View style={styles.ratingSummary}>
@@ -203,9 +219,11 @@ export default function DoctorProfileScreen() {
           <View style={{ gap: 4 }}>
             <View style={styles.ratingRow}>
               <Icon name="Star" size={16} color={colors.status.warning} />
-              <AppText style={typography.support}>{doctor.reviews} verified clinic visits</AppText>
+              <AppText style={typography.support}>
+                {tr(`${doctor.reviews} verified clinic visits`, `${doctor.reviews} زيارة عيادة موثقة`)}
+              </AppText>
             </View>
-            <StatusBadge label="Visit-Verified" />
+            <StatusBadge label="Visit-Verified" lang={store.lang} />
           </View>
         </View>
         {reviews.map((review) => (
@@ -213,7 +231,9 @@ export default function DoctorProfileScreen() {
         ))}
 
         <View style={styles.section}>
-          <AppText style={typography.section}>In-Person Appointment Availability</AppText>
+          <AppText style={typography.section}>
+            {tr('In-Person Appointment Availability', 'المواعيد المتاحة بالعيادة')}
+          </AppText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dateRow}>
             {BOOKING_DATES.map((date) => (
               <Pressable
@@ -246,7 +266,9 @@ export default function DoctorProfileScreen() {
 
         {Object.entries(TIME_SLOTS).map(([period, slots]) => (
           <View key={period} style={styles.slotSection}>
-            <AppText style={typography.bodyMedium}>{period}</AppText>
+            <AppText style={typography.bodyMedium}>
+              {isAr ? (PERIOD_AR[period] ?? period) : period}
+            </AppText>
             <View style={styles.slots}>
               {slots.map((slot) => (
                 <Pressable
@@ -271,18 +293,25 @@ export default function DoctorProfileScreen() {
         ))}
       </ScrollView>
 
-      <BottomSheet visible={verifiedOpen} onClose={() => setVerifiedOpen(false)} title="Syndicate Verification">
+      <BottomSheet
+        visible={verifiedOpen}
+        onClose={() => setVerifiedOpen(false)}
+        title={store.t('syndicateVerified')}
+      >
         <View style={styles.sheetRow}>
           <Icon name="ShieldCheck" size={28} color={colors.status.success} />
           <View style={{ flex: 1 }}>
             <AppText style={typography.cardTitle}>{doctor.licenseNo}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              Egyptian Veterinary Medical Syndicate
+              {tr('Egyptian Veterinary Medical Syndicate', 'نقابة الأطباء البيطريين المصرية')}
             </AppText>
           </View>
         </View>
         <AppText style={{ ...typography.body, color: colors.text.secondary, marginTop: spacing.sm }}>
-          Active veterinary license verified by VETLY. Clinic inspected and approved for {doctor.animalsTreated.join(', ')} care.
+          {tr(
+            `Active veterinary license verified by VETLY. Clinic inspected and approved for ${doctor.animalsTreated.join(', ')} care.`,
+            `ترخيص بيطري سارٍ موثق عبر VETLY. تم فحص العيادة واعتمادها لرعاية ${doctor.animalsTreated.map((a) => translatePetLabel(store.lang, a)).join('، ')}.`,
+          )}
         </AppText>
       </BottomSheet>
     </ScreenShell>
@@ -343,7 +372,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  linkHit: { minHeight: 44, justifyContent: 'center', paddingLeft: spacing.sm },
+  linkHit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   ratingSummary: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   dateRow: { gap: spacing.sm },
   date: {

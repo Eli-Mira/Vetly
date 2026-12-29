@@ -13,10 +13,17 @@ import {
   ScreenShell,
 } from '@/components';
 import { EGYPT_GOVERNORATES, type SavedAddress } from '@/data/canonical-dataset';
+import { translateLocation } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const ADDRESS_LABELS: SavedAddress['label'][] = ['Home', 'Work', 'Other'];
+
+const ADDRESS_LABEL_AR: Record<SavedAddress['label'], string> = {
+  Home: 'المنزل',
+  Work: 'العمل',
+  Other: 'أخرى',
+};
 
 const LABEL_ICONS: Record<SavedAddress['label'], IconName> = {
   Home: 'Home',
@@ -26,6 +33,9 @@ const LABEL_ICONS: Record<SavedAddress['label'], IconName> = {
 
 export default function SavedAddressesScreen() {
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedAddress | null>(null);
@@ -64,7 +74,12 @@ export default function SavedAddressesScreen() {
 
   const handleSave = () => {
     if (!area.trim() || !street.trim() || !building.trim()) {
-      setFormError('Area, street, and building details are required.');
+      setFormError(
+        tr(
+          'Enter area, street, and building details before saving. Your typed fields are still here.',
+          'أدخل المنطقة والشارع ورقم المبنى قبل الحفظ. بياناتك التي كتبتها ما زالت محفوظة.',
+        ),
+      );
       return;
     }
     setFormError('');
@@ -95,18 +110,21 @@ export default function SavedAddressesScreen() {
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.backBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
-          <AppText style={{ ...typography.section, flex: 1 }}>Saved Addresses</AppText>
-          <PrimaryButton label="Add" leftIcon="Plus" onPress={openAddSheet} />
+          <AppText style={{ ...typography.section, flex: 1 }}>
+            {store.t('addressesTitle')}
+          </AppText>
+          <PrimaryButton label={store.t('addShortBtn')} leftIcon="Plus" onPress={openAddSheet} />
         </View>
       }
     >
@@ -115,9 +133,9 @@ export default function SavedAddressesScreen() {
           <EmptyErrorState
             kind="first-run"
             icon="MapPin"
-            headline="No Saved Addresses"
-            description="Save Home or Work addresses to quickly find the closest veterinary clinics."
-            primaryLabel="Add New Address"
+            headline={store.t('addressesEmptyTitle')}
+            description={store.t('addressesEmptyDesc')}
+            primaryLabel={store.t('addAddressBtn')}
             onPrimaryPress={openAddSheet}
           />
         </View>
@@ -131,11 +149,13 @@ export default function SavedAddressesScreen() {
                 </View>
                 <View style={{ flex: 1, gap: spacing.xs }}>
                   <View style={styles.labelRow}>
-                    <AppText style={typography.cardTitle}>{addr.label}</AppText>
+                    <AppText style={typography.cardTitle}>
+                      {isAr ? ADDRESS_LABEL_AR[addr.label] : addr.label}
+                    </AppText>
                     {addr.isDefault ? (
                       <View style={styles.defaultBadge}>
                         <AppText style={{ ...typography.chip, color: colors.status.success, fontWeight: '600' }}>
-                          Default
+                          {store.t('defaultAddressBadge')}
                         </AppText>
                       </View>
                     ) : null}
@@ -161,7 +181,7 @@ export default function SavedAddressesScreen() {
                   >
                     <Icon name="CheckCircle2" size={16} color={colors.brand.primary} />
                     <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-                      Set as Default
+                      {store.t('setDefaultBtn')}
                     </AppText>
                   </Pressable>
                 ) : null}
@@ -171,7 +191,7 @@ export default function SavedAddressesScreen() {
                   style={styles.actionBtn}
                 >
                   <Icon name="Edit3" size={16} color={colors.text.primary} />
-                  <AppText style={typography.supportMedium}>Edit</AppText>
+                  <AppText style={typography.supportMedium}>{store.t('edit')}</AppText>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -180,7 +200,7 @@ export default function SavedAddressesScreen() {
                 >
                   <Icon name="Trash2" size={16} color={colors.status.error} />
                   <AppText style={{ ...typography.supportMedium, color: colors.status.error }}>
-                    Delete
+                    {store.t('delete')}
                   </AppText>
                 </Pressable>
               </View>
@@ -192,17 +212,17 @@ export default function SavedAddressesScreen() {
       <BottomSheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={editingId ? 'Edit Address' : 'Add New Address'}
+        title={editingId ? tr('Edit Address', 'تعديل العنوان') : store.t('addAddressBtn')}
         footer={
           <PrimaryButton
-            label={editingId ? 'Save Address' : 'Add Address'}
+            label={editingId ? tr('Save Address', 'حفظ العنوان') : store.t('addAddressBtn')}
             onPress={handleSave}
             fullWidth
           />
         }
       >
         <View style={{ gap: spacing.sm }}>
-          <AppText style={typography.supportMedium}>Address Label</AppText>
+          <AppText style={typography.supportMedium}>{tr('Address Label', 'تصنيف العنوان')}</AppText>
           <View style={styles.chipsRow}>
             {ADDRESS_LABELS.map((option) => {
               const active = label === option;
@@ -225,7 +245,7 @@ export default function SavedAddressesScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {option}
+                    {isAr ? ADDRESS_LABEL_AR[option] : option}
                   </AppText>
                 </Pressable>
               );
@@ -234,7 +254,7 @@ export default function SavedAddressesScreen() {
         </View>
 
         <View style={{ gap: spacing.sm }}>
-          <AppText style={typography.supportMedium}>Quick Area Select</AppText>
+          <AppText style={typography.supportMedium}>{tr('Quick Area Select', 'اختيار سريع للمنطقة')}</AppText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
             {EGYPT_GOVERNORATES.slice(0, 6).map((gov) => {
               const active = area === gov;
@@ -251,42 +271,51 @@ export default function SavedAddressesScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {gov}
+                    {translateLocation(store.lang, gov)}
                   </AppText>
                 </Pressable>
               );
             })}
           </ScrollView>
           <InputField
-            label="Area / Governorate *"
-            placeholder="Sheikh Zayed, Giza"
+            label={tr('Area / Governorate *', 'المنطقة / المحافظة *')}
+            placeholder={store.t('areaSheikhZayed')}
             value={area}
-            onChangeText={setArea}
+            onChangeText={(value) => {
+              setArea(value);
+              if (formError) setFormError('');
+            }}
           />
         </View>
 
         <InputField
-          label="Street / Compound *"
-          placeholder="Beverly Hills Compound, Street 14"
+          label={tr('Street / Compound *', 'الشارع / الكمبوند *')}
+          placeholder={tr('Beverly Hills Compound, Street 14', 'كمبوند بيفرلي هيلز، شارع 14')}
           value={street}
-          onChangeText={setStreet}
+          onChangeText={(value) => {
+            setStreet(value);
+            if (formError) setFormError('');
+          }}
         />
         <InputField
-          label="Building / Floor / Villa *"
-          placeholder="Villa 22"
+          label={tr('Building / Floor / Villa *', 'المبنى / الدور / الفيلا *')}
+          placeholder={tr('Villa 22', 'فيلا 22')}
           value={building}
-          onChangeText={setBuilding}
+          onChangeText={(value) => {
+            setBuilding(value);
+            if (formError) setFormError('');
+          }}
         />
         <InputField
-          label="Landmark / Notes (Optional)"
-          placeholder="Near West Gate"
+          label={tr('Landmark / Notes (Optional)', 'علامة مميزة / ملاحظات (اختياري)')}
+          placeholder={tr('Near West Gate', 'بالقرب من البوابة الغربية')}
           value={details}
           onChangeText={setDetails}
           errorText={formError || undefined}
         />
 
         <View style={styles.switchRow}>
-          <AppText style={typography.bodyMedium}>Set as default address</AppText>
+          <AppText style={typography.bodyMedium}>{store.t('setDefaultBtn')}</AppText>
           <Switch
             value={isDefault}
             onValueChange={setIsDefault}
@@ -299,14 +328,17 @@ export default function SavedAddressesScreen() {
       <ConfirmationModal
         visible={Boolean(deleteTarget)}
         variant="destructive"
-        title="Delete Address?"
+        title={tr('Delete Address?', 'حذف العنوان؟')}
         message={
           deleteTarget
-            ? `Remove "${deleteTarget.label} — ${deleteTarget.area}" from your saved addresses?`
+            ? tr(
+                `Remove "${deleteTarget.label} — ${deleteTarget.area}" from your saved addresses?`,
+                `إزالة "${ADDRESS_LABEL_AR[deleteTarget.label]} — ${deleteTarget.area}" من عناوينك المحفوظة؟`,
+              )
             : ''
         }
-        confirmLabel="Delete Address"
-        cancelLabel="Cancel"
+        confirmLabel={tr('Delete Address', 'حذف العنوان')}
+        cancelLabel={store.t('cancelLabel')}
         onConfirm={() => {
           if (deleteTarget) {
             store.deleteAddress(deleteTarget.id);

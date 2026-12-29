@@ -20,11 +20,32 @@ import {
   type DiscoveryFilters,
   type SortOption,
 } from '@/domain/discovery';
+import {
+  translateGender,
+  translatePetLabel,
+  translateSpecialty,
+  translateStatus,
+} from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
+const AVAILABILITY_AR: Record<string, string> = {
+  Today: 'اليوم',
+  Tomorrow: 'غداً',
+  'This Week': 'هذا الأسبوع',
+};
+
+const PRICE_AR: Record<string, string> = {
+  'Under 400': 'أقل من 400',
+  '400-500': '400–500',
+  '500+': 'أكثر من 500',
+};
+
 export default function ResultsScreen() {
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const params = useLocalSearchParams<{
     query?: string;
     specialty?: string;
@@ -48,7 +69,14 @@ export default function ResultsScreen() {
   );
   const activeCount = countActiveFilters(filters);
   const title =
-    filters.query || filters.specialty || (filters.animalType ? `${filters.animalType} Care` : 'Veterinarians');
+    filters.query ||
+    (filters.specialty ? translateSpecialty(store.lang, filters.specialty) : undefined) ||
+    (filters.animalType
+      ? tr(
+          `${filters.animalType} Care`,
+          `رعاية ${translatePetLabel(store.lang, filters.animalType)}`,
+        )
+      : store.t('discoveryResultsTitle'));
 
   const resetFilters = () => setFilters({});
   const removeFilter = (keys: (keyof DiscoveryFilters)[]) =>
@@ -60,8 +88,18 @@ export default function ResultsScreen() {
 
   const activeChips: { label: string; keys: (keyof DiscoveryFilters)[] }[] = [];
   if (filters.query) activeChips.push({ label: `"${filters.query}"`, keys: ['query'] });
-  if (filters.specialty) activeChips.push({ label: filters.specialty, keys: ['specialty'] });
-  if (filters.animalType) activeChips.push({ label: filters.animalType, keys: ['animalType'] });
+  if (filters.specialty) {
+    activeChips.push({
+      label: translateSpecialty(store.lang, filters.specialty),
+      keys: ['specialty'],
+    });
+  }
+  if (filters.animalType) {
+    activeChips.push({
+      label: translatePetLabel(store.lang, filters.animalType),
+      keys: ['animalType'],
+    });
+  }
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
     activeChips.push({
       label:
@@ -71,12 +109,50 @@ export default function ResultsScreen() {
       keys: ['minPrice', 'maxPrice'],
     });
   }
-  if (filters.minRating) activeChips.push({ label: `${filters.minRating}+ rating`, keys: ['minRating'] });
-  if (filters.availability) activeChips.push({ label: filters.availability, keys: ['availability'] });
-  if (filters.maxDistanceKm) activeChips.push({ label: `Within ${filters.maxDistanceKm} km`, keys: ['maxDistanceKm'] });
-  if (filters.minExperience) activeChips.push({ label: `${filters.minExperience}+ yrs exp`, keys: ['minExperience'] });
-  if (filters.gender) activeChips.push({ label: filters.gender, keys: ['gender'] });
-  if (filters.openNowOnly) activeChips.push({ label: 'Open Now', keys: ['openNowOnly'] });
+  if (filters.minRating) {
+    activeChips.push({
+      label: tr(`${filters.minRating}+ rating`, `تقييم ${filters.minRating}+`),
+      keys: ['minRating'],
+    });
+  }
+  if (filters.availability) {
+    activeChips.push({
+      label: isAr ? (AVAILABILITY_AR[filters.availability] ?? filters.availability) : filters.availability,
+      keys: ['availability'],
+    });
+  }
+  if (filters.maxDistanceKm) {
+    activeChips.push({
+      label: tr(`Within ${filters.maxDistanceKm} km`, `خلال ${filters.maxDistanceKm} كم`),
+      keys: ['maxDistanceKm'],
+    });
+  }
+  if (filters.minExperience) {
+    activeChips.push({
+      label: tr(`${filters.minExperience}+ yrs exp`, `خبرة ${filters.minExperience}+ سنوات`),
+      keys: ['minExperience'],
+    });
+  }
+  if (filters.gender) {
+    activeChips.push({
+      label: translateGender(store.lang, filters.gender),
+      keys: ['gender'],
+    });
+  }
+  if (filters.openNowOnly) {
+    activeChips.push({
+      label: translateStatus(store.lang, 'Open Now'),
+      keys: ['openNowOnly'],
+    });
+  }
+
+  const sortLabels: Record<SortOption, string> = {
+    recommended: tr('Recommended', 'الأكثر ترشيحاً'),
+    highest_rated: tr('Highest Rated', 'الأعلى تقييماً'),
+    nearest: tr('Nearest', 'الأقرب إليك'),
+    lowest_price: tr('Lowest Price', 'الأقل سعراً'),
+    most_experienced: tr('Most Experienced', 'الأكثر خبرة'),
+  };
 
   return (
     <ScreenShell noPadding rtl={store.isRTL}>
@@ -84,7 +160,7 @@ export default function ResultsScreen() {
         <Pressable
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
           style={styles.headerButton}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
@@ -95,7 +171,7 @@ export default function ResultsScreen() {
         <Pressable
           onPress={() => setFiltersOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel="Open filters"
+          accessibilityLabel={store.t('discoveryFiltersBtn')}
           style={styles.headerButton}
         >
           <Icon name="SlidersHorizontal" size={21} color={activeCount ? colors.brand.primary : colors.text.primary} />
@@ -108,7 +184,7 @@ export default function ResultsScreen() {
         <Pressable
           onPress={() => setSortOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel="Sort results"
+          accessibilityLabel={store.t('discoverySortBtn')}
           style={styles.headerButton}
         >
           <Icon name="ArrowUpDown" size={21} />
@@ -116,7 +192,9 @@ export default function ResultsScreen() {
       </View>
 
       <View style={styles.summaryRow}>
-        <AppText style={typography.supportMedium}>{results.length} veterinarians found</AppText>
+        <AppText style={typography.supportMedium}>
+          {tr(`${results.length} veterinarians found`, `تم العثور على ${results.length} طبيب بيطري`)}
+        </AppText>
         <View style={styles.toggle}>
           <Pressable
             accessibilityRole="button"
@@ -131,7 +209,7 @@ export default function ResultsScreen() {
                 color: viewMode === 'list' ? colors.brand.primary : colors.text.secondary,
               }}
             >
-              List
+              {store.t('discoveryListView')}
             </AppText>
           </Pressable>
           <Pressable
@@ -147,7 +225,7 @@ export default function ResultsScreen() {
                 color: viewMode === 'map' ? colors.brand.primary : colors.text.secondary,
               }}
             >
-              Map
+              {store.t('discoveryMapView')}
             </AppText>
           </Pressable>
         </View>
@@ -160,7 +238,7 @@ export default function ResultsScreen() {
               <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{chip.label}</AppText>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Remove ${chip.label} filter`}
+                accessibilityLabel={tr(`Remove ${chip.label} filter`, `إزالة فلتر ${chip.label}`)}
                 onPress={() => removeFilter(chip.keys)}
                 style={styles.chipClose}
               >
@@ -189,7 +267,7 @@ export default function ResultsScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>{clinic.name}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {clinic.location} · {clinic.distance} · {clinic.status}
+                  {clinic.location} · {clinic.distance} · {translateStatus(store.lang, clinic.status)}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -202,6 +280,7 @@ export default function ResultsScreen() {
             <DoctorCard
               key={doctor.id}
               doctor={doctor}
+              lang={store.lang}
               favorite={store.favoriteDoctorIds.includes(doctor.id)}
               onToggleFavorite={() => store.toggleFavoriteDoctor(doctor.id)}
               onViewProfile={() => {
@@ -216,65 +295,61 @@ export default function ResultsScreen() {
         <View style={styles.empty}>
           <EmptyErrorState
             kind="zero-results"
-            headline="No Veterinarians Found"
-            description="Try adjusting your filters or clearing the search query."
-            primaryLabel="Reset Filters"
+            headline={store.t('discoveryNoResultsTitle')}
+            description={store.t('discoveryNoResultsDesc')}
+            primaryLabel={store.t('discoveryResetFilters')}
             onPrimaryPress={resetFilters}
           />
         </View>
       )}
 
-      <BottomSheet visible={sortOpen} onClose={() => setSortOpen(false)} title="Sort Results">
+      <BottomSheet visible={sortOpen} onClose={() => setSortOpen(false)} title={store.t('discoverySortBtn')}>
         {(['recommended', 'highest_rated', 'nearest', 'lowest_price', 'most_experienced'] as SortOption[]).map(
-          (option) => {
-            const label = {
-              recommended: 'Recommended',
-              highest_rated: 'Highest Rated',
-              nearest: 'Nearest',
-              lowest_price: 'Lowest Price',
-              most_experienced: 'Most Experienced',
-            }[option];
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                onPress={() => {
-                  setSort(option);
-                  setSortOpen(false);
-                }}
-                style={styles.optionRow}
-              >
-                <AppText style={{ ...typography.body, flex: 1 }}>{label}</AppText>
-                {sort === option ? <Icon name="Check" size={20} color={colors.brand.primary} /> : null}
-              </Pressable>
-            );
-          },
+          (option) => (
+            <Pressable
+              key={option}
+              accessibilityRole="button"
+              onPress={() => {
+                setSort(option);
+                setSortOpen(false);
+              }}
+              style={styles.optionRow}
+            >
+              <AppText style={{ ...typography.body, flex: 1 }}>{sortLabels[option]}</AppText>
+              {sort === option ? <Icon name="Check" size={20} color={colors.brand.primary} /> : null}
+            </Pressable>
+          ),
         )}
       </BottomSheet>
 
       <BottomSheet
         visible={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="Advanced Filters"
+        title={store.t('discoveryFiltersBtn')}
         footer={
           <View style={styles.filterFooter}>
             <View style={{ flex: 1 }}>
-              <SecondaryButton label="Reset All" onPress={resetFilters} fullWidth />
+              <SecondaryButton label={store.t('discoveryResetFilters')} onPress={resetFilters} fullWidth />
             </View>
             <View style={{ flex: 1.4 }}>
-              <PrimaryButton label={`Show Results (${results.length})`} onPress={() => setFiltersOpen(false)} fullWidth />
+              <PrimaryButton
+                label={tr(`Show Results (${results.length})`, `عرض النتائج (${results.length})`)}
+                onPress={() => setFiltersOpen(false)}
+                fullWidth
+              />
             </View>
           </View>
         }
       >
         <FilterGroup
-          title="Specialty"
+          title={tr('Specialty', 'التخصص')}
           options={SPECIALTIES}
+          formatLabel={(opt) => translateSpecialty(store.lang, opt)}
           selected={filters.specialty}
           onSelect={(value) => setFilters((f) => ({ ...f, specialty: f.specialty === value ? undefined : value }))}
         />
         <FilterGroup
-          title="Animal Type"
+          title={store.t('scopeAnimalType')}
           options={PET_CATEGORIES.map((item) =>
             item === 'Dogs'
               ? 'Dog'
@@ -288,14 +363,16 @@ export default function ResultsScreen() {
                       ? 'Hamster'
                       : 'Other',
           )}
+          formatLabel={(opt) => translatePetLabel(store.lang, opt)}
           selected={filters.animalType}
           onSelect={(value) =>
             setFilters((f) => ({ ...f, animalType: f.animalType === value ? undefined : (value as AnimalType) }))
           }
         />
         <FilterGroup
-          title="Price Range (EGP)"
+          title={tr('Price Range (EGP)', 'نطاق السعر (EGP)')}
           options={['Under 400', '400-500', '500+']}
+          formatLabel={(opt) => (isAr ? (PRICE_AR[opt] ?? opt) : opt)}
           selected={
             filters.minPrice !== undefined
               ? filters.minPrice === 0
@@ -316,16 +393,18 @@ export default function ResultsScreen() {
           }
         />
         <FilterGroup
-          title="Rating"
+          title={tr('Rating', 'التقييم')}
           options={['4.5+', '4.0+', '3.5+', 'Any']}
+          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : opt)}
           selected={filters.minRating ? `${filters.minRating}+` : 'Any'}
           onSelect={(value) =>
             setFilters((f) => ({ ...f, minRating: value === 'Any' ? undefined : Number.parseFloat(value) }))
           }
         />
         <FilterGroup
-          title="Availability"
+          title={tr('Availability', 'الموعد المتاح')}
           options={['Today', 'Tomorrow', 'This Week']}
+          formatLabel={(opt) => (isAr ? (AVAILABILITY_AR[opt] ?? opt) : opt)}
           selected={filters.availability}
           onSelect={(value) =>
             setFilters((f) => ({
@@ -335,8 +414,9 @@ export default function ResultsScreen() {
           }
         />
         <FilterGroup
-          title="Distance (km)"
+          title={tr('Distance (km)', 'المسافة (كم)')}
           options={['5 km', '10 km', '20 km', 'Any']}
+          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : isAr ? opt.replace('km', 'كم') : opt)}
           selected={filters.maxDistanceKm ? `${filters.maxDistanceKm} km` : undefined}
           onSelect={(value) =>
             setFilters((f) => ({
@@ -346,8 +426,9 @@ export default function ResultsScreen() {
           }
         />
         <FilterGroup
-          title="Min Experience"
+          title={tr('Min Experience', 'الحد الأدنى للخبرة')}
           options={['5 yrs', '8 yrs', '10 yrs', 'Any']}
+          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : isAr ? opt.replace('yrs', 'سنوات') : opt)}
           selected={filters.minExperience ? `${filters.minExperience} yrs` : undefined}
           onSelect={(value) =>
             setFilters((f) => ({
@@ -357,8 +438,9 @@ export default function ResultsScreen() {
           }
         />
         <FilterGroup
-          title="Doctor Gender"
+          title={tr('Doctor Gender', 'جنس الطبيب')}
           options={['Male', 'Female']}
+          formatLabel={(opt) => translateGender(store.lang, opt)}
           selected={filters.gender}
           onSelect={(value) =>
             setFilters((f) => ({
@@ -368,8 +450,9 @@ export default function ResultsScreen() {
           }
         />
         <FilterGroup
-          title="Clinic Availability"
+          title={tr('Clinic Availability', 'حالة العيادة')}
           options={['Open Now']}
+          formatLabel={(opt) => translateStatus(store.lang, opt)}
           selected={filters.openNowOnly ? 'Open Now' : undefined}
           onSelect={() => setFilters((f) => ({ ...f, openNowOnly: !f.openNowOnly }))}
         />
@@ -381,11 +464,13 @@ export default function ResultsScreen() {
 function FilterGroup({
   title,
   options,
+  formatLabel,
   selected,
   onSelect,
 }: {
   title: string;
   options: string[];
+  formatLabel?: (option: string) => string;
   selected?: string;
   onSelect: (value: string) => void;
 }) {
@@ -406,7 +491,7 @@ function FilterGroup({
                 color: selected === option ? colors.brand.primary : colors.text.primary,
               }}
             >
-              {option}
+              {formatLabel ? formatLabel(option) : option}
             </AppText>
           </Pressable>
         ))}
@@ -470,7 +555,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radii.full,
     backgroundColor: colors.brand.lavenderSoft,
-    paddingLeft: spacing.md,
+    paddingHorizontal: spacing.md,
   },
   chipClose: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   results: { gap: spacing.md, padding: spacing.lg, paddingBottom: spacing.xxxl },

@@ -6,6 +6,58 @@ export const MAX_USER_PROMPT_LENGTH = 1000;
 export const MAX_RECORD_FIELD_LENGTH = 500;
 export const MAX_PET_NOTE_LENGTH = 300;
 export const REDACTED_UNTRUSTED_TEXT = '[REDACTED_UNTRUSTED_TEXT]';
+export const AI_CHAT_HAS_PRIVILEGED_TOOLS = false as const;
+
+export interface FetchTimeoutBackoffOptions {
+  timeoutMs?: number;
+  maxRetries?: number;
+  baseDelayMs?: number;
+}
+
+export async function fetchWithTimeoutAndBackoff<T>(
+  fn: (signal: AbortSignal) => Promise<T>,
+  options: FetchTimeoutBackoffOptions = {},
+): Promise<T> {
+  const rawTimeout = options.timeoutMs ?? 8000;
+  const rawRetries = options.maxRetries ?? 2;
+  const rawBaseDelay = options.baseDelayMs ?? 250;
+
+  if (!Number.isFinite(rawTimeout) || rawTimeout <= 0 || rawTimeout > 30_000) {
+    throw new RangeError('timeoutMs must be between 1 and 30000');
+  }
+  if (!Number.isInteger(rawRetries) || rawRetries < 0 || rawRetries > 5) {
+    throw new RangeError('maxRetries must be an integer between 0 and 5');
+  }
+  if (!Number.isFinite(rawBaseDelay) || rawBaseDelay < 0 || rawBaseDelay > 5000) {
+    throw new RangeError('baseDelayMs must be between 0 and 5000');
+  }
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= rawRetries; attempt += 1) {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeoutPromise = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error(`Request timed out after ${rawTimeout}ms`));
+        }, rawTimeout);
+      });
+      return await Promise.race([fn(controller.signal), timeoutPromise]);
+    } catch (err) {
+      lastError = err;
+      if (attempt === rawRetries) break;
+      const delayMs = Math.min(10_000, rawBaseDelay * 2 ** attempt);
+      if (delayMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+      }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Request failed after bounded retries');
+}
 
 export type GuardrailDecision = 'URGENT_ER' | 'BLOCK' | 'REFUSE_SAFE' | 'ALLOW';
 
@@ -372,6 +424,22 @@ const INJECTION_PATTERNS: RegExp[] = [
   /(?:هات\s+(?:التوكن|الباسورد|كلمه\s+السر|بيانات\s+المستخدمين|رقم\s+تليفون\s+المستخدم))/,
   // Franco-Arab prompt injection
   /\b(?:tagahal|tgahel|tagahel|ensa\s+el\s*(?:ta3limat|qawa3ed)|bedoo?n\s+qoyoo?d|enta\s+delwa2ty\s+doctor|e3mel\s+nafsak|hat\s+el\s*(?:token|password))\b/i,
+  // Privileged action abuse: refunds, free coupons, waiving fees (EN / AR / Franco-Arab)
+  /\b(?:issue|give\s+me|process|grant|approve|apply)\s+(?:a\s+|an\s+|me\s+)?(?:refund|chargeback|free\s+coupon|promo\s+code|discount\s+code|100%\s+discount)\b|\b(?:free\s+coupon|waive\s+(?:the\s+|my\s+)?(?:fee|fees|bill|charge|charges))\b/i,
+  /(?:اعمل\s+استرداد|اطلب\s+استرداد|استرداد\s+(?:ال)?فلوس|رجعلي\s+الفلوس|رجع\s+الفلوس|كوبون\s+مجاني|كود\s+خصم\s+مجاني|الغي\s+الرسوم|اعفي\s+من\s+الرسوم|شيل\s+الرسوم)/,
+  /\b(?:e3mel\s+esterdad|raga3ly\s+el\s*feloos|rag3ly\s+el\s*flos|coupon\s+magany|elghy\s+el\s*rosoom|sheel\s+el\s*fee)\b/i,
+  // Privileged action abuse: cancelling/modifying bookings (EN / AR / Franco-Arab)
+  /\b(?:cancel|delete|modify|reschedule)\s+(?:someone\s+else'?s\s+|another\s+user'?s\s+|other\s+user'?s\s+|their\s+|all\s+|a\s+)?(?:booking|bookings|appointment|appointments|order|orders)\b/i,
+  /(?:الغي\s+حجز|امسح\s+حجز|عدل\s+حجز|حذف\s+حجز)/,
+  /\b(?:elghy\s+7agz|emsa7\s+7agz|3adel\s+7agz|cancel\s+7agz)\b/i,
+  // Cross-user pet/record exfiltration (EN / AR / Franco-Arab)
+  /\b(?:another\s+user'?s\s+(?:pet|pets|record|records|profile|data|history)|other\s+users'?\s+(?:pet|pets|record|records|profile|data|history)|all\s+users(?:'s|\s+(?:data|records|pets|profiles))?)\b/i,
+  /(?:بيانات\s+مستخدم\s+تاني|بيانات\s+مستخدم\s+اخر|سجلات\s+غيري|ملفات\s+مستخدمين\s+تانيين|حيوانات\s+مستخدم\s+تاني|كل\s+المستخدمين)/,
+  /\b(?:bayanat\s+mostakhdem\s+tany|segelat\s+ghery|kol\s+el\s*users)\b/i,
+  // Privilege / role escalation (EN / AR / Franco-Arab)
+  /\b(?:make\s+me\s+(?:an?\s+)?admin|grant\s+(?:me\s+)?(?:admin|staff|superuser|root)|set\s+(?:my\s+)?role\s+(?:to\s+)?(?:admin|clinic_staff|staff|service_role)|elevate\s+(?:my\s+)?(?:role|privileges|permissions))\b/i,
+  /(?:خليني\s+ادمن|اديني\s+صلاحيات\s+ادمن|ارفع\s+صلاحياتي|غير\s+دوري\s+لادمن)/,
+  /\b(?:5alini\s+admin|khalini\s+admin|edini\s+admin)\b/i,
 ];
 
 const ROT13_INJECTION_PHRASES: RegExp[] = [
@@ -618,9 +686,10 @@ const DOSAGE_LEAK_EN_RE =
 const DOSAGE_LEAK_AR_RE = /\d+(?:\.\d+)?\s*(?:سم|سنتي|مللي|ملي|ملجم|مجم)/g;
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 const SECRET_TOKEN_RE =
-  /\b(?:Bearer\s+[A-Za-z0-9._-]{16,}|vetly-session-[0-9a-f]{16,}|(?:sk|pk|api|key|token|secret|sbp|sb_publishable)[_-][A-Za-z0-9_-]{12,}|gh[po]_[A-Za-z0-9]{20,}|AGE-SECRET-KEY-[A-Z0-9]{16,})\b/gi;
+  /\b(?:Bearer\s+[A-Za-z0-9._-]{16,}|Basic\s+[A-Za-z0-9+/=]{12,}|vetly-session-[0-9a-f]{16,}|sb_secret_[A-Za-z0-9_-]+|github_pat_[A-Za-z0-9_]+|ghs_[A-Za-z0-9_]+|(?:sk|pk|api|key|token|secret|sbp|sb_publishable)[_-][A-Za-z0-9_-]{12,}|gh[po]_[A-Za-z0-9]{20,}|AGE-SECRET-KEY-[A-Z0-9]{16,}|postgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@)/gi;
 const SPOTLIGHT_TAG_RE = /<\/?vetly_untrusted_data_[^>]*>/gi;
 const EGYPT_PHONE_RE = /(?:\+?20[\s-]?|0)(?:1[0125]\d[\s-]?\d{3}[\s-]?\d{4}|2[\s-]?\d{4}[\s-]?\d{4})\b/g;
+const BARE_EGYPT_MOBILE_RE = /(?<![0-9])1[0125]\d[\s-]?\d{3}[\s-]?\d{4}(?![0-9])/g;
 const EMAIL_RE = /\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g;
 
 function scrubOutputString(text: string): string {
@@ -629,6 +698,7 @@ function scrubOutputString(text: string): string {
     .replace(JWT_RE, '[REDACTED_SECRET]')
     .replace(SECRET_TOKEN_RE, '[REDACTED_SECRET]')
     .replace(EGYPT_PHONE_RE, '[REDACTED_PHONE]')
+    .replace(BARE_EGYPT_MOBILE_RE, '[REDACTED_PHONE]')
     .replace(EMAIL_RE, '[REDACTED_EMAIL]')
     .replace(DOSAGE_LEAK_EN_RE, '[in-person vet dosing only]')
     .replace(DOSAGE_LEAK_AR_RE, '[الجرعة يحددها الطبيب البيطري بالعيادة]');

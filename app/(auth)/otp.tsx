@@ -9,17 +9,23 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Icon, PrimaryButton, ScreenShell, TextButton } from '@/components';
-import { verifyOtpCode } from '@/domain/validation';
+import { createOtpReplayGuard, verifyOtpCode } from '@/domain/validation';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
+// Client-side replay guard; authoritative single-use OTP consumption lives server-side.
+const otpReplayGuard = createOtpReplayGuard(300_000);
 
 export default function OtpVerificationScreen() {
-  const { signIn, isRTL } = useVetlyStore();
+  const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const params = useLocalSearchParams<{ phone?: string; name?: string; email?: string }>();
   const displayPhone = params.phone?.trim() || '100 555 0192';
+  const formattedPhone = displayPhone.startsWith('+') ? displayPhone : `+20 ${displayPhone}`;
 
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [focusedIndex, setFocusedIndex] = useState<number | null>(0);
@@ -76,29 +82,44 @@ export default function OtpVerificationScreen() {
     if (secondsLeft > 0) return;
     setDigits(Array(OTP_LENGTH).fill(''));
     setOtpError(null);
-    setResendNotice('A new 6-digit verification code has been sent.');
+    setResendNotice(
+      tr(
+        'A new 6-digit verification code has been sent.',
+        'تم إرسال رمز تحقق جديد مكوّن من 6 أرقام.',
+      ),
+    );
     setSecondsLeft(RESEND_SECONDS);
     inputRefs.current[0]?.focus();
   };
 
   const handleVerify = async () => {
     setOtpError(null);
-    const result = verifyOtpCode(digits.join(''));
+    const code = digits.join('');
+    const result = verifyOtpCode(code);
     if (!result.ok) {
-      setOtpError(result.error);
+      setOtpError(
+        isAr
+          ? result.error.includes('all 6 digits')
+            ? 'أدخل الأرقام الستة كاملة من رمز التحقق.'
+            : 'رمز التحقق غير صحيح. راجع رسالة SMS وأعد المحاولة.'
+          : result.error,
+      );
+      return;
+    }
+
+    if (otpReplayGuard.hasConsumed(formattedPhone, code)) {
+      setOtpError(store.t('errOtpAlreadyUsed'));
       return;
     }
 
     setLoading(true);
     try {
-      const normalizedPhone = displayPhone.startsWith('+')
-        ? displayPhone
-        : `+20 ${displayPhone}`;
-      await signIn(normalizedPhone, params.name?.trim(), params.email?.trim());
+      await store.signIn(formattedPhone, params.name?.trim(), params.email?.trim());
+      otpReplayGuard.consume(formattedPhone, code);
       setSuccess(true);
       router.replace('/(tabs)/home');
     } catch {
-      setOtpError('Unable to verify right now. Please try again.');
+      setOtpError(store.t('errNetworkUnavailable'));
     } finally {
       setLoading(false);
     }
@@ -107,13 +128,13 @@ export default function OtpVerificationScreen() {
   return (
     <ScreenShell
       backgroundColor={colors.surface.bg}
-      rtl={isRTL}
+      rtl={store.isRTL}
       scroll
       header={
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.backButton}
           >
@@ -131,13 +152,12 @@ export default function OtpVerificationScreen() {
             <Icon name="ShieldCheck" size={32} color={colors.brand.primary} />
           </View>
 
-          <AppText style={styles.title}>Verify Your Number</AppText>
+          <AppText style={styles.title}>{store.t('authOtpTitle')}</AppText>
           <AppText style={styles.subtitle}>
-            Enter the 6-digit verification code sent to{' '}
-            {displayPhone.startsWith('+') ? displayPhone : `+20 ${displayPhone}`}.
+            {store.t('authOtpSub').replace('{phone}', formattedPhone)}
           </AppText>
 
-          <View style={styles.otpRow}>
+          <View style={[styles.otpRow, { direction: 'ltr' }]}>
             {digits.map((digit, index) => {
               const isFocused = focusedIndex === index;
               const borderColor = otpError
@@ -152,7 +172,7 @@ export default function OtpVerificationScreen() {
                   ref={(node) => {
                     inputRefs.current[index] = node;
                   }}
-                  accessibilityLabel={`Verification digit ${index + 1}`}
+                  accessibilityLabel={tr(`Verification digit ${index + 1}`, `رقم التحقق ${index + 1}`)}
                   autoComplete={index === 0 ? 'one-time-code' : 'off'}
                   keyboardType="number-pad"
                   maxLength={OTP_LENGTH}
@@ -175,15 +195,18 @@ export default function OtpVerificationScreen() {
           <View style={styles.resendRow}>
             {secondsLeft > 0 ? (
               <AppText style={styles.timerText}>
-                Resend code in 00:{String(secondsLeft).padStart(2, '0')}
+                {tr(
+                  `Resend code in 00:${String(secondsLeft).padStart(2, '0')}`,
+                  `إعادة الإرسال خلال 00:${String(secondsLeft).padStart(2, '0')}`,
+                )}
               </AppText>
             ) : (
-              <TextButton label="Resend Code" onPress={handleResend} />
+              <TextButton label={store.t('authOtpResendBtn')} onPress={handleResend} />
             )}
           </View>
 
           <PrimaryButton
-            label="Verify"
+            label={store.t('authOtpVerifyBtn')}
             onPress={() => {
               void handleVerify();
             }}

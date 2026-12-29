@@ -160,10 +160,95 @@ const claudeMd = read('CLAUDE.md') ?? '';
 check(agentsMd.includes('EXECUTION DIRECTIVE: MAX CAPABILITY, MINIMUM COST'), 'AGENTS.md missing execution directive');
 check(claudeMd.includes('EXECUTION DIRECTIVE: MAX CAPABILITY, MINIMUM COST'), 'CLAUDE.md missing execution directive');
 
+// 7. Zero Math.random() in src/domain/** or src/store/** (CSPRNG-only invariant)
+const securitySensitiveFiles = [
+  ...walkTsFiles(path.join(ROOT, 'src', 'domain')),
+  ...walkTsFiles(path.join(ROOT, 'src', 'store')),
+];
+for (const file of securitySensitiveFiles) {
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  const content = fs.readFileSync(file, 'utf8');
+  if (/\bMath\.random\s*\(/.test(content)) {
+    errors.push(`Forbidden Math.random() call in ${rel} (use CSPRNG via expo-crypto/WebCrypto)`);
+  }
+}
+
+// 8. Zero generic user-facing error copy in app/** or src/components/**
+const uiFiles = [
+  ...walkTsFiles(path.join(ROOT, 'app')),
+  ...walkTsFiles(path.join(ROOT, 'src', 'components')),
+];
+for (const file of uiFiles) {
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  const content = fs.readFileSync(file, 'utf8');
+  if (/Something went wrong/i.test(content) || content.includes('حدث خطأ.')) {
+    errors.push(`Generic user-facing error string found in ${rel} (must use actionable localized error copy)`);
+  }
+}
+
+// 9. Every CREATE [OR REPLACE] VIEW in supabase/migrations/*.sql must set security_invoker = true
+const migrationsDir = path.join(ROOT, 'supabase', 'migrations');
+const migrationFiles = fs.existsSync(migrationsDir)
+  ? fs
+      .readdirSync(migrationsDir)
+      .filter((name) => name.endsWith('.sql'))
+      .sort()
+  : [];
+check(migrationFiles.length > 0, 'Missing SQL migration files under supabase/migrations/');
+let checkedViewCount = 0;
+const CREATE_VIEW_RE = /CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?VIEW\s+([^\s(]+)([\s\S]*?)\bAS\b/gi;
+for (const name of migrationFiles) {
+  const sql = fs.readFileSync(path.join(migrationsDir, name), 'utf8');
+  let match;
+  CREATE_VIEW_RE.lastIndex = 0;
+  while ((match = CREATE_VIEW_RE.exec(sql)) !== null) {
+    checkedViewCount += 1;
+    const viewName = match[1];
+    const headerClause = match[2];
+    if (!/security_invoker\s*=\s*true/i.test(headerClause)) {
+      errors.push(`View ${viewName} in supabase/migrations/${name} is missing WITH (security_invoker = true)`);
+    }
+  }
+}
+check(checkedViewCount > 0, 'Expected at least 1 hardened SQL view in supabase/migrations/*.sql');
+
+// 10. EN/AR dictionary key parity in src/i18n/translations.ts (zero missing Arabic keys)
+const translationsSource = read('src/i18n/translations.ts') ?? '';
+const dictStart = translationsSource.indexOf('const DICTIONARY');
+const enBlockMatch = dictStart >= 0 ? translationsSource.slice(dictStart).match(/\ben:\s*\{([\s\S]*?)\n\s*\},\s*\n\s*ar:\s*\{/) : null;
+const arBlockMatch = dictStart >= 0 ? translationsSource.slice(dictStart).match(/\bar:\s*\{([\s\S]*?)\n\s*\},\s*\n\};/) : null;
+check(Boolean(enBlockMatch && arBlockMatch), 'Unable to parse EN/AR DICTIONARY blocks in src/i18n/translations.ts');
+
+let i18nKeyCount = 0;
+if (enBlockMatch && arBlockMatch) {
+  const extractKeys = (block) => {
+    const keys = new Set();
+    for (const line of block.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z0-9_]+)\s*:\s*['"`]/);
+      if (m) keys.add(m[1]);
+    }
+    return keys;
+  };
+  const enKeys = extractKeys(enBlockMatch[1]);
+  const arKeys = extractKeys(arBlockMatch[1]);
+  i18nKeyCount = enKeys.size;
+  check(enKeys.size > 0 && arKeys.size > 0, 'EN/AR DICTIONARY blocks in src/i18n/translations.ts must be non-empty');
+  const missingInAr = [...enKeys].filter((k) => !arKeys.has(k));
+  const extraInAr = [...arKeys].filter((k) => !enKeys.has(k));
+  if (missingInAr.length > 0) {
+    errors.push(`Missing Arabic translation keys (${missingInAr.length}): ${missingInAr.slice(0, 10).join(', ')}`);
+  }
+  if (extraInAr.length > 0) {
+    errors.push(`Extra Arabic keys missing from English dictionary (${extraInAr.length}): ${extraInAr.slice(0, 10).join(', ')}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error(`VETLY CONSTRAINT CHECK FAILED (${errors.length} issues):`);
   for (const e of errors) console.error(` - ${e}`);
   process.exit(1);
 }
 
-console.log(`VETLY CONSTRAINT CHECK PASSED: ${REQUIRED_ROUTES.length} routes, ${REQUIRED_HEX.length} official v2.1.0 hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks.`);
+console.log(
+  `VETLY CONSTRAINT CHECK PASSED: ${REQUIRED_ROUTES.length} routes, ${REQUIRED_HEX.length} official v2.1.0 hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks, 0 Math.random, 0 generic errors, ${checkedViewCount} security_invoker views, ${i18nKeyCount} EN/AR parity keys.`,
+);

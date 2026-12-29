@@ -23,6 +23,7 @@ import {
   type PetProfile,
   type ToxicSafetyItem,
 } from '@/data/canonical-dataset';
+import { translatePetLabel, translateStatus, type Language } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -33,68 +34,72 @@ interface DailyCareTask {
   icon: IconName;
 }
 
-const EGYPT_PROTOCOL_STANDARDS: Record<AnimalType, { name: string; cadence: string }[]> = {
+const EGYPT_PROTOCOL_STANDARDS: Record<AnimalType, { name: string; cadence: string; cadenceAr: string }[]> = {
   Dog: [
-    { name: 'DHPPi + L4', cadence: 'Annual booster' },
-    { name: 'Rabies', cadence: 'Annual mandatory' },
-    { name: 'Parasites (Internal & Flea/Tick)', cadence: 'Monthly / Quarterly' },
+    { name: 'DHPPi + L4', cadence: 'Annual booster', cadenceAr: 'جرعة سنوية' },
+    { name: 'Rabies', cadence: 'Annual mandatory', cadenceAr: 'سنوي إلزامي' },
+    { name: 'Parasites (Internal & Flea/Tick)', cadence: 'Monthly / Quarterly', cadenceAr: 'شهري / ربع سنوي' },
   ],
   Cat: [
-    { name: 'FVRCP (Quad Cat)', cadence: 'Annual booster' },
-    { name: 'Rabies', cadence: 'Annual mandatory' },
-    { name: 'Parasites (Internal & Flea/Tick)', cadence: 'Monthly / Quarterly' },
+    { name: 'FVRCP (Quad Cat)', cadence: 'Annual booster', cadenceAr: 'جرعة سنوية' },
+    { name: 'Rabies', cadence: 'Annual mandatory', cadenceAr: 'سنوي إلزامي' },
+    { name: 'Parasites (Internal & Flea/Tick)', cadence: 'Monthly / Quarterly', cadenceAr: 'شهري / ربع سنوي' },
   ],
   Bird: [
-    { name: 'Avian Wellness & Parasites', cadence: 'Every 6–12 months' },
-    { name: 'Beak & Feather Check', cadence: 'Annual clinic exam' },
+    { name: 'Avian Wellness & Parasites', cadence: 'Every 6–12 months', cadenceAr: 'كل 6–12 شهراً' },
+    { name: 'Beak & Feather Check', cadence: 'Annual clinic exam', cadenceAr: 'فحص سنوي بالعيادة' },
   ],
   Rabbit: [
-    { name: 'RHDV & Parasite Shield', cadence: 'Annual / Quarterly' },
-    { name: 'Dental & GI Check', cadence: 'Every 6 months' },
+    { name: 'RHDV & Parasite Shield', cadence: 'Annual / Quarterly', cadenceAr: 'سنوي / ربع سنوي' },
+    { name: 'Dental & GI Check', cadence: 'Every 6 months', cadenceAr: 'كل 6 أشهر' },
   ],
   Hamster: [
-    { name: 'Wellness & Parasite Check', cadence: 'Every 6 months' },
+    { name: 'Wellness & Parasite Check', cadence: 'Every 6 months', cadenceAr: 'كل 6 أشهر' },
   ],
   Other: [
-    { name: 'Species Preventive Exam & Parasites', cadence: 'Annual clinic exam' },
+    { name: 'Species Preventive Exam & Parasites', cadence: 'Annual clinic exam', cadenceAr: 'فحص سنوي بالعيادة' },
   ],
 };
 
-function buildDailyTasksForPet(pet: PetProfile): DailyCareTask[] {
-  const allergyNote = pet.allergies && pet.allergies !== 'None' ? `Avoid ${pet.allergies}` : 'Portioned by weight';
+function buildDailyTasksForPet(pet: PetProfile, lang: Language, t: (k: string) => string): DailyCareTask[] {
+  const isAr = lang === 'ar';
+  const allergyNote =
+    pet.allergies && pet.allergies !== 'None'
+      ? (isAr ? `تجنّب ${pet.allergies}` : `Avoid ${pet.allergies}`)
+      : (isAr ? 'مقنّنة حسب الوزن' : 'Portioned by weight');
   switch (pet.type) {
     case 'Cat':
       return [
-        { id: 'food', label: 'Food', detail: `Morning & evening wet/dry portions · ${allergyNote}`, icon: 'Utensils' },
-        { id: 'water', label: 'Fresh Water', detail: 'Refill ceramic bowl or fountain', icon: 'Activity' },
-        { id: 'meds', label: 'Meds', detail: 'Check daily supplements & topical care', icon: 'Pill' },
-        { id: 'exercise', label: 'Exercise', detail: '20 min interactive wand or chase play', icon: 'Heart' },
-        { id: 'brushing', label: 'Brushing', detail: 'Gentle coat brushing & hairball check', icon: 'PawPrint' },
+        { id: 'food', label: t('dailyTaskFood'), detail: isAr ? `وجبات صباحية ومسائية · ${allergyNote}` : `Morning & evening wet/dry portions · ${allergyNote}`, icon: 'Utensils' },
+        { id: 'water', label: t('dailyTaskWater'), detail: isAr ? 'تجديد طبق المياه أو النافورة' : 'Refill ceramic bowl or fountain', icon: 'Activity' },
+        { id: 'meds', label: t('dailyTaskMeds'), detail: isAr ? 'مراجعة المكملات والعناية اليومية' : 'Check daily supplements & topical care', icon: 'Pill' },
+        { id: 'exercise', label: t('dailyTaskExercise'), detail: isAr ? '20 دقيقة لعب تفاعلي' : '20 min interactive wand or chase play', icon: 'Heart' },
+        { id: 'brushing', label: t('dailyTaskBrushing'), detail: isAr ? 'تمشيط لطيف وفحص كرات الشعر' : 'Gentle coat brushing & hairball check', icon: 'PawPrint' },
       ];
     case 'Bird':
       return [
-        { id: 'food', label: 'Food', detail: `Pellets, seeds & safe greens · ${allergyNote}`, icon: 'Utensils' },
-        { id: 'water', label: 'Fresh Water', detail: 'Clean drinking & mist bath water', icon: 'Activity' },
-        { id: 'meds', label: 'Meds', detail: 'Vitamins or vet-prescribed drops', icon: 'Pill' },
-        { id: 'exercise', label: 'Exercise', detail: 'Supervised out-of-cage perch time', icon: 'Heart' },
-        { id: 'brushing', label: 'Brushing', detail: 'Feather, nail & beak cleanliness check', icon: 'Bird' },
+        { id: 'food', label: t('dailyTaskFood'), detail: isAr ? `حبيبات وبذور وخضروات آمنة · ${allergyNote}` : `Pellets, seeds & safe greens · ${allergyNote}`, icon: 'Utensils' },
+        { id: 'water', label: t('dailyTaskWater'), detail: isAr ? 'مياه شرب واستحمام نظيفة' : 'Clean drinking & mist bath water', icon: 'Activity' },
+        { id: 'meds', label: t('dailyTaskMeds'), detail: isAr ? 'الفيتامينات أو القطرات الموصوفة' : 'Vitamins or vet-prescribed drops', icon: 'Pill' },
+        { id: 'exercise', label: t('dailyTaskExercise'), detail: isAr ? 'وقت نشاط خارج القفص تحت المراقبة' : 'Supervised out-of-cage perch time', icon: 'Heart' },
+        { id: 'brushing', label: t('dailyTaskBrushing'), detail: isAr ? 'فحص نظافة الريش والأظافر والمنقار' : 'Feather, nail & beak cleanliness check', icon: 'Bird' },
       ];
     case 'Rabbit':
     case 'Hamster':
       return [
-        { id: 'food', label: 'Food', detail: `Fresh hay/pellets & greens · ${allergyNote}`, icon: 'Utensils' },
-        { id: 'water', label: 'Fresh Water', detail: 'Refresh water bottle or heavy crock', icon: 'Activity' },
-        { id: 'meds', label: 'Meds', detail: 'Scheduled supplements or coat care', icon: 'Pill' },
-        { id: 'exercise', label: 'Exercise', detail: 'Supervised floor or wheel enrichment', icon: 'Heart' },
-        { id: 'brushing', label: 'Brushing', detail: 'Soft brush & bedding hygiene check', icon: 'Rabbit' },
+        { id: 'food', label: t('dailyTaskFood'), detail: isAr ? `قش طازج وخضروات آمنة · ${allergyNote}` : `Fresh hay/pellets & greens · ${allergyNote}`, icon: 'Utensils' },
+        { id: 'water', label: t('dailyTaskWater'), detail: isAr ? 'تجديد زجاجة أو وعاء المياه' : 'Refresh water bottle or heavy crock', icon: 'Activity' },
+        { id: 'meds', label: t('dailyTaskMeds'), detail: isAr ? 'المكملات المجدولة أو عناية الفراء' : 'Scheduled supplements or coat care', icon: 'Pill' },
+        { id: 'exercise', label: t('dailyTaskExercise'), detail: isAr ? 'نشاط يومي آمن تحت المراقبة' : 'Supervised floor or wheel enrichment', icon: 'Heart' },
+        { id: 'brushing', label: t('dailyTaskBrushing'), detail: isAr ? 'تمشيط ناعم ونظافة الفرش' : 'Soft brush & bedding hygiene check', icon: 'Rabbit' },
       ];
     default:
       return [
-        { id: 'food', label: 'Food', detail: `2 measured meals · ${allergyNote}`, icon: 'Utensils' },
-        { id: 'water', label: 'Fresh Water', detail: 'Cool filtered water (refresh 2x daily)', icon: 'Activity' },
-        { id: 'meds', label: 'Meds', detail: 'Daily allergy or preventive dose check', icon: 'Pill' },
-        { id: 'exercise', label: 'Exercise', detail: 'Walk before 08:00 AM or after sunset', icon: 'Heart' },
-        { id: 'brushing', label: 'Brushing', detail: 'Coat brushing & paw pad inspection', icon: 'Dog' },
+        { id: 'food', label: t('dailyTaskFood'), detail: isAr ? `وجبتان محسوبتان · ${allergyNote}` : `2 measured meals · ${allergyNote}`, icon: 'Utensils' },
+        { id: 'water', label: t('dailyTaskWater'), detail: isAr ? 'مياه باردة مفلترة (مرتين يومياً)' : 'Cool filtered water (refresh 2x daily)', icon: 'Activity' },
+        { id: 'meds', label: t('dailyTaskMeds'), detail: isAr ? 'مراجعة جرعة الحساسية أو الوقاية' : 'Daily allergy or preventive dose check', icon: 'Pill' },
+        { id: 'exercise', label: t('dailyTaskExercise'), detail: isAr ? 'تمشية قبل 8 صباحاً أو بعد الغروب' : 'Walk before 08:00 AM or after sunset', icon: 'Heart' },
+        { id: 'brushing', label: t('dailyTaskBrushing'), detail: isAr ? 'تمشيط الفراء وفحص باطن الكفوف' : 'Coat brushing & paw pad inspection', icon: 'Dog' },
       ];
   }
 }
@@ -122,7 +127,10 @@ export default function DailyCareScreen() {
   const [toxinQuery, setToxinQuery] = useState('');
   const [toxinCategory, setToxinCategory] = useState<'All' | ToxicSafetyItem['category']>('All');
 
-  const tasks = useMemo(() => (pet ? buildDailyTasksForPet(pet) : []), [pet]);
+  const tasks = useMemo(
+    () => (pet ? buildDailyTasksForPet(pet, store.lang, store.t) : []),
+    [pet, store.lang, store.t],
+  );
   const petVaccinations = useMemo(
     () => (pet ? store.vaccinations.filter((v) => v.petId === pet.id) : []),
     [store.vaccinations, pet],
@@ -158,7 +166,7 @@ export default function DailyCareScreen() {
 
   const handleOpenWeightSheet = () => {
     setWeightInput(pet ? String(pet.weightKg) : '');
-    setWeightDateInput('Today');
+    setWeightDateInput(store.lang === 'ar' ? 'اليوم' : 'Today');
     setWeightError('');
     setWeightSheetOpen(true);
   };
@@ -167,7 +175,7 @@ export default function DailyCareScreen() {
     if (!pet) return;
     const parsed = Number.parseFloat(weightInput.replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 200) {
-      setWeightError('Enter a valid weight between 0.1 and 200 kg.');
+      setWeightError(store.t('errPetWeightDailyRange'));
       return;
     }
     const rounded = Math.round(parsed * 10) / 10;
@@ -176,27 +184,37 @@ export default function DailyCareScreen() {
     setWeightSheetOpen(false);
   };
 
+  const toxinCatLabel = (cat: 'All' | ToxicSafetyItem['category']) => {
+    if (cat === 'All') return store.t('allLabel');
+    if (cat === 'Food') return store.t('catFood');
+    if (cat === 'Plant') return store.t('catPlant');
+    return store.t('catMedication');
+  };
+
   return (
     <ScreenShell noPadding rtl={store.isRTL}>
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
           onPress={() => router.back()}
           style={styles.headerButton}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <AppText style={typography.section}>Daily Pet Care Hub</AppText>
+          <AppText style={typography.section}>{store.t('dailyCareTitle')}</AppText>
           <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-            Routine, Weight, Egypt Vaccines & First Aid
+            {store.t('dailyCareSubtitle')}
           </AppText>
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        {/* Pet Switcher */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.petRow}>
           {store.pets.map((item) => {
             const active = item.id === pet?.id;
@@ -215,7 +233,7 @@ export default function DailyCareScreen() {
                     color: active ? colors.brand.primary : colors.text.primary,
                   }}
                 >
-                  {item.name} · {item.type}
+                  {`${item.name} · ${translatePetLabel(store.lang, item.type)}`}
                 </AppText>
               </Pressable>
             );
@@ -224,12 +242,18 @@ export default function DailyCareScreen() {
 
         {pet ? (
           <>
-            {/* Interactive Daily Care Checklist */}
             <View style={styles.sectionHeader}>
-              <View>
-                <AppText style={typography.section}>{pet.name}&apos;s Daily Care Checklist</AppText>
+              <View style={{ flex: 1 }}>
+                <AppText style={typography.section}>
+                  {store.t('dailyChecklistTitle').replace('{name}', pet.name)}
+                </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Tailored for {pet.type} ({pet.breed}) · {completedCount}/{tasks.length} done
+                  {store
+                    .t('dailyChecklistSub')
+                    .replace('{type}', translatePetLabel(store.lang, pet.type))
+                    .replace('{breed}', pet.breed)
+                    .replace('{done}', String(completedCount))
+                    .replace('{total}', String(tasks.length))}
                 </AppText>
               </View>
             </View>
@@ -274,7 +298,7 @@ export default function DailyCareScreen() {
                             fontWeight: '600',
                           }}
                         >
-                          {checked ? 'Done' : 'Tap'}
+                          {checked ? store.t('doneLabel') : store.t('tapLabel')}
                         </AppText>
                       </View>
                     </Pressable>
@@ -284,15 +308,14 @@ export default function DailyCareScreen() {
               })}
             </View>
 
-            {/* Weight Tracking */}
             <View style={styles.sectionHeader}>
               <View style={{ flex: 1 }}>
-                <AppText style={typography.section}>Weight Trend</AppText>
+                <AppText style={typography.section}>{store.t('weightTrendTitle')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  Healthy target: {pet.healthyRangeKg[0]}–{pet.healthyRangeKg[1]} kg
+                  {`${store.t('healthyTargetPrefix')} ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} kg`}
                 </AppText>
               </View>
-              <SecondaryButton label="+ Log Weight" onPress={handleOpenWeightSheet} />
+              <SecondaryButton label={store.t('logWeightBtn')} onPress={handleOpenWeightSheet} />
             </View>
 
             <View style={styles.card}>
@@ -305,12 +328,11 @@ export default function DailyCareScreen() {
               />
             </View>
 
-            {/* Egypt-Standard Preventive Schedule */}
             <View style={styles.sectionHeader}>
               <View style={{ flex: 1 }}>
-                <AppText style={typography.section}>Egypt-Standard Preventive Schedule</AppText>
+                <AppText style={typography.section}>{store.t('egyptScheduleTitle')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  DHPPi, Rabies, FVRCP & Parasites ledger
+                  {store.t('egyptScheduleSub')}
                 </AppText>
               </View>
             </View>
@@ -325,13 +347,13 @@ export default function DailyCareScreen() {
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <View style={styles.vacTitleRow}>
                         <AppText style={{ ...typography.bodyMedium, flex: 1 }}>{vac.name}</AppText>
-                        <StatusBadge label={vac.status} />
+                        <StatusBadge lang={store.lang} label={vac.status} />
                       </View>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        Last: {vac.dateAdministered} · Next due: {vac.nextDueDate}
+                        {`${store.t('lastPrefix')} ${vac.dateAdministered} · ${store.t('nextDuePrefix')} ${vac.nextDueDate}`}
                       </AppText>
                       <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                        {vac.clinic} · {vac.vet}
+                        {`${vac.clinic} · ${vac.vet}`}
                       </AppText>
                     </View>
                   </View>
@@ -342,13 +364,13 @@ export default function DailyCareScreen() {
               <Divider />
               <View style={styles.protocolSummary}>
                 <AppText style={typography.supportMedium}>
-                  Egypt Standard Coverage ({pet.type})
+                  {`${store.t('egyptCoverageTitle')} (${translatePetLabel(store.lang, pet.type)})`}
                 </AppText>
                 <View style={styles.chipWrap}>
                   {protocolItems.map((item) => (
                     <View key={item.name} style={styles.protocolPill}>
                       <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                        {item.name} · {item.cadence}
+                        {`${item.name} · ${store.lang === 'ar' ? item.cadenceAr : item.cadence}`}
                       </AppText>
                     </View>
                   ))}
@@ -356,7 +378,7 @@ export default function DailyCareScreen() {
               </View>
 
               <PrimaryButton
-                label="Book Vaccination Visit"
+                label={store.t('bookVaccinationVisitBtn')}
                 leftIcon="Calendar"
                 onPress={() => router.push('/booking/new?doctorId=doc-1')}
                 fullWidth
@@ -365,20 +387,19 @@ export default function DailyCareScreen() {
           </>
         ) : null}
 
-        {/* Searchable Is It Safe? Toxic DB */}
         <View style={styles.sectionHeader}>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.section}>Is It Safe? (Foods, Plants & Meds)</AppText>
+            <AppText style={typography.section}>{store.t('isItSafeTitle')}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              Instant toxicity reference for {pet?.name ?? 'your pet'}
+              {store.t('isItSafeSub').replace('{name}', pet?.name ?? store.t('petSingular'))}
             </AppText>
           </View>
         </View>
 
         <View style={styles.card}>
           <InputField
-            label="Search Toxic Safety Database"
-            placeholder="Search grapes, chocolate, lilies, paracetamol..."
+            label={store.t('searchToxicLabel')}
+            placeholder={store.t('searchToxicPlaceholder')}
             leadingIcon="Search"
             trailingIcon={toxinQuery ? 'X' : undefined}
             onTrailingPress={toxinQuery ? () => setToxinQuery('') : undefined}
@@ -403,7 +424,7 @@ export default function DailyCareScreen() {
                       fontWeight: '600',
                     }}
                   >
-                    {cat}
+                    {toxinCatLabel(cat)}
                   </AppText>
                 </Pressable>
               );
@@ -412,7 +433,7 @@ export default function DailyCareScreen() {
 
           {filteredToxins.length === 0 ? (
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              No matching food, plant, or medication found. Ask VETLY AI or call a clinic if unsure.
+              {store.t('noMatchingToxin')}
             </AppText>
           ) : (
             filteredToxins.map((item, idx) => {
@@ -424,12 +445,12 @@ export default function DailyCareScreen() {
                       <AppText style={{ ...typography.bodyMedium, flex: 1 }}>{item.name}</AppText>
                       <View style={[styles.safetyPill, { backgroundColor: badge.bg }]}>
                         <AppText style={{ ...typography.chip, color: badge.fg, fontWeight: '600' }}>
-                          {item.safety}
+                          {translateStatus(store.lang, item.safety)}
                         </AppText>
                       </View>
                     </View>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      {item.category} · Affects: {item.affected.join(', ')}
+                      {`${toxinCatLabel(item.category)} · ${store.t('affectsPrefix')} ${item.affected.map((a) => translatePetLabel(store.lang, a)).join(', ')}`}
                     </AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
                       {item.note}
@@ -442,12 +463,11 @@ export default function DailyCareScreen() {
           )}
         </View>
 
-        {/* Egypt Emergency First-Aid Cards */}
         <View style={styles.sectionHeader}>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.section}>Egypt Emergency First-Aid</AppText>
+            <AppText style={typography.section}>{store.t('firstAidTitle')}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              Immediate stabilization steps before reaching an ER clinic
+              {store.t('firstAidSub')}
             </AppText>
           </View>
         </View>
@@ -461,7 +481,7 @@ export default function DailyCareScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.cardTitle}>{card.title}</AppText>
                 <AppText style={{ ...typography.chip, color: colors.status.error, fontWeight: '600' }}>
-                  {card.urgency} · In-Person ER Required
+                  {`${card.urgency} · ${store.t('inPersonErRequired')}`}
                 </AppText>
               </View>
             </View>
@@ -478,7 +498,7 @@ export default function DailyCareScreen() {
               ))}
             </View>
             <PrimaryButton
-              label="Find Nearest 24/7 Vet Clinic"
+              label={store.t('findNearest247Btn')}
               leftIcon="MapPin"
               onPress={() => router.push('/discovery/results?view=map&query=Vet%20House')}
               fullWidth
@@ -490,14 +510,14 @@ export default function DailyCareScreen() {
       <BottomSheet
         visible={weightSheetOpen}
         onClose={() => setWeightSheetOpen(false)}
-        title={`Log Weight for ${pet?.name ?? 'Pet'}`}
+        title={store.t('logWeightSheetTitle').replace('{name}', pet?.name ?? store.t('petSingular'))}
         footer={
-          <PrimaryButton label="Save Weight" leftIcon="Scale" onPress={handleSaveWeight} fullWidth />
+          <PrimaryButton label={store.t('saveWeightBtn')} leftIcon="Scale" onPress={handleSaveWeight} fullWidth />
         }
       >
         <InputField
-          label="Weight (kg)"
-          placeholder="e.g. 28.4"
+          label={store.t('weightKgLabel')}
+          placeholder={store.t('logWeightPlaceholder')}
           keyboardType="decimal-pad"
           leadingIcon="Scale"
           value={weightInput}
@@ -507,12 +527,12 @@ export default function DailyCareScreen() {
           }}
           errorText={weightError || undefined}
           helperText={
-            pet ? `Healthy target range: ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} kg` : undefined
+            pet ? `${store.t('healthyTargetPrefix')} ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} kg` : undefined
           }
         />
         <InputField
-          label="Date Label"
-          placeholder="e.g. Today or Dec 26"
+          label={store.t('dateLabelField')}
+          placeholder={store.t('dateLabelPlaceholder')}
           leadingIcon="Calendar"
           value={weightDateInput}
           onChangeText={setWeightDateInput}

@@ -12,6 +12,7 @@ import {
   ScreenShell,
   StatusBadge,
 } from '@/components';
+import { translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -24,6 +25,9 @@ const GALLERY_FALLBACKS = [
 export default function ClinicProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const clinic = store.clinics.find((item) => item.id === id) ?? store.clinics[0];
   const doctors = store.doctors.filter((item) => item.clinicId === clinic.id);
   const reviews = store.reviews.filter((item) => doctors.some((doctor) => doctor.id === item.doctorId));
@@ -38,13 +42,13 @@ export default function ClinicProfileScreen() {
   const handleShare = async () => {
     const message = `${clinic.name} — ${clinic.address} (${clinic.hours}) on VETLY`;
     if (Platform.OS === 'web') {
-      setShareNote(`Clinic link ready: ${clinic.name}`);
+      setShareNote(tr(`Clinic link ready: ${clinic.name}`, `رابط العيادة جاهز: ${clinic.name}`));
       return;
     }
     try {
       await Share.share({ message });
     } catch {
-      setShareNote(`Clinic link ready: ${clinic.name}`);
+      setShareNote(tr(`Clinic link ready: ${clinic.name}`, `رابط العيادة جاهز: ${clinic.name}`));
     }
   };
 
@@ -55,7 +59,7 @@ export default function ClinicProfileScreen() {
           onPress={() => router.back()}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
@@ -64,15 +68,15 @@ export default function ClinicProfileScreen() {
           onPress={() => store.toggleFavoriteClinic(clinic.id)}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel="Favorite clinic"
+          accessibilityLabel={tr('Favorite clinic', 'إضافة العيادة للمفضلة')}
         >
-          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} />
+          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} filled={favorite} />
         </Pressable>
         <Pressable
           onPress={() => void handleShare()}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel="Share clinic"
+          accessibilityLabel={tr('Share clinic', 'مشاركة العيادة')}
         >
           <Icon name="Share2" size={22} />
         </Pressable>
@@ -89,7 +93,7 @@ export default function ClinicProfileScreen() {
         <View style={styles.hero}>
           <ImageFrame uri={clinic.imageUrl} style={styles.heroImage} />
           <View style={styles.heroOverlay}>
-            <StatusBadge label={clinic.status} />
+            <StatusBadge label={clinic.status} lang={store.lang} />
           </View>
         </View>
 
@@ -99,7 +103,7 @@ export default function ClinicProfileScreen() {
             <Icon name="Star" size={16} color={colors.status.warning} />
             <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              ({clinic.reviews} reviews) · {clinic.distance}
+              ({clinic.reviews} {store.t('reviewsWord')}) · {clinic.distance}
             </AppText>
           </View>
           {clinic.inspected ? (
@@ -107,9 +111,9 @@ export default function ClinicProfileScreen() {
               onPress={() => setInspectedOpen(true)}
               style={styles.inspected}
               accessibilityRole="button"
-              accessibilityLabel="Clinic inspection details"
+              accessibilityLabel={tr('Clinic inspection details', 'تفاصيل فحص العيادة')}
             >
-              <StatusBadge label="Clinic Inspected" />
+              <StatusBadge label="Clinic Inspected" lang={store.lang} />
             </Pressable>
           ) : null}
         </View>
@@ -123,7 +127,7 @@ export default function ClinicProfileScreen() {
           <View style={styles.detailRow}>
             <Icon name="Clock" size={18} color={colors.text.secondary} />
             <AppText style={{ ...typography.body, flex: 1 }}>{clinic.hours}</AppText>
-            <StatusBadge label={clinic.status} />
+            <StatusBadge label={clinic.status} lang={store.lang} />
           </View>
           <Pressable
             style={[styles.detailRow, { borderBottomWidth: 0 }]}
@@ -136,7 +140,7 @@ export default function ClinicProfileScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Clinic Gallery</AppText>
+          <AppText style={typography.section}>{tr('Clinic Gallery', 'صور العيادة')}</AppText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryRow}>
             {[clinic.imageUrl, ...GALLERY_FALLBACKS.filter((u) => u !== clinic.imageUrl)].map((uri, i) => (
               <ImageFrame key={`${uri}-${i}`} uri={uri} style={styles.galleryImg} />
@@ -145,7 +149,7 @@ export default function ClinicProfileScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Services</AppText>
+          <AppText style={typography.section}>{store.t('doctorServicesTitle')}</AppText>
           <View style={styles.chips}>
             {clinic.services.map((service) => (
               <View key={service} style={styles.chip}>
@@ -156,22 +160,25 @@ export default function ClinicProfileScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Accepted Animals</AppText>
+          <AppText style={typography.section}>{store.t('doctorAnimalsTreated')}</AppText>
           <View style={styles.chips}>
             {clinic.acceptedAnimals.map((animal) => (
               <View key={animal} style={styles.animalChip}>
-                <AppText style={typography.supportMedium}>{animal}</AppText>
+                <AppText style={typography.supportMedium}>
+                  {translatePetLabel(store.lang, animal)}
+                </AppText>
               </View>
             ))}
           </View>
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Clinic Veterinarians</AppText>
+          <AppText style={typography.section}>{store.t('clinicDoctorsTitle')}</AppText>
           {doctors.map((doctor) => (
             <DoctorCard
               key={doctor.id}
               doctor={doctor}
+              lang={store.lang}
               favorite={store.favoriteDoctorIds.includes(doctor.id)}
               onToggleFavorite={() => store.toggleFavoriteDoctor(doctor.id)}
               onViewProfile={() => router.push(`/discovery/doctor/${doctor.id}`)}
@@ -183,9 +190,9 @@ export default function ClinicProfileScreen() {
         {reviews.length ? (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <AppText style={typography.section}>Reviews</AppText>
+              <AppText style={typography.section}>{store.t('doctorReviewsTitle')}</AppText>
               <AppText style={{ ...typography.supportMedium, color: colors.text.secondary }}>
-                {clinic.rating.toFixed(1)} · {clinic.reviews} reviews
+                {clinic.rating.toFixed(1)} · {clinic.reviews} {store.t('reviewsWord')}
               </AppText>
             </View>
             {reviews.map((review) => (
@@ -195,7 +202,7 @@ export default function ClinicProfileScreen() {
         ) : null}
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Location & Directions</AppText>
+          <AppText style={typography.section}>{tr('Location & Directions', 'الموقع والاتجاهات')}</AppText>
           <MobileMapPreview clinics={[clinic]} selectedClinicId={clinic.id} height={220} />
           <Pressable
             style={styles.directions}
@@ -203,23 +210,32 @@ export default function ClinicProfileScreen() {
             accessibilityRole="button"
           >
             <Icon name="MapPin" size={20} color={colors.text.inverse} />
-            <AppText style={{ ...typography.bodyMedium, color: colors.text.inverse }}>Get Directions</AppText>
+            <AppText style={{ ...typography.bodyMedium, color: colors.text.inverse }}>
+              {tr('Get Directions', 'الحصول على الاتجاهات')}
+            </AppText>
           </Pressable>
         </View>
       </ScrollView>
 
-      <BottomSheet visible={inspectedOpen} onClose={() => setInspectedOpen(false)} title="Clinic Inspected">
+      <BottomSheet
+        visible={inspectedOpen}
+        onClose={() => setInspectedOpen(false)}
+        title={store.t('clinicInspected')}
+      >
         <View style={styles.sheetRow}>
           <Icon name="ShieldCheck" size={28} color={colors.status.success} />
           <View style={{ flex: 1 }}>
             <AppText style={typography.cardTitle}>{clinic.name}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              Inspection completed {clinic.inspectionDate}
+              {store.t('clinicInspectedLabel')}: {clinic.inspectionDate}
             </AppText>
           </View>
         </View>
         <AppText style={{ ...typography.body, color: colors.text.secondary, marginTop: spacing.sm }}>
-          Physical clinic address, sterilization protocols, and animal-handling facilities verified by VETLY.
+          {tr(
+            'Physical clinic address, sterilization protocols, and animal-handling facilities verified by VETLY.',
+            'تم التحقق من عنوان العيادة الفعلي ومعايير التعقيم وتجهيزات التعامل مع الحيوانات بواسطة VETLY.',
+          )}
         </AppText>
       </BottomSheet>
     </ScreenShell>

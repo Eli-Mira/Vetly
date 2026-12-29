@@ -393,7 +393,7 @@ CREATE UNIQUE INDEX idx_saved_addresses_one_default
 
 CREATE OR REPLACE FUNCTION public.pet_access_role(
   p_pet_id uuid,
-  p_user_id uuid DEFAULT (SELECT auth.uid())
+  p_user_id uuid DEFAULT auth.uid()
 )
 RETURNS text
 LANGUAGE plpgsql

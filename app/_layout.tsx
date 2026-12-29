@@ -28,6 +28,7 @@ function RootNavigator() {
         lastSeenVersion={store.lastSeenVersion}
         lang={store.lang}
         updateStatus={store.updateStatus}
+        updateError={store.updateErrorMessage}
         onApplyUpdate={() => {
           void store.applyInAppUpdateNow();
         }}

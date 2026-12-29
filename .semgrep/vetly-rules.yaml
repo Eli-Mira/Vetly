@@ -193,9 +193,36 @@ rules:
     pattern-either:
       - patterns:
           - pattern-either:
+              - pattern: router.push($ROUTE as $T)
+              - pattern: router.replace($ROUTE as $T)
+              - pattern: router.navigate($ROUTE as $T)
+          - pattern-not: router.push("..." as $T)
+          - pattern-not: router.push('...' as $T)
+          - pattern-not: router.replace("..." as $T)
+          - pattern-not: router.replace('...' as $T)
+          - pattern-not: router.navigate("..." as $T)
+          - pattern-not: router.navigate('...' as $T)
+          - pattern-not: router.push(resolveSafeVetlyRoute(...) as $T)
+          - pattern-not: router.replace(resolveSafeVetlyRoute(...) as $T)
+          - pattern-not: router.navigate(resolveSafeVetlyRoute(...) as $T)
+          - pattern-not: router.push(validateVetlyRoute(...) as $T)
+          - pattern-not: router.replace(validateVetlyRoute(...) as $T)
+          - pattern-not: router.navigate(validateVetlyRoute(...) as $T)
+          - pattern-not-inside: |
+              if (isSafeInternalRoute($ROUTE)) {
+                ...
+              }
+          - pattern-not-inside: |
+              const $ROUTE = isSafeInternalRoute($RAW) ? $RAW : $FALLBACK;
+              ...
+      - patterns:
+          - pattern-either:
               - pattern: router.push($ROUTE)
               - pattern: router.replace($ROUTE)
               - pattern: router.navigate($ROUTE)
+          - pattern-not: router.push($X as $T)
+          - pattern-not: router.replace($X as $T)
+          - pattern-not: router.navigate($X as $T)
           - pattern-not: router.push("...")
           - pattern-not: router.push('...')
           - pattern-not: router.replace("...")
@@ -209,18 +236,22 @@ rules:
           - pattern-not: router.replace(validateVetlyRoute(...))
           - pattern-not: router.navigate(validateVetlyRoute(...))
           - pattern-not-inside: |
-              if (isSafeInternalRoute($R)) {
+              if (isSafeInternalRoute($ROUTE)) {
                 ...
               }
           - pattern-not-inside: |
-              const $T = isSafeInternalRoute($R) ? $R : $FALLBACK;
+              const $ROUTE = isSafeInternalRoute($RAW) ? $RAW : $FALLBACK;
               ...
       - patterns:
           - pattern-either:
               - pattern: router.push($CARD.actionRoute as $T)
               - pattern: router.replace($CARD.actionRoute as $T)
+              - pattern: router.navigate($CARD.actionRoute as $T)
+              - pattern: router.push($CARD.actionRoute)
+              - pattern: router.replace($CARD.actionRoute)
+              - pattern: router.navigate($CARD.actionRoute)
           - pattern-not-inside: |
-              if (isSafeInternalRoute($R)) {
+              if (isSafeInternalRoute($CARD.actionRoute)) {
                 ...
               }
     paths:
@@ -252,8 +283,9 @@ rules:
           - pattern: router.replace($CARD.actionRoute)
           - pattern: router.replace($CARD.actionRoute as $T)
           - pattern: router.navigate($CARD.actionRoute)
+          - pattern: router.navigate($CARD.actionRoute as $T)
       - pattern-not-inside: |
-          if (isSafeInternalRoute($R)) {
+          if (isSafeInternalRoute($CARD.actionRoute)) {
             ...
           }
     paths:
@@ -266,6 +298,141 @@ rules:
       category: security
       cwe:
         - "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      owasp:
+        - "A01:2021 - Broken Access Control"
+      confidence: HIGH
+
+  - id: vetly-no-jwt-alg-none
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Insecure JWT verification configuration detected (alg 'none', algorithms
+      including 'none', or ignoreExpiration: true). Pin explicit strong
+      algorithms (e.g. ES256/RS256/EdDSA) and always enforce token expiration.
+    pattern-either:
+      - pattern-regex: "(?i)\\balg\\s*[:=]\\s*['\"`]none['\"`]"
+      - pattern-regex: "(?i)\\balgorithms\\s*[:=]\\s*\\[[^\\]]*['\"`]none['\"`]"
+      - pattern: "{ ..., ignoreExpiration: true, ... }"
+      - pattern-regex: "\\bignoreExpiration\\s*[:=]\\s*true\\b"
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-347: Improper Verification of Cryptographic Signature"
+        - "CWE-613: Insufficient Session Expiration"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: HIGH
+
+  - id: vetly-no-generic-error-messages
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Generic user-facing error message detected ("Something went wrong" or
+      "حدث خطأ."). Tell the user what failed and the exact next action they
+      can take in both EN and AR.
+    pattern-regex: "(['\"`>])\\s*(Something went wrong[.!]?|حدث خطأ\\.?)\\s*(['\"`<])"
+    paths:
+      include:
+        - "app/**"
+        - "src/components/**"
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: correctness
+      cwe:
+        - "CWE-755: Improper Handling of Exceptional Conditions"
+      owasp:
+        - "A04:2021 - Insecure Design"
+      confidence: HIGH
+
+  - id: vetly-no-xff-only-rate-limit
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Rate limit appears keyed solely on client-spoofable x-forwarded-for or
+      x-real-ip headers. Prefer authenticated user/token identity or trusted
+      edge headers (e.g. CF-Connecting-IP set by Cloudflare) combined with a
+      secondary identifier.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  function $FN(...) { ... }
+              - pattern-inside: |
+                  const $FN = (...) => { ... }
+              - pattern-inside: |
+                  const $FN = (...) => $BODY
+              - pattern-inside: |
+                  let $FN = (...) => { ... }
+              - pattern-inside: |
+                  const $FN = function(...) { ... }
+          - metavariable-regex:
+              metavariable: $FN
+              regex: "(?i)(rate.?limit|throttle|limiter)"
+          - pattern-either:
+              - pattern: $HDRS.get($HDR)
+              - pattern: $HDRS[$HDR]
+              - pattern: $REQ.header($HDR)
+          - metavariable-regex:
+              metavariable: $HDR
+              regex: "(?i)^['\"`](x-forwarded-for|x-real-ip)['\"`]$"
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const $KEY = ...
+              - pattern-inside: |
+                  let $KEY = ...
+              - pattern-inside: |
+                  $KEY = ...
+          - metavariable-regex:
+              metavariable: $KEY
+              regex: "(?i)(rate.?limit|limiter|throttle|bucketKey|limitKey)"
+          - pattern-either:
+              - pattern: $HDRS.get($HDR)
+              - pattern: $HDRS[$HDR]
+              - pattern: $REQ.header($HDR)
+          - metavariable-regex:
+              metavariable: $HDR
+              regex: "(?i)^['\"`](x-forwarded-for|x-real-ip)['\"`]$"
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/*.test.*"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-348: Use of Less Trusted Source"
+        - "CWE-770: Allocation of Resources Without Limits or Throttling"
+      owasp:
+        - "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+
+  - id: vetly-sql-view-requires-security-invoker
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      SQL VIEW defined without WITH (security_invoker = true) or altered to
+      disable security_invoker. In PostgreSQL 15+/Supabase, views default to
+      SECURITY DEFINER semantics and bypass caller Row Level Security policies.
+      Require WITH (security_invoker = true) and never disable or reset it.
+    pattern-either:
+      - patterns:
+          - pattern-regex: "(?is)\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:(?:TEMP|TEMPORARY)\\s+)?(?:RECURSIVE\\s+)?VIEW\\b[^;]*?\\bAS\\b"
+          - pattern-not-regex: "(?im)^[^-\\n]*(?:-(?!-)[^-\\n]*)*\\bWITH\\s*\\([^)]*\\bsecurity_invoker\\s*=\\s*true\\b"
+      - pattern-regex: "(?is)\\bALTER\\s+VIEW\\b[^;]*?\\b(?:SET\\s*\\([^)]*\\bsecurity_invoker\\s*=\\s*(?:false|off|0|'false'|'off')|RESET\\s*\\([^)]*\\bsecurity_invoker\\b)"
+    paths:
+      include:
+        - "supabase/migrations/**"
+    metadata:
+      category: security
+      cwe:
+        - "CWE-284: Improper Access Control"
+        - "CWE-863: Incorrect Authorization"
       owasp:
         - "A01:2021 - Broken Access Control"
       confidence: HIGH

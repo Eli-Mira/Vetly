@@ -7,6 +7,9 @@ import { colors, radii, spacing, typography } from '@/theme/tokens';
 
 export default function FavoritesScreen() {
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<'doctors' | 'clinics'>(params.tab === 'clinics' ? 'clinics' : 'doctors');
   const doctors = store.doctors.filter((doctor) => store.favoriteDoctorIds.includes(doctor.id));
@@ -23,11 +26,13 @@ export default function FavoritesScreen() {
             onPress={() => router.back()}
             style={styles.back}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
-          <AppText style={{ ...typography.section, flex: 1 }}>Favorites</AppText>
+          <AppText style={{ ...typography.section, flex: 1 }}>
+            {store.t('favoritesTitle')}
+          </AppText>
         </View>
       }
     >
@@ -44,7 +49,7 @@ export default function FavoritesScreen() {
               color: tab === 'doctors' ? colors.brand.primary : colors.text.secondary,
             }}
           >
-            Favorite Doctors ({doctors.length})
+            {tr(`Favorite Doctors (${doctors.length})`, `${store.t('favoritesDoctorsTab')} (${doctors.length})`)}
           </AppText>
         </Pressable>
         <Pressable
@@ -59,7 +64,7 @@ export default function FavoritesScreen() {
               color: tab === 'clinics' ? colors.brand.primary : colors.text.secondary,
             }}
           >
-            Favorite Clinics ({clinics.length})
+            {tr(`Favorite Clinics (${clinics.length})`, `${store.t('favoritesClinicsTab')} (${clinics.length})`)}
           </AppText>
         </Pressable>
       </View>
@@ -68,9 +73,9 @@ export default function FavoritesScreen() {
         <View style={styles.empty}>
           <EmptyErrorState
             kind="zero-results"
-            headline="Your Favorites Will Appear Here"
-            description="Save doctors and clinics to find them quickly later."
-            primaryLabel="Explore Vets"
+            headline={store.t('favoritesEmptyTitle')}
+            description={store.t('favoritesEmptyDesc')}
+            primaryLabel={tr('Explore Vets', 'تصفح الأطباء')}
             onPrimaryPress={() => router.push('/discovery/results')}
           />
         </View>
@@ -81,6 +86,7 @@ export default function FavoritesScreen() {
                 <DoctorCard
                   key={doctor.id}
                   doctor={doctor}
+                  lang={store.lang}
                   favorite
                   onToggleFavorite={() => store.toggleFavoriteDoctor(doctor.id)}
                   onViewProfile={() => router.push(`/discovery/doctor/${doctor.id}`)}
@@ -91,16 +97,19 @@ export default function FavoritesScreen() {
                 <View key={clinic.id} style={styles.clinicWrap}>
                   <ClinicCard
                     clinic={clinic}
+                    lang={store.lang}
                     onPress={() => router.push(`/discovery/clinic/${clinic.id}`)}
                   />
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove ${clinic.name} from favorites`}
+                    accessibilityLabel={tr(`Remove ${clinic.name} from favorites`, `إزالة ${clinic.name} من المفضلة`)}
                     onPress={() => store.toggleFavoriteClinic(clinic.id)}
                     style={styles.removeFavBtn}
                   >
                     <Icon name="Heart" size={18} color={colors.status.error} />
-                    <AppText style={{ ...typography.chip, color: colors.status.error }}>Remove Favorite</AppText>
+                    <AppText style={{ ...typography.chip, color: colors.status.error }}>
+                      {tr('Remove Favorite', 'إزالة من المفضلة')}
+                    </AppText>
                   </Pressable>
                 </View>
               ))}

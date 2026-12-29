@@ -9,26 +9,29 @@ import {
   ScreenShell,
   TextButton,
 } from '@/components';
-import { useVetlyStore } from '@/store/vetly-store';
 import {
   getPasswordStrength,
   type PasswordStrength,
   validateEgyptPhone,
   validateEmail,
 } from '@/domain/validation';
+import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const STRENGTH_META: Record<
   PasswordStrength,
-  { label: string; color: string; segments: number }
+  { en: string; ar: string; color: string; segments: number }
 > = {
-  weak: { label: 'Weak', color: colors.status.error, segments: 1 },
-  fair: { label: 'Fair', color: colors.status.warning, segments: 2 },
-  strong: { label: 'Strong', color: colors.status.success, segments: 3 },
+  weak: { en: 'Weak', ar: 'ضعيفة', color: colors.status.error, segments: 1 },
+  fair: { en: 'Fair', ar: 'متوسطة', color: colors.status.warning, segments: 2 },
+  strong: { en: 'Strong', ar: 'قوية', color: colors.status.success, segments: 3 },
 };
 
 export default function SignUpScreen() {
-  const { isRTL } = useVetlyStore();
+  const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -50,17 +53,26 @@ export default function SignUpScreen() {
 
   const handleCreateAccount = () => {
     const nextNameErr =
-      fullName.trim().length < 2 ? 'Enter your full name.' : undefined;
-    const nextPhoneErr = validateEgyptPhone(phone) ?? undefined;
-    const nextEmailErr = validateEmail(email) ?? undefined;
-    const nextPasswordErr =
-      password.length < 6
-        ? 'Password must be at least 6 characters.'
+      fullName.trim().length < 2
+        ? tr('Enter your full name (at least 2 characters).', 'أدخل اسمك الكامل (حرفان على الأقل).')
         : undefined;
+    const rawPhoneErr = validateEgyptPhone(phone);
+    const nextPhoneErr = rawPhoneErr ? store.t('errInvalidEgyptPhone') : undefined;
+    const rawEmailErr = validateEmail(email);
+    const nextEmailErr = rawEmailErr
+      ? isAr
+        ? 'أدخل بريداً إلكترونياً صحيحاً.'
+        : rawEmailErr
+      : undefined;
+    const nextPasswordErr =
+      password.length < 6 ? store.t('errNewPasswordLength') : undefined;
     const nextConfirmErr =
-      confirmPassword !== password ? 'Passwords do not match.' : undefined;
+      confirmPassword !== password ? store.t('errPasswordMismatch') : undefined;
     const nextTermsErr = !acceptedTerms
-      ? 'Please accept the Terms & Conditions and Privacy Policy.'
+      ? tr(
+          'Accept the Terms & Conditions and Privacy Policy to continue.',
+          'وافق على الشروط والأحكام وسياسة الخصوصية للمتابعة.',
+        )
       : undefined;
 
     setNameError(nextNameErr);
@@ -94,13 +106,13 @@ export default function SignUpScreen() {
   return (
     <ScreenShell
       backgroundColor={colors.surface.bg}
-      rtl={isRTL}
+      rtl={store.isRTL}
       scroll
       header={
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.backButton}
           >
@@ -114,16 +126,14 @@ export default function SignUpScreen() {
         style={styles.flex}
       >
         <View style={styles.container}>
-          <AppText style={styles.title}>Create Account</AppText>
-          <AppText style={styles.subtitle}>
-            Join VETLY to book trusted clinics and keep your pet's health records in one place.
-          </AppText>
+          <AppText style={styles.title}>{store.t('authCreateAccount')}</AppText>
+          <AppText style={styles.subtitle}>{store.t('authSignupSub')}</AppText>
 
           <View style={styles.form}>
             <InputField
-              label="Full Name"
+              label={store.t('fullNameLabel')}
               leadingIcon="User"
-              placeholder="Sarah Mahmoud"
+              placeholder={tr('Sarah Mahmoud', 'سارة محمود')}
               autoCapitalize="words"
               autoComplete="name"
               value={fullName}
@@ -140,7 +150,7 @@ export default function SignUpScreen() {
               </View>
               <View style={styles.phoneInputWrap}>
                 <InputField
-                  label="Phone Number"
+                  label={store.t('phoneLabel')}
                   leadingIcon="Phone"
                   placeholder="100 555 0192"
                   keyboardType="phone-pad"
@@ -156,7 +166,7 @@ export default function SignUpScreen() {
             </View>
 
             <InputField
-              label="Email Address"
+              label={store.t('emailLabel')}
               placeholder="sarah.mahmoud@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -171,9 +181,9 @@ export default function SignUpScreen() {
 
             <View style={styles.passwordGroup}>
               <InputField
-                label="Password"
+                label={store.t('authPasswordLabel')}
                 leadingIcon="Lock"
-                placeholder="Create a password"
+                placeholder={tr('Create a password', 'أنشئ كلمة مرور')}
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={(value) => {
@@ -205,10 +215,13 @@ export default function SignUpScreen() {
                   </View>
                   <View style={styles.strengthRow}>
                     <AppText style={styles.strengthHint}>
-                      Use 8+ chars with uppercase, number & symbol
+                      {tr(
+                        'Use 8+ chars with uppercase, number & symbol',
+                        'استخدم 8 أحرف فأكثر مع حرف كبير ورقم ورمز',
+                      )}
                     </AppText>
                     <AppText style={{ ...typography.supportMedium, color: strengthMeta.color }}>
-                      {strengthMeta.label}
+                      {isAr ? strengthMeta.ar : strengthMeta.en}
                     </AppText>
                   </View>
                 </View>
@@ -216,9 +229,9 @@ export default function SignUpScreen() {
             </View>
 
             <InputField
-              label="Confirm Password"
+              label={store.t('confirmNewPassword')}
               leadingIcon="Lock"
-              placeholder="Re-enter your password"
+              placeholder={tr('Re-enter your password', 'أعد إدخال كلمة المرور')}
               secureTextEntry={!showConfirmPassword}
               value={confirmPassword}
               onChangeText={(value) => {
@@ -235,7 +248,10 @@ export default function SignUpScreen() {
               <View style={styles.termsRow}>
                 <Pressable
                   accessibilityRole="checkbox"
-                  accessibilityLabel="Accept Terms & Conditions and Privacy Policy"
+                  accessibilityLabel={tr(
+                    'Accept Terms & Conditions and Privacy Policy',
+                    'الموافقة على الشروط والأحكام وسياسة الخصوصية',
+                  )}
                   accessibilityState={{ checked: acceptedTerms }}
                   onPress={() => {
                     setAcceptedTerms((prev) => !prev);
@@ -251,21 +267,21 @@ export default function SignUpScreen() {
                 </Pressable>
 
                 <View style={styles.termsLinksWrap}>
-                  <AppText style={styles.termsText}>I agree to the </AppText>
+                  <AppText style={styles.termsText}>{tr('I agree to the ', 'أوافق على ')}</AppText>
                   <Pressable
                     accessibilityRole="link"
                     onPress={() => router.push('/legal/terms' as never)}
                     style={styles.inlineLinkHit}
                   >
-                    <AppText style={styles.termsLink}>Terms & Conditions</AppText>
+                    <AppText style={styles.termsLink}>{store.t('termsOfService')}</AppText>
                   </Pressable>
-                  <AppText style={styles.termsText}> and </AppText>
+                  <AppText style={styles.termsText}>{tr(' and ', ' و ')}</AppText>
                   <Pressable
                     accessibilityRole="link"
                     onPress={() => router.push('/legal/privacy-policy' as never)}
                     style={styles.inlineLinkHit}
                   >
-                    <AppText style={styles.termsLink}>Privacy Policy</AppText>
+                    <AppText style={styles.termsLink}>{store.t('privacyPolicy')}</AppText>
                   </Pressable>
                   <AppText style={styles.termsText}>.</AppText>
                 </View>
@@ -274,15 +290,17 @@ export default function SignUpScreen() {
             </View>
 
             <PrimaryButton
-              label="Create Account"
+              label={store.t('authCreateAccount')}
               onPress={handleCreateAccount}
               fullWidth
             />
 
             <View style={styles.loginRow}>
-              <AppText style={styles.loginText}>Already have an account?</AppText>
+              <AppText style={styles.loginText}>
+                {tr('Already have an account?', 'لديك حساب بالفعل؟')}
+              </AppText>
               <TextButton
-                label="Login"
+                label={tr('Login', 'تسجيل الدخول')}
                 onPress={() => router.replace('/(auth)/login')}
               />
             </View>
@@ -384,7 +402,7 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: -spacing.sm,
+    marginStart: -spacing.sm,
   },
   checkboxBox: {
     width: 20,

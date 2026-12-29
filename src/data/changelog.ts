@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -10,6 +10,24 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.4.0',
+    date: 'December 2026',
+    title: 'Signed OTA Updates, Family Guardians & Full Arabic RTL',
+    titleAr: 'تحديثات موقّعة رقمياً، أوصياء العائلة وتعريب كامل',
+    highlights: [
+      'End-to-end RSA code-signed in-app updates with automatic crash rollback and localized EN/AR notices',
+      'Warmer Family Guardians naming (Primary Guardian, Family Guardian, Guest Sitter) across shared pet care',
+      'Complete Arabic RTL across every screen, modal, chevron, booking stepper, and Egyptian phone validation',
+      'Deep security hardening: idempotent bookings, optimistic favorite sync, and zero-PII daily encrypted backups',
+    ],
+    highlightsAr: [
+      'تحديثات داخل التطبيق موقّعة رقمياً بشهادة RSA مع استرجاع تلقائي آمن وإشعارات واضحة بالعربية والإنجليزية',
+      'تسميات عائلية دافئة (الوصي الرئيسي، وصي عائلي، مرافق ضيف) لمشاركة رعاية الحيوانات الأليفة',
+      'تعريب ومحاذاة RTL شاملة لكل الشاشات والنوافذ وأيقونات الرجوع وخطوات الحجز والتحقق من الهاتف المصري',
+      'حماية أمنية متقدمة: حجوزات محمية ضد التكرار، تفاعل فوري للمفضلة، ونسخ احتياطي يومي مشفّر',
+    ],
+  },
   {
     version: '2.3.0',
     date: 'December 2026',

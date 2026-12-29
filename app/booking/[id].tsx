@@ -19,12 +19,21 @@ import {
   initialsFromName,
 } from '@/components';
 import { BOOKING_DATES, TIME_SLOTS } from '@/data/canonical-dataset';
+import { translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+
+const PERIOD_AR: Record<string, string> = {
+  Morning: 'صباحاً',
+  Afternoon: 'ظهراً',
+  Evening: 'مساءً',
+};
 
 export default function AppointmentDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
   const appointment = store.appointments.find((a) => a.id === id);
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
@@ -46,7 +55,7 @@ export default function AppointmentDetailsScreen() {
     <View style={styles.headerBar}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Go back"
+        accessibilityLabel={store.t('back')}
         onPress={() => {
           if (router.canGoBack()) {
             router.back();
@@ -59,9 +68,9 @@ export default function AppointmentDetailsScreen() {
         <Icon name="ChevronLeft" size={22} flipInRTL />
       </Pressable>
       <AppText style={{ ...typography.cardTitle, flex: 1 }}>
-        Appointment Details
+        {store.t('bookingDetailTitle')}
       </AppText>
-      {appointment ? <StatusBadge label={appointment.status} /> : null}
+      {appointment ? <StatusBadge label={appointment.status} lang={store.lang} /> : null}
     </View>
   );
 
@@ -70,9 +79,12 @@ export default function AppointmentDetailsScreen() {
       <ScreenShell rtl={store.isRTL} header={header}>
         <EmptyErrorState
           kind="error"
-          headline="Appointment Not Found"
-          description="We could not locate this booking record. It may have been removed."
-          primaryLabel="Back to My Bookings"
+          headline={tr('Appointment Not Found', 'لم يتم العثور على الموعد')}
+          description={tr(
+            'We could not locate this booking record. It may have been removed.',
+            'لم نتمكن من العثور على هذا الحجز. قد يكون قد تم حذفه.',
+          )}
+          primaryLabel={tr('Back to My Bookings', 'العودة إلى حجوزاتي')}
           onPrimaryPress={() => router.replace('/(tabs)/bookings')}
         />
       </ScreenShell>
@@ -111,13 +123,13 @@ export default function AppointmentDetailsScreen() {
       {isUpcoming ? (
         <>
           <PrimaryButton
-            label="Reschedule"
+            label={store.t('reschedule')}
             leftIcon="Calendar"
             onPress={openReschedule}
             fullWidth
           />
           <DestructiveButton
-            label="Cancel Appointment"
+            label={store.t('cancelAppointment')}
             leftIcon="XCircle"
             onPress={() => setCancelOpen(true)}
             fullWidth
@@ -126,13 +138,13 @@ export default function AppointmentDetailsScreen() {
       ) : appointment.status === 'Completed' ? (
         <>
           <PrimaryButton
-            label="Write Review"
+            label={store.t('writeReview')}
             leftIcon="Star"
             onPress={() => router.push(`/discovery/reviews/${appointment.doctorId}`)}
             fullWidth
           />
           <SecondaryButton
-            label="Book Again"
+            label={store.t('bookAgain')}
             leftIcon="RotateCcw"
             onPress={() =>
               router.push(
@@ -144,7 +156,7 @@ export default function AppointmentDetailsScreen() {
         </>
       ) : (
         <PrimaryButton
-          label="Book Again"
+          label={store.t('bookAgain')}
           leftIcon="RotateCcw"
           onPress={() =>
             router.push(
@@ -163,20 +175,20 @@ export default function AppointmentDetailsScreen() {
         <View style={styles.refBanner}>
           <View style={{ flex: 1, gap: spacing.xs }}>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Booking Reference
+              {store.t('bookingReferenceLabel')}
             </AppText>
             <AppText style={{ ...typography.section, color: colors.brand.primary }}>
               {appointment.ref}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              Booked on {appointment.createdAt}
+              {tr(`Booked on ${appointment.createdAt}`, `تاريخ الحجز: ${appointment.createdAt}`)}
             </AppText>
           </View>
-          <StatusBadge label={appointment.status} />
+          <StatusBadge label={appointment.status} lang={store.lang} />
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Veterinarian</AppText>
+          <AppText style={typography.section}>{tr('Veterinarian', 'الطبيب البيطري')}</AppText>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push(`/discovery/doctor/${appointment.doctorId}`)}
@@ -191,9 +203,11 @@ export default function AppointmentDetailsScreen() {
               <View style={{ flex: 1, gap: spacing.xs }}>
                 <AppText style={typography.cardTitle}>{appointment.doctor}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {appointment.specialty}
+                  {translateSpecialty(store.lang, appointment.specialty)}
                 </AppText>
-                {doctor?.syndicateVerified ? <TrustBadge label="Syndicate Verified" /> : null}
+                {doctor?.syndicateVerified ? (
+                  <TrustBadge label="Syndicate Verified" lang={store.lang} />
+                ) : null}
               </View>
               <Icon name="ChevronRight" size={20} color={colors.text.secondary} flipInRTL />
             </View>
@@ -201,7 +215,7 @@ export default function AppointmentDetailsScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Pet</AppText>
+          <AppText style={typography.section}>{tr('Pet', 'الحيوان الأليف')}</AppText>
           {pet ? (
             <PetCard pet={pet} onPress={() => router.push(`/pets/${pet.id}`)} />
           ) : (
@@ -219,7 +233,7 @@ export default function AppointmentDetailsScreen() {
                   color={colors.brand.primary}
                 />
                 <AppText style={typography.cardTitle}>
-                  {appointment.pet} · {appointment.animalType}
+                  {appointment.pet} · {translatePetLabel(store.lang, appointment.animalType)}
                 </AppText>
               </View>
             </View>
@@ -227,13 +241,15 @@ export default function AppointmentDetailsScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Appointment & Clinic Info</AppText>
+          <AppText style={typography.section}>
+            {tr('Appointment & Clinic Info', 'تفاصيل الموعد والعيادة')}
+          </AppText>
           <View style={styles.card}>
             <View style={styles.infoRow}>
               <Icon name="Calendar" size={18} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
                 <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                  Date & Time
+                  {tr('Date & Time', 'التاريخ والوقت')}
                 </AppText>
                 <AppText style={typography.bodyMedium}>
                   {appointment.date} · {appointment.time}
@@ -245,7 +261,7 @@ export default function AppointmentDetailsScreen() {
               <Icon name="Building2" size={18} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
                 <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                  Clinic
+                  {tr('Clinic', 'العيادة')}
                 </AppText>
                 <AppText style={typography.bodyMedium}>{appointment.clinic}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
@@ -257,18 +273,18 @@ export default function AppointmentDetailsScreen() {
             <View style={styles.feeRow}>
               <View>
                 <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                  Consultation Fee (pay at clinic)
+                  {store.t('bookingClinicFeeLabel')}
                 </AppText>
                 <AppText style={typography.cardTitle}>{appointment.fee}</AppText>
               </View>
-              <TrustBadge label="0 EGP booking fee" />
+              <TrustBadge label="0 EGP booking fee" lang={store.lang} />
             </View>
           </View>
         </View>
 
         {appointment.vetQuestions && appointment.vetQuestions.length > 0 ? (
           <View style={styles.section}>
-            <AppText style={typography.section}>Questions for Your Vet</AppText>
+            <AppText style={typography.section}>{store.t('bookingQuestionsTitle')}</AppText>
             <View style={styles.card}>
               {appointment.vetQuestions.map((q, index) => (
                 <View key={`${index}-${q}`} style={styles.infoRow}>
@@ -284,13 +300,17 @@ export default function AppointmentDetailsScreen() {
 
         <View style={styles.clinicActions}>
           <SecondaryButton
-            label="View Clinic Location"
+            label={tr('View Clinic Location', 'عرض موقع العيادة')}
             leftIcon="MapPin"
             onPress={() => router.push(`/discovery/clinic/${appointment.clinicId}`)}
             fullWidth
           />
           <SecondaryButton
-            label={clinic?.phone ? `Contact Clinic (${clinic.phone})` : 'Contact Clinic'}
+            label={
+              clinic?.phone
+                ? tr(`Contact Clinic (${clinic.phone})`, `الاتصال بالعيادة (${clinic.phone})`)
+                : tr('Contact Clinic', 'الاتصال بالعيادة')
+            }
             leftIcon="Phone"
             onPress={handleContactClinic}
             disabled={!clinic?.phone}
@@ -302,10 +322,10 @@ export default function AppointmentDetailsScreen() {
       <BottomSheet
         visible={rescheduleOpen}
         onClose={() => setRescheduleOpen(false)}
-        title="Reschedule Appointment"
+        title={store.t('rescheduleTitle')}
         footer={
           <PrimaryButton
-            label="Confirm New Slot"
+            label={store.t('saveNewSlot')}
             onPress={handleSaveReschedule}
             disabled={!newDate || !newTime}
             fullWidth
@@ -313,10 +333,13 @@ export default function AppointmentDetailsScreen() {
         }
       >
         <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-          Choose a new clinic date and time for {appointment.pet} with {appointment.doctor}.
+          {tr(
+            `Choose a new clinic date and time for ${appointment.pet} with ${appointment.doctor}.`,
+            `اختر تاريخاً ووقتاً جديداً في العيادة لـ ${appointment.pet} مع ${appointment.doctor}.`,
+          )}
         </AppText>
 
-        <AppText style={typography.cardTitle}>Select Date</AppText>
+        <AppText style={typography.cardTitle}>{store.t('selectDate')}</AppText>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -352,7 +375,9 @@ export default function AppointmentDetailsScreen() {
 
         {Object.entries(TIME_SLOTS).map(([period, slots]) => (
           <View key={period} style={styles.slotGroup}>
-            <AppText style={typography.bodyMedium}>{period}</AppText>
+            <AppText style={typography.bodyMedium}>
+              {isAr ? (PERIOD_AR[period] ?? period) : period}
+            </AppText>
             <View style={styles.slotsWrap}>
               {slots.map((slot) => {
                 const active = newTime === slot.time;
@@ -387,20 +412,20 @@ export default function AppointmentDetailsScreen() {
       <ConfirmationModal
         visible={cancelOpen}
         variant="destructive"
-        title="Cancel Appointment?"
-        message="Are you sure you want to cancel this clinic visit? There is 0 EGP cancellation penalty."
+        title={store.t('cancelModalTitle')}
+        message={store.t('cancelModalMsg')}
         summary={
           <View style={styles.modalSummary}>
             <AppText style={typography.bodyMedium}>
               {appointment.ref} · {appointment.doctor}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {appointment.pet} · {appointment.date} at {appointment.time}
+              {appointment.pet} · {appointment.date} · {appointment.time}
             </AppText>
           </View>
         }
-        confirmLabel="Yes, Cancel Appointment"
-        cancelLabel="Keep Appointment"
+        confirmLabel={store.t('cancelModalConfirm')}
+        cancelLabel={store.t('keepAppointment')}
         onConfirm={() => {
           store.cancelAppointment(appointment.id);
           setCancelOpen(false);

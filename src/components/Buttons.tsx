@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { useAppRtl } from '@/theme/rtl-context';
 import { Icon, type IconName } from './Icon';
 import { AnimatedPressable } from './Motion';
 import { AppText } from './shared';
@@ -30,6 +31,7 @@ function Button({
   style,
   variant,
 }: ButtonProps & { variant: ButtonVariant }) {
+  const { isRTL } = useAppRtl();
   const solid = variant === 'primary' || variant === 'destructive';
   const backgroundColor =
     variant === 'primary' ? colors.brand.primary :
@@ -72,7 +74,7 @@ function Button({
             numberOfLines={1}
             style={{ ...typography.bodyMedium, color: foreground, flexShrink: 1 }}
           >
-            {success ? 'Done' : label}
+            {success ? (isRTL ? 'تم' : 'Done') : label}
           </AppText>
         </View>
       )}

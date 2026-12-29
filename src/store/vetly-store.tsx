@@ -55,6 +55,7 @@ import {
   scheduleLocalizedUpdateNotification,
 } from '@/services/in-app-updates';
 import { clearAuthToken, setAuthToken } from './secure-auth';
+import { AppRtlContext } from '../theme/rtl-context';
 
 const STATE_KEY = 'vetly_state_v2';
 const BACKUP_STORAGE_KEY = 'vetly_daily_backups_v1';
@@ -77,6 +78,7 @@ export interface VetlyState {
   lastSeenVersion: string;
   whatsNewVisible: boolean;
   updateStatus: InAppUpdateStatus;
+  updateErrorMessage?: string | null;
   updateBannerDismissed: boolean;
   dailyBackups: DailyBackupEntry[];
   lastLocalBackupAt: string | null;
@@ -99,6 +101,7 @@ export interface VetlyState {
   addresses: SavedAddress[];
   favoriteDoctorIds: string[];
   favoriteClinicIds: string[];
+  favoriteSyncError?: string | null;
   recentSearches: string[];
   recentlyViewedDoctorIds: string[];
   lang: Language;
@@ -125,6 +128,7 @@ export interface BookAppointmentInput {
   date: string;
   time: string;
   vetQuestions?: string[];
+  idempotencyKey?: string;
 }
 
 interface VetlyStoreActions {
@@ -173,8 +177,9 @@ interface VetlyStoreActions {
   updateCaregiverRole: (id: string, role: Caregiver['role'], expiresAt?: string) => void;
   revokeCaregiver: (id: string) => void;
   addCheckIn: (petName: string, action: string) => void;
-  toggleFavoriteDoctor: (id: string) => void;
-  toggleFavoriteClinic: (id: string) => void;
+  toggleFavoriteDoctor: (id: string, onSync?: () => Promise<void>) => void;
+  toggleFavoriteClinic: (id: string, onSync?: () => Promise<void>) => void;
+  clearFavoriteSyncError: () => void;
   addRecentSearch: (q: string) => void;
   removeRecentSearch: (q: string) => void;
   markRecentlyViewed: (doctorId: string) => void;
@@ -192,7 +197,9 @@ interface VetlyStoreActions {
   exportUserDataJson: () => string;
 }
 
-export type VetlyStore = VetlyState & VetlyStoreActions;
+export type VetlyStore = VetlyState & VetlyStoreActions & {
+  favoriteSyncError: string | null;
+};
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -300,6 +307,7 @@ function initialState(lang: Language = 'en'): VetlyState {
     lastSeenVersion: APP_VERSION,
     whatsNewVisible: false,
     updateStatus: 'idle',
+    updateErrorMessage: null,
     updateBannerDismissed: false,
     dailyBackups: [],
     lastLocalBackupAt: null,
@@ -322,6 +330,7 @@ function initialState(lang: Language = 'en'): VetlyState {
     addresses: clone(CANONICAL_ADDRESSES),
     favoriteDoctorIds: ['doc-1'],
     favoriteClinicIds: ['cl-1'],
+    favoriteSyncError: null,
     recentSearches: ['Dr. Ahmed Hassan', 'Dermatology', 'Sheikh Zayed'],
     recentlyViewedDoctorIds: ['doc-1', 'doc-2'],
     lang,
@@ -347,8 +356,13 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
   const updateCheckInFlightRef = useRef(false);
   const updateApplyInFlightRef = useRef(false);
   const osUpdateNotifiedRef = useRef(false);
+  const favoriteDoctorIdsRef = useRef<string[]>(state.favoriteDoctorIds);
+  const favoriteClinicIdsRef = useRef<string[]>(state.favoriteClinicIds);
+  const favSeqRef = useRef<Map<string, number>>(new Map());
 
   langRef.current = state.lang;
+  favoriteDoctorIdsRef.current = state.favoriteDoctorIds;
+  favoriteClinicIdsRef.current = state.favoriteClinicIds;
 
   useEffect(() => {
     let active = true;
@@ -380,7 +394,9 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
               lastSeenVersion: previousSeen,
               whatsNewVisible: shouldShowWhatsNew,
               updateStatus: 'idle',
+              updateErrorMessage: null,
               updateBannerDismissed: false,
+              favoriteSyncError: null,
               dailyBackups: savedBackups,
               localBackupCount: savedBackups.length,
               lastLocalBackupAt: saved.lastLocalBackupAt ?? null,
@@ -416,14 +432,18 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     updateCheckInFlightRef.current = true;
     lastUpdateCheckAtRef.current = now;
     if (force) {
-      setState((s) => ({ ...s, updateStatus: 'checking' }));
+      setState((s) => ({ ...s, updateStatus: 'checking', updateErrorMessage: null }));
     }
 
     try {
       const { isAvailable, error } = await checkForInAppUpdate();
       if (error) {
         if (force) {
-          setState((s) => ({ ...s, updateStatus: 'error' }));
+          setState((s) => ({
+            ...s,
+            updateStatus: 'error',
+            updateErrorMessage: translate(langRef.current, 'errUpdateCheckFailed'),
+          }));
         }
         return;
       }
@@ -443,6 +463,7 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
         setState((s) => ({
           ...s,
           updateStatus: 'available',
+          updateErrorMessage: null,
           updateBannerDismissed: false,
           notifications: [
             updateNotif,
@@ -458,11 +479,16 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
         setState((s) => ({
           ...s,
           updateStatus: s.updateStatus === 'available' ? 'available' : 'up_to_date',
+          updateErrorMessage: null,
         }));
       }
     } catch {
       if (force) {
-        setState((s) => ({ ...s, updateStatus: 'error' }));
+        setState((s) => ({
+          ...s,
+          updateStatus: 'error',
+          updateErrorMessage: translate(langRef.current, 'errUpdateCheckFailed'),
+        }));
       }
     } finally {
       updateCheckInFlightRef.current = false;
@@ -516,7 +542,9 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       isRTL: _isRTL,
       whatsNewVisible: _whatsNew,
       updateStatus: _updateStatus,
+      updateErrorMessage: _updateErrorMessage,
       updateBannerDismissed: _updateBannerDismissed,
+      favoriteSyncError: _favoriteSyncError,
       vetTransferPinHashes: _pinHashes,
       ...persisted
     } = state;
@@ -547,6 +575,7 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     },
     signOut: async () => {
       skipNextPersist.current = true;
+      favSeqRef.current.clear();
       try {
         await clearAuthToken();
       } finally {
@@ -557,6 +586,7 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     },
     deleteAccount: async () => {
       skipNextPersist.current = true;
+      favSeqRef.current.clear();
       try {
         await clearAuthToken();
       } finally {
@@ -581,16 +611,24 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       setState((s) => ({
         ...s,
         updateStatus: 'downloading',
+        updateErrorMessage: null,
         updateBannerDismissed: false,
       }));
       try {
-        const result = await downloadAndApplyInAppUpdate();
+        const result = await downloadAndApplyInAppUpdate(langRef.current);
         setState((s) => ({
           ...s,
           updateStatus: result.applied ? 'ready' : 'error',
+          updateErrorMessage: result.applied
+            ? null
+            : (result.error ?? translate(langRef.current, 'errUpdateDownloadFailed')),
         }));
       } catch {
-        setState((s) => ({ ...s, updateStatus: 'error' }));
+        setState((s) => ({
+          ...s,
+          updateStatus: 'error',
+          updateErrorMessage: translate(langRef.current, 'errUpdateDownloadFailed'),
+        }));
       } finally {
         updateApplyInFlightRef.current = false;
       }
@@ -688,9 +726,22 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     bookAppointment: (input) => {
       const doctor = input.doctor ?? state.doctors.find((d) => d.id === input.doctorId);
       const pet = input.pet ?? state.pets.find((p) => p.id === input.petId);
-      if (!doctor || !pet) return { ok: false, error: 'A doctor and pet are required.' };
-      const result = createAppointmentRecord(state.appointments, { ...input, doctor, pet });
-      if (result.ok) setState((s) => ({ ...s, appointments: [...s.appointments, result.appointment] }));
+      if (!doctor || !pet) {
+        return { ok: false, error: translate(langRef.current, 'errDoctorPetRequired') };
+      }
+      const result = createAppointmentRecord(state.appointments, {
+        ...input,
+        doctor,
+        pet,
+        idempotencyKey: input.idempotencyKey,
+      });
+      if (result.ok && !result.deduplicated) {
+        setState((s) =>
+          s.appointments.some((a) => a.id === result.appointment.id)
+            ? s
+            : { ...s, appointments: [...s.appointments, result.appointment] },
+        );
+      }
       return result;
     },
     rescheduleAppointment: (id, date, time) => setState((s) => ({
@@ -873,18 +924,79 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       }, ...s.checkIns],
     })),
-    toggleFavoriteDoctor: (id) => setState((s) => ({
-      ...s,
-      favoriteDoctorIds: s.favoriteDoctorIds.includes(id)
-        ? s.favoriteDoctorIds.filter((value) => value !== id)
-        : [...s.favoriteDoctorIds, id],
-    })),
-    toggleFavoriteClinic: (id) => setState((s) => ({
-      ...s,
-      favoriteClinicIds: s.favoriteClinicIds.includes(id)
-        ? s.favoriteClinicIds.filter((value) => value !== id)
-        : [...s.favoriteClinicIds, id],
-    })),
+    toggleFavoriteDoctor: (id, onSync) => {
+      const key = `doc:${id}`;
+      const seq = (favSeqRef.current.get(key) ?? 0) + 1;
+      favSeqRef.current.set(key, seq);
+      const wasFavorite = favoriteDoctorIdsRef.current.includes(id);
+      favoriteDoctorIdsRef.current = wasFavorite
+        ? favoriteDoctorIdsRef.current.filter((value) => value !== id)
+        : [...favoriteDoctorIdsRef.current, id];
+      setState((s) => ({
+        ...s,
+        favoriteSyncError: null,
+        favoriteDoctorIds: wasFavorite
+          ? s.favoriteDoctorIds.filter((value) => value !== id)
+          : s.favoriteDoctorIds.includes(id)
+            ? s.favoriteDoctorIds
+            : [...s.favoriteDoctorIds, id],
+      }));
+      if (onSync) {
+        Promise.resolve()
+          .then(() => onSync())
+          .catch(() => {
+            if (favSeqRef.current.get(key) !== seq) return;
+            const current = favoriteDoctorIdsRef.current;
+            favoriteDoctorIdsRef.current = wasFavorite
+              ? (current.includes(id) ? current : [...current, id])
+              : current.filter((value) => value !== id);
+            setState((s) => ({
+              ...s,
+              favoriteSyncError: translate(langRef.current, 'errFavoriteSyncFailed'),
+              favoriteDoctorIds: wasFavorite
+                ? (s.favoriteDoctorIds.includes(id) ? s.favoriteDoctorIds : [...s.favoriteDoctorIds, id])
+                : s.favoriteDoctorIds.filter((value) => value !== id),
+            }));
+          });
+      }
+    },
+    toggleFavoriteClinic: (id, onSync) => {
+      const key = `clinic:${id}`;
+      const seq = (favSeqRef.current.get(key) ?? 0) + 1;
+      favSeqRef.current.set(key, seq);
+      const wasFavorite = favoriteClinicIdsRef.current.includes(id);
+      favoriteClinicIdsRef.current = wasFavorite
+        ? favoriteClinicIdsRef.current.filter((value) => value !== id)
+        : [...favoriteClinicIdsRef.current, id];
+      setState((s) => ({
+        ...s,
+        favoriteSyncError: null,
+        favoriteClinicIds: wasFavorite
+          ? s.favoriteClinicIds.filter((value) => value !== id)
+          : s.favoriteClinicIds.includes(id)
+            ? s.favoriteClinicIds
+            : [...s.favoriteClinicIds, id],
+      }));
+      if (onSync) {
+        Promise.resolve()
+          .then(() => onSync())
+          .catch(() => {
+            if (favSeqRef.current.get(key) !== seq) return;
+            const current = favoriteClinicIdsRef.current;
+            favoriteClinicIdsRef.current = wasFavorite
+              ? (current.includes(id) ? current : [...current, id])
+              : current.filter((value) => value !== id);
+            setState((s) => ({
+              ...s,
+              favoriteSyncError: translate(langRef.current, 'errFavoriteSyncFailed'),
+              favoriteClinicIds: wasFavorite
+                ? (s.favoriteClinicIds.includes(id) ? s.favoriteClinicIds : [...s.favoriteClinicIds, id])
+                : s.favoriteClinicIds.filter((value) => value !== id),
+            }));
+          });
+      }
+    },
+    clearFavoriteSyncError: () => setState((s) => ({ ...s, favoriteSyncError: null })),
     addRecentSearch: (q) => setState((s) => {
       const clean = q.trim();
       if (!clean) return s;
@@ -954,9 +1066,20 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
     exportUserDataJson: () => JSON.stringify(buildUserOwnedExportPayload(state), null, 2),
   }), [state, runInAppUpdateCheck]);
 
-  const value = useMemo(() => ({ ...state, ...actions }), [state, actions]);
+  const rtlValue = useMemo(
+    () => ({ isRTL: state.lang === 'ar', lang: state.lang }),
+    [state.lang],
+  );
+  const value = useMemo(
+    () => ({ ...state, ...actions, favoriteSyncError: state.favoriteSyncError ?? null }),
+    [state, actions],
+  );
 
-  return <VetlyStoreContext.Provider value={value}>{children}</VetlyStoreContext.Provider>;
+  return (
+    <VetlyStoreContext.Provider value={value}>
+      <AppRtlContext.Provider value={rtlValue}>{children}</AppRtlContext.Provider>
+    </VetlyStoreContext.Provider>
+  );
 }
 
 export function useVetlyStore(): VetlyStore {
