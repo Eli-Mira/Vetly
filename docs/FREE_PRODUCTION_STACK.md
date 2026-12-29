@@ -1,7 +1,7 @@
 # VETLY $0/Month Production Cloud Architecture & Daily Backup Blueprint
 
 **Repository:** `https://github.com/Eli-Mira/Vetly`  
-**Target Release:** VETLY v2.1.0 (`android.versionCode: 3`)  
+**Target Release:** VETLY v2.3.0 (`android.versionCode: 5`)  
 **Monthly Fixed Cost (Pre-Seed / MVP):** **$0.00 / month**  
 **Compliance Baseline:** Egyptian PDPL Law No. 151 of 2020, OWASP MASVS / Top 10, zero-plaintext backups, zero vendor lock-in.
 
@@ -15,7 +15,7 @@ VETLY is architected on an open-standards, $0/month production stack engineered 
                        +-------------------------------------+
                        |     VETLY Mobile App (Expo 53)      |
                        |  Android APK (ARM v2/v3) & iOS IPA  |
-                       |   expo-updates OTA (appVersion)     |
+                       | expo-updates OTA (runtimeVersion 2.3.0) |
                        +------------------+------------------+
                                           |
                +--------------------------+--------------------------+
@@ -102,7 +102,7 @@ npm run qa:all
 ### Step 2: Provision Supabase Free Project & Push Hardened Schema
 
 1. Create a free project in the Supabase Dashboard (closest region to Egypt: `eu-central-1` Frankfurt or `eu-west-1` Ireland).
-2. Link the project and push `supabase/migrations/0001_vetly_production_schema.sql`:
+2. Link the project and push both `supabase/migrations/0001_vetly_production_schema.sql` and `supabase/migrations/0002_vetly_production_hardening.sql`:
 
 ```bash
 npx supabase login
@@ -118,7 +118,9 @@ CREATE ROLE vetly_backup_ro LOGIN PASSWORD '<STRONG_GENERATED_PASSWORD>';
 GRANT CONNECT ON DATABASE postgres TO vetly_backup_ro;
 GRANT USAGE ON SCHEMA public TO vetly_backup_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO vetly_backup_ro;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO vetly_backup_ro;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO vetly_backup_ro;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT ON TABLES TO vetly_backup_ro;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT ON SEQUENCES TO vetly_backup_ro;
 -- Bypass RLS solely for full disaster-recovery dumps:
 ALTER ROLE vetly_backup_ro BYPASSRLS;
 ```
@@ -186,25 +188,22 @@ npx @cloudflare/cli login
 
 ### Step 7: Build Signed ARM Android APK & Enable OTA Updates (`expo-updates`)
 
-`app.json` is already configured for VETLY `v2.1.0` (`android.versionCode: 3`, `runtimeVersion.policy: "appVersion"`, brand background `#4C2CCF`), and `eas.json` defines `development`, `preview`, and `production` channels.
+`expo-updates` is already installed in `package.json`, `app.json` is already configured for VETLY `v2.3.0` (`android.versionCode: 5`, `"runtimeVersion": "2.3.0"`, `fallbackToCacheTimeout: 0`, brand background `#4C2CCF`), and `eas.json` defines `development`, `preview`, and `production` channels.
 
 ```bash
-# 1. Install expo-updates when activating live OTA pushes
-npx expo install expo-updates
-
-# 2. Build hardened ARM-only v2+v3 signed APK on EAS Free
+# 1. Build hardened ARM-only v2+v3 signed APK on EAS Free
 npx eas-cli login
 npx eas-cli build --profile preview --platform android
 
-# 3. Publish APK directly to GitHub Releases for zero-cost distribution
-gh release create v2.1.0 ./vetly-v2.1.0-arm.apk \
+# 2. Publish APK directly to GitHub Releases for zero-cost distribution
+gh release create v2.3.0 ./vetly-v2.3.0-arm.apk \
   --repo Eli-Mira/Vetly \
-  --title "VETLY v2.1.0 (Android Hardened Build)" \
+  --title "VETLY v2.3.0 (Android Hardened Build)" \
   --notes "ARM-only APK (v2+v3 signing, allowBackup=false, usesCleartextTraffic=false, OTA channel enabled)."
 
-# 4. Push instant JS-only updates to all installed preview/production users (no APK reinstall!)
+# 3. Push instant JS-only updates to all installed preview/production users (no APK reinstall!)
 npx eas-cli update --branch preview --message "Hotfix: clinic slot timezone label"
-npx eas-cli update --branch production --message "Release 2.1.0 OTA patch"
+npx eas-cli update --branch production --message "Release 2.3.0 OTA patch"
 ```
 
 ### Step 8: Configure Sentry Developer Free with Strict PII Scrubbing
@@ -271,17 +270,53 @@ EXPECTED_SHA=$(jq -r '.ciphertext_sha256' ./drill.manifest.json)
 ACTUAL_SHA=$(sha256sum ./drill.dump.age | awk '{print $1}')
 test "$EXPECTED_SHA" = "$ACTUAL_SHA" && echo "CHECKSUM_VERIFIED"
 
-# 3. Start disposable local PostgreSQL container
+# 3. Start disposable local PostgreSQL container and bootstrap Supabase auth/role shim
+# Note: Production dumps scoped with --schema=public (including vetly_backup_ro dumps)
+# reference Supabase roles (`anon`, `authenticated`, `service_role`) and `auth.users` /
+# `auth.uid()`, which must exist before `pg_restore --exit-on-error` on stock postgres:16-alpine.
 docker run --rm -d --name vetly-restore-drill \
   -e POSTGRES_PASSWORD=drillpass \
   -e POSTGRES_DB=vetly_drill \
   -p 55432:5432 postgres:16-alpine
 sleep 3
 
+psql "postgresql://postgres:drillpass@127.0.0.1:55432/vetly_drill" -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN;
+  END IF;
+END
+$$;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE TABLE IF NOT EXISTS auth.users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid()
+);
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $fn$
+  SELECT COALESCE(
+    NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+    NULLIF(COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'sub', '')
+  )::uuid;
+$fn$;
+SQL
+
 # 4. Decrypt directly into pg_restore stream (zero plaintext dump on disk)
+# Pass --schema=public when restoring a full Supabase dump onto a vanilla Postgres container
+# so Supabase-managed internal schemas do not collide with the bootstrap shim above.
 age -d -i /path/to/offline/vetly-backup-private.key ./drill.dump.age \
   | pg_restore --dbname="postgresql://postgres:drillpass@127.0.0.1:55432/vetly_drill" \
-      --no-owner --no-privileges --exit-on-error
+      --schema=public --no-owner --no-privileges --exit-on-error
 
 # 5. Verify row counts, RLS enabled+forced, and constraints
 psql "postgresql://postgres:drillpass@127.0.0.1:55432/vetly_drill" -c "
@@ -308,3 +343,39 @@ Record the drill date, RTO (target < 15 minutes), RPO (24 hours), and verified t
 | **MVP / Pilot (Current)** | 0 - 15,000 | **$0 / mo** | Stay on Free tiers (Supabase Free + Cloudflare Workers/R2 Free + EAS Free + Sentry Free). |
 | **Seed Growth** | 15,000 - 100,000 | **$25 - $54 / mo** | Upgrade Supabase Pro ($25/mo for 8 GB DB, daily native backups + PITR, 100k MAU) + optional EAS Starter ($19/mo) + Cloudflare Workers Paid ($5/mo for 10M req). |
 | **Series A Scale** | 100,000+ | **$150 - $450 / mo** | Dedicated Postgres read replicas (Supabase Team/Enterprise or AWS RDS), regional failover, dedicated Sentry Team tier. Zero schema or storage rewrites required. |
+
+---
+
+## 6. Region Co-Location (Egypt -> EU-Central Frankfurt), Restore Drill Automation & 1-Command Rollback Runbook
+
+### 6.1 Region Co-Location Strategy (Cairo Latency Budget)
+
+VETLY serves pet owners and clinics primarily in Egypt. Placing the database in a US region adds unnecessary cross-continent waterfalls on every Home feed and Booking slot check.
+
+| Client -> Region Path | Typical RTT | Impact on Home & Bookings |
+| --- | --- | --- |
+| **Egypt (Cairo) -> Supabase `eu-central-1` (Frankfurt)** | **~45-65 ms** | **Selected.** Fast TLS + single-hop EU submarine routes; aligns with EU/GDPR-grade R2 jurisdiction. |
+| **Egypt (Cairo) -> Cloudflare Edge (Cairo / FRA PoP)** | **~10-25 ms edge, ~35-55 ms Worker -> FRA** | Co-locates AI triage proxy, Smart QR Finder relay, and static web assets close to both Cairo users and Frankfurt Postgres (use Workers placement hint `eu-central-1` when binding DB routes). |
+| Egypt (Cairo) -> `us-east-1` (Virginia) | ~160 ms+ | Rejected — 2.5x-3.5x slower per sequential query, causing visible booking-screen lag on 4G. |
+
+### 6.2 Automated Restore Drill Verification (`.github/workflows/daily-data-backup.yml`)
+
+Today, `.github/workflows/daily-data-backup.yml` performs fail-loud verification on every daily run:
+- Confirms non-empty ciphertext and genuine `age-encryption.org/v1` header.
+- Verifies SHA-256 checksums (`--checksum-sha256`) on Cloudflare R2 `PutObject` upload.
+- Records non-PII `live_schema_sha256` and `repo_migrations_sha256` inside the companion `.manifest.json`.
+
+**Zero-trust constraint:** Because the production `AGE-SECRET-KEY` must **never** live in GitHub Secrets, production ciphertext decryption stays in the offline monthly drill (Section 4.2). To continuously prove `pg_restore` succeeds automatically in CI without exposing the offline private key, `.github/workflows/daily-data-backup.yml` runs the companion `verify-migrations-restore` job on every PR/push touching `supabase/migrations/**` (as well as scheduled and manual runs):
+1. Spins up an ephemeral `postgres:16-alpine` service container with a throwaway CI-only `age` keypair generated per run and applies both `0001_vetly_production_schema.sql` and `0002_vetly_production_hardening.sql`.
+2. Runs `pg_dump --format=custom` -> `age` encrypt -> `age -d` decrypt -> `pg_restore --exit-on-error` into a clean verification database (`vetly_restore_check`).
+3. Asserts every `public` table (`>= 23`) exists with `relrowsecurity = true AND relforcerowsecurity = true`, verifies `security_invoker = true` on 100% of `public` views, and executes runtime SQL security smoke tests confirming role escalation and cross-tenant RPC isolation both fail with SQLSTATE `42501`.
+
+*(Operational note: when `BACKUP_REQUIRED=true` is enabled post-launch, any daily backup failure pages immediately via GitHub Actions failure notification.)*
+
+### 6.3 1-Command Rollback Runbook
+
+| Failure Domain | Exact 1-Command Rollback | Verification |
+| --- | --- | --- |
+| **OTA JS Bundle (bad UI/logic push)** | `npx eas-cli update:republish --group <PREVIOUS_GROUP_ID> --channel preview` *(or `--channel production`)* | See `docs/ADR-002-ZERO-LIMIT-OTA.md`. Next launch picks up previous signed bundle automatically. |
+| **Local / Staging DB Migration** | `npx supabase db reset` *(rebuilds clean schema from `supabase/migrations/`)* | Confirm all `public` tables report `relrowsecurity = true` and `relforcerowsecurity = true`. |
+| **Production DB Migration (disaster / bad DDL)** | `age -d -i /path/to/offline/vetly-backup-private.key ./latest.dump.age \| pg_restore --dbname="$SUPABASE_DB_URL" --clean --if-exists --no-owner --no-privileges --exit-on-error` | First verify `sha256sum ./latest.dump.age` matches `.manifest.json` (`ciphertext_sha256`) and prefer applying a forward down-migration SQL patch when only the last migration needs reverting. |

@@ -11,6 +11,8 @@ npm-debug.*
 *.mobileprovision
 *.orig.*
 *.pem
+keys/
+!certs/ota/certificate.pem
 .env
 .env.local
 .DS_Store
