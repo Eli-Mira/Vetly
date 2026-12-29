@@ -23,11 +23,11 @@ VETLY v2.3.0 ships JavaScript/UI fixes Over-The-Air (OTA) via `expo-updates` (`r
 
 | Control | Current State in Repo | How It Works |
 | --- | --- | --- |
-| **Runtime pinning** | Active (`"runtimeVersion": "2.3.0"` in `app.json`) | Prevents JS bundles built for a newer native binary from applying to incompatible APKs. |
+| **Runtime pinning** | Active (`"runtimeVersion": "2.4.0"` in `app.json`) | Prevents JS bundles built for a newer native binary from applying to incompatible APKs. |
 | **Automatic crash rollback** | Active (`"fallbackToCacheTimeout": 0` in `app.json`) | App launches immediately on the last known-good cached/embedded bundle; `expo-updates` rolls back automatically on fatal startup crashes (`Updates.isEmergencyLaunch`). |
 | **Localized actionable errors** | Active (`getLocalizedUpdateError` in `src/services/in-app-updates.ts`) | All EN/AR error states explain what failed and the exact next action; zero generic `"Something went wrong"` strings. |
 | **Native APK upgrade fallback** | Active (`parseNativeUpgradeRelease` + `checkNativeUpgradeFallback`) | Queries `https://api.github.com/repos/Eli-Mira/Vetly/releases/latest`, strictly validates remote `tag_name` against `/^v?\d{1,3}\.\d{1,3}\.\d{1,3}$/`, triggers **only** on remote `major`/`minor` bump, and deterministically builds `https://github.com/Eli-Mira/Vetly/releases/tag/<encoded-tag>` (never trusts remote `html_url`). |
-| **End-to-end OTA code signing** | Ready to activate (`getOtaCodeSigningStatus()` reports `codeSigningConfigured: false` until cert is provisioned) | Generate RSA keypair offline, commit **public** certificate only, keep private key strictly in EAS/CI secrets. |
+| **End-to-end OTA code signing** | **Active (`./certs/ota/certificate.pem`, `alg: rsa-v1_5-sha256`, `keyid: main`)** | Public certificate embedded in v2.4.0+ native APKs; private key stored strictly offline in gitignored `keys/ota/private-key.pem` (never committed). |
 
 #### Activating EAS Update Code Signing (One-Time Provisioning)
 
