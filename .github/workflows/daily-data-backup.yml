@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends postgresql-client-16 age || sudo apt-get install -y -qq --no-install-recommends postgresql-client age
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17 age || sudo apt-get install -y -qq --no-install-recommends postgresql-client age
           pg_dump --version
           pg_restore --version
           age --version
@@ -337,7 +337,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: vetly_ephemeral_restore_drill
@@ -363,7 +363,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends postgresql-client-16 age || sudo apt-get install -y -qq --no-install-recommends postgresql-client age
+          sudo apt-get install -y -qq --no-install-recommends postgresql-client-17 age || sudo apt-get install -y -qq --no-install-recommends postgresql-client age
           psql --version
           pg_dump --version
           pg_restore --version
