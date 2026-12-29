@@ -6,20 +6,19 @@ import {
   ConfirmationModal,
   EmptyErrorState,
   Icon,
-  PrimaryButton,
   ScreenShell,
   StatusBadge,
 } from '@/components';
 import { CareReminder } from '@/data/canonical-dataset';
-import { formatTimezoneReliabilityBadge } from '@/domain/reminders';
+import { translateReminderCategory } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-const GROUPS: { key: CareReminder['period']; title: string }[] = [
-  { key: 'Morning', title: 'Morning' },
-  { key: 'Afternoon', title: 'Afternoon' },
-  { key: 'Evening', title: 'Evening' },
-  { key: 'Upcoming', title: 'Upcoming Vaccines' },
+const GROUPS: { key: CareReminder['period']; titleKey: string }[] = [
+  { key: 'Morning', titleKey: 'groupMorning' },
+  { key: 'Afternoon', titleKey: 'groupAfternoon' },
+  { key: 'Evening', titleKey: 'groupEvening' },
+  { key: 'Upcoming', titleKey: 'groupUpcoming' },
 ];
 
 export default function RemindersHubScreen() {
@@ -98,6 +97,15 @@ export default function RemindersHubScreen() {
       ? `/pets/add-reminder?petId=${encodeURIComponent(selectedPetId)}`
       : '/pets/add-reminder';
 
+  const scheduleLabel = (schedule: CareReminder['schedule']) => {
+    if (schedule === 'Once') return store.t('scheduleOnce');
+    if (schedule === 'Daily') return store.t('scheduleDaily');
+    if (schedule === 'Every X Hours') return store.t('scheduleEveryXHours');
+    if (schedule === 'Weekly') return store.t('scheduleWeekly');
+    if (schedule === 'Monthly') return store.t('scheduleMonthly');
+    return schedule;
+  };
+
   return (
     <ScreenShell
       noPadding
@@ -106,30 +114,30 @@ export default function RemindersHubScreen() {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.headerBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText style={typography.cardTitle}>Pet Care & Reminders</AppText>
+            <AppText style={typography.cardTitle}>{store.t('remindersTitle')}</AppText>
             <View style={styles.tzBadge}>
               <Icon name="Clock" size={12} color={colors.brand.primary} />
               <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                {formatTimezoneReliabilityBadge('Africa/Cairo')}
+                {`Africa/Cairo · ${store.t('tzLocalAlarmSuffix')}`}
               </AppText>
             </View>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add Reminder"
+            accessibilityLabel={store.t('addReminderBtn')}
             onPress={() => router.push(addRoute)}
             style={styles.addBtn}
           >
             <Icon name="Plus" size={16} color={colors.text.inverse} />
             <AppText style={{ ...typography.chip, color: colors.text.inverse, fontWeight: '600' }}>
-              Add
+              {store.t('addShortBtn')}
             </AppText>
           </Pressable>
         </View>
@@ -139,17 +147,17 @@ export default function RemindersHubScreen() {
           <View style={styles.undoToast}>
             <Icon name="CheckCircle2" size={18} color={colors.status.success} />
             <AppText style={{ ...typography.supportMedium, color: colors.text.inverse, flex: 1 }}>
-              Logged {undoState.title}
+              {`${store.t('loggedToastPrefix')} ${undoState.title}`}
             </AppText>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Undo dose log"
+              accessibilityLabel={store.t('undoBtn')}
               onPress={handleUndo}
               style={styles.undoBtn}
             >
               <Icon name="RotateCcw" size={14} color={colors.brand.lavender} />
               <AppText style={{ ...typography.supportMedium, color: colors.brand.lavender }}>
-                Undo
+                {store.t('undoBtn')}
               </AppText>
             </Pressable>
           </View>
@@ -164,6 +172,7 @@ export default function RemindersHubScreen() {
         >
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ selected: selectedPetId === 'all' }}
             onPress={() => setSelectedPetId('all')}
             style={[styles.petPill, selectedPetId === 'all' && styles.petPillActive]}
           >
@@ -173,7 +182,7 @@ export default function RemindersHubScreen() {
                 color: selectedPetId === 'all' ? colors.brand.primary : colors.text.primary,
               }}
             >
-              All Pets
+              {store.t('allPetsFilter')}
             </AppText>
           </Pressable>
           {store.pets.map((pet) => {
@@ -182,6 +191,7 @@ export default function RemindersHubScreen() {
               <Pressable
                 key={pet.id}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 onPress={() => setSelectedPetId(pet.id)}
                 style={[styles.petPill, active && styles.petPillActive]}
               >
@@ -203,9 +213,10 @@ export default function RemindersHubScreen() {
             <EmptyErrorState
               kind="first-run"
               icon="Bell"
-              headline="No Care Reminders Yet"
-              description="Schedule medications, meals, deworming, and vaccine boosters with anti-double-dose caregiver tracking."
-              primaryLabel="Create First Reminder"
+              rtl={store.isRTL}
+              headline={store.t('noCareRemindersTitle')}
+              description={store.t('noCareRemindersDesc')}
+              primaryLabel={store.t('createFirstReminderBtn')}
               onPrimaryPress={() => router.push(addRoute)}
             />
           </View>
@@ -217,9 +228,9 @@ export default function RemindersHubScreen() {
                   <Icon name="CheckCircle2" size={24} color={colors.status.success} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <AppText style={typography.cardTitle}>All Caught Up for Today</AppText>
+                  <AppText style={typography.cardTitle}>{store.t('allCaughtUpDayTitle')}</AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    Every scheduled dose and care item for today is logged.
+                    {store.t('allCaughtUpDayDesc')}
                   </AppText>
                 </View>
               </View>
@@ -230,7 +241,7 @@ export default function RemindersHubScreen() {
               if (items.length === 0) return null;
               return (
                 <View key={group.key} style={styles.groupSection}>
-                  <AppText style={typography.section}>{group.title}</AppText>
+                  <AppText style={typography.section}>{store.t(group.titleKey)}</AppText>
                   {items.map((rem) => {
                     const pet = store.pets.find((p) => p.id === rem.petId);
                     const isGiven = rem.status === 'Given';
@@ -241,20 +252,17 @@ export default function RemindersHubScreen() {
                           <View style={{ flex: 1, gap: 4 }}>
                             <AppText style={typography.cardTitle}>{rem.title}</AppText>
                             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                              {pet?.name ?? 'Pet'} · {rem.dose ?? rem.category}
+                              {`${pet?.name ?? store.t('petSingular')} · ${rem.dose ?? translateReminderCategory(store.lang, rem.category)}`}
                             </AppText>
                             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
                               {rem.time ? `${rem.time} · ` : ''}
-                              {rem.dueDate ? `Due ${rem.dueDate} · ` : ''}
-                              {rem.schedule}
+                              {rem.dueDate ? `${store.t('duePrefix')} ${rem.dueDate} · ` : ''}
+                              {scheduleLabel(rem.schedule)}
                             </AppText>
                           </View>
                           <StatusBadge
-                            label={
-                              rem.status === 'Skipped'
-                                ? 'Pending'
-                                : rem.status
-                            }
+                            lang={store.lang}
+                            label={rem.status === 'Skipped' ? 'Pending' : rem.status}
                           />
                         </View>
 
@@ -268,13 +276,13 @@ export default function RemindersHubScreen() {
                                 flex: 1,
                               }}
                             >
-                              Given by {rem.loggedBy} · {rem.loggedAt}
+                              {`${store.t('alreadyGiven')} ${rem.loggedBy} · ${rem.loggedAt}`}
                             </AppText>
                           </View>
                         ) : isSkipped ? (
                           <View style={styles.skippedPill}>
                             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                              Skipped for this cycle
+                              {store.t('skippedCycleNote')}
                             </AppText>
                           </View>
                         ) : null}
@@ -283,7 +291,9 @@ export default function RemindersHubScreen() {
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={
-                              isGiven ? `Log another dose for ${rem.title}` : `Mark ${rem.title} given`
+                              isGiven
+                                ? `${store.t('logAgainBtn')} ${rem.title}`
+                                : `${store.t('markGiven')} ${rem.title}`
                             }
                             onPress={() => handleMarkGiven(rem)}
                             style={[styles.actionBtn, isGiven ? styles.actionSecondary : styles.actionPrimary]}
@@ -300,7 +310,7 @@ export default function RemindersHubScreen() {
                                 fontWeight: '600',
                               }}
                             >
-                              {isGiven ? 'Log Again' : 'Mark Given'}
+                              {isGiven ? store.t('logAgainBtn') : store.t('markGiven')}
                             </AppText>
                           </Pressable>
 
@@ -309,7 +319,7 @@ export default function RemindersHubScreen() {
                             onPress={() => store.snoozeReminder(rem.id, 15)}
                             style={styles.actionOutline}
                           >
-                            <AppText style={typography.chip}>Snooze 15m</AppText>
+                            <AppText style={typography.chip}>{store.t('snooze15m')}</AppText>
                           </Pressable>
 
                           <Pressable
@@ -317,7 +327,7 @@ export default function RemindersHubScreen() {
                             onPress={() => store.snoozeReminder(rem.id, 60)}
                             style={styles.actionOutline}
                           >
-                            <AppText style={typography.chip}>1h</AppText>
+                            <AppText style={typography.chip}>{store.t('snooze1h')}</AppText>
                           </Pressable>
 
                           <Pressable
@@ -326,7 +336,7 @@ export default function RemindersHubScreen() {
                             style={styles.actionOutline}
                           >
                             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                              Skip
+                              {store.t('skipBtn')}
                             </AppText>
                           </Pressable>
                         </View>
@@ -343,14 +353,17 @@ export default function RemindersHubScreen() {
       <ConfirmationModal
         visible={Boolean(doubleDoseGuard)}
         variant="warning"
-        title="Double-Dose Guard"
+        title={store.t('doubleDoseGuardTitle')}
         message={
           doubleDoseGuard
-            ? `Already given by ${doubleDoseGuard.previousCaregiver} at ${doubleDoseGuard.previousTime}. Log a second dose anyway?`
+            ? store
+                .t('doubleDoseGuardMsg')
+                .replace('{name}', doubleDoseGuard.previousCaregiver)
+                .replace('{time}', doubleDoseGuard.previousTime)
             : ''
         }
-        confirmLabel="Log Second Dose"
-        cancelLabel="Cancel"
+        confirmLabel={store.t('logSecondDoseBtn')}
+        cancelLabel={store.t('cancelLabel')}
         onConfirm={handleConfirmSecondDose}
         onCancel={() => setDoubleDoseGuard(null)}
       />

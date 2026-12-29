@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View, type ViewStyle } from 'react-native';
 import { colors, radii, spacing } from '@/theme/tokens';
+import { useAppRtl } from '@/theme/rtl-context';
 
 export interface SkeletonBoxProps {
   width?: ViewStyle['width'];
@@ -10,6 +11,7 @@ export interface SkeletonBoxProps {
 }
 
 export function SkeletonBox({ width = '100%', height = 14, radius = radii.chip, style }: SkeletonBoxProps) {
+  const { isRTL } = useAppRtl();
   const opacity = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
     const animation = Animated.loop(
@@ -23,7 +25,7 @@ export function SkeletonBox({ width = '100%', height = 14, radius = radii.chip, 
   }, [opacity]);
   return (
     <Animated.View
-      accessibilityLabel="Loading"
+      accessibilityLabel={isRTL ? 'جاري التحميل' : 'Loading'}
       style={[styles.box, { width, height, borderRadius: radius, opacity }, style]}
     />
   );

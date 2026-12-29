@@ -21,18 +21,18 @@ import {
 } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-const TRANSFER_SECTIONS = [
-  'Allergies & Alerts',
-  'Active Medications',
-  'Vaccine Ledger',
-  'Recent Lab Reports',
-  'Weight Curve',
-] as const;
+const TRANSFER_SECTIONS: { value: string; key: string }[] = [
+  { value: 'Allergies & Alerts', key: 'secAllergies' },
+  { value: 'Active Medications', key: 'secMeds' },
+  { value: 'Vaccine Ledger', key: 'secVaccines' },
+  { value: 'Recent Lab Reports', key: 'secLabs' },
+  { value: 'Weight Curve', key: 'secWeight' },
+];
 
-const EXPIRY_OPTIONS: VetTransferPack['expiresIn'][] = [
-  '24 Hours',
-  '7 Days',
-  'One-Time View',
+const EXPIRY_OPTIONS: { value: VetTransferPack['expiresIn']; key: string }[] = [
+  { value: '24 Hours', key: 'exp24Hours' },
+  { value: '7 Days', key: 'exp7Days' },
+  { value: 'One-Time View', key: 'expOneTime' },
 ];
 
 const PIN_LENGTH = 6;
@@ -46,12 +46,15 @@ export default function VetTransferScreen() {
       ? initialPetId
       : (store.pets[0]?.id ?? 'pet-1'),
   );
-  const [selectedSections, setSelectedSections] = useState<string[]>([...TRANSFER_SECTIONS]);
+  const [selectedSections, setSelectedSections] = useState<string[]>(
+    TRANSFER_SECTIONS.map((s) => s.value),
+  );
   const [expiresIn, setExpiresIn] = useState<VetTransferPack['expiresIn']>('24 Hours');
   const [pinProtected, setPinProtected] = useState(false);
   const [pinCode, setPinCode] = useState('');
   const [pinError, setPinError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [fallbackToken] = useState(() => generateOpaqueToken(16));
 
@@ -63,6 +66,12 @@ export default function VetTransferScreen() {
   );
 
   const pinIsValid = !pinProtected || /^\d{6}$/.test(pinCode);
+
+  const expiryLabel = (value: VetTransferPack['expiresIn']) => {
+    if (value === '24 Hours') return store.t('exp24Hours');
+    if (value === '7 Days') return store.t('exp7Days');
+    return store.t('expOneTime');
+  };
 
   const activePack = useMemo(() => {
     const forPet = [...store.vetTransfers]
@@ -94,22 +103,22 @@ export default function VetTransferScreen() {
 
   const handleGeneratePack = () => {
     if (pinProtected && !/^\d{6}$/.test(pinCode)) {
-      setPinError('Enter a 6-digit numeric PIN before generating a PIN-locked link.');
+      setPinError(store.t('errPinInvalid'));
       return;
     }
     setPinError('');
     const pinHash = pinProtected ? hashTransferPin(pinCode) : undefined;
     store.createVetTransfer(selectedPetId, selectedSections, expiresIn, pinProtected, pinHash);
-    // Clear plaintext PIN from local state immediately after hashing
     setPinCode('');
   };
 
   const copyShareLink = async (url: string, id: string) => {
+    setActionError('');
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(url);
       } catch {
-        // Fallback silently to visual copied state
+        setActionError(store.t('errClipboardFailed'));
       }
     }
     setCopiedId(id);
@@ -117,6 +126,7 @@ export default function VetTransferScreen() {
   };
 
   const shareViaWhatsApp = async (url: string) => {
+    setActionError('');
     const text = `VETLY 1-Tap Vet Handoff for ${selectedPet?.name ?? 'Pet'} (${expiresIn}): ${url}`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     try {
@@ -128,7 +138,11 @@ export default function VetTransferScreen() {
     } catch {
       // Fallback to native Share sheet
     }
-    await Share.share({ message: text });
+    try {
+      await Share.share({ message: text });
+    } catch {
+      setActionError(store.t('errShareUnavailable'));
+    }
   };
 
   return (
@@ -139,16 +153,16 @@ export default function VetTransferScreen() {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.headerBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.cardTitle}>1-Tap Vet Transfer</AppText>
+            <AppText style={typography.cardTitle}>{store.t('vetTransferTitle')}</AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Instant read-only clinic handoff pack
+              {store.t('vetTransferSubtitle')}
             </AppText>
           </View>
           <View style={styles.freePill}>
@@ -159,9 +173,22 @@ export default function VetTransferScreen() {
         </View>
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
+        {actionError ? (
+          <View style={styles.errorBanner} accessibilityRole="alert">
+            <Icon name="AlertTriangle" size={16} color={colors.status.error} />
+            <AppText style={{ ...typography.support, color: colors.status.error, flex: 1 }}>
+              {actionError}
+            </AppText>
+          </View>
+        ) : null}
+
         <View style={styles.section}>
-          <AppText style={typography.section}>Select Pet</AppText>
+          <AppText style={typography.section}>{store.t('selectPetTitle')}</AppText>
           <View style={styles.chipRow}>
             {store.pets.map((pet) => {
               const active = pet.id === selectedPetId;
@@ -169,6 +196,7 @@ export default function VetTransferScreen() {
                 <Pressable
                   key={pet.id}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setSelectedPetId(pet.id)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -183,7 +211,7 @@ export default function VetTransferScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {pet.name} ({pet.breed})
+                    {`${pet.name} (${pet.breed})`}
                   </AppText>
                 </Pressable>
               );
@@ -192,22 +220,24 @@ export default function VetTransferScreen() {
         </View>
 
         <View style={styles.card}>
-          <AppText style={typography.cardTitle}>Included Health Sections</AppText>
+          <AppText style={typography.cardTitle}>{store.t('includedSectionsTitle')}</AppText>
           {TRANSFER_SECTIONS.map((section, idx) => {
-            const checked = selectedSections.includes(section);
+            const checked = selectedSections.includes(section.value);
             return (
-              <View key={section}>
+              <View key={section.value}>
                 {idx > 0 ? <Divider /> : null}
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked }}
-                  onPress={() => toggleSection(section)}
+                  onPress={() => toggleSection(section.value)}
                   style={styles.checkRow}
                 >
                   <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
                     {checked ? <Icon name="Check" size={14} color={colors.text.inverse} /> : null}
                   </View>
-                  <AppText style={{ ...typography.bodyMedium, flex: 1 }}>{section}</AppText>
+                  <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
+                    {store.t(section.key)}
+                  </AppText>
                 </Pressable>
               </View>
             );
@@ -215,15 +245,16 @@ export default function VetTransferScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.cardTitle}>Link Expiry</AppText>
+          <AppText style={typography.cardTitle}>{store.t('linkExpiryTitle')}</AppText>
           <View style={styles.chipRow}>
             {EXPIRY_OPTIONS.map((option) => {
-              const active = option === expiresIn;
+              const active = option.value === expiresIn;
               return (
                 <Pressable
-                  key={option}
+                  key={option.value}
                   accessibilityRole="button"
-                  onPress={() => setExpiresIn(option)}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setExpiresIn(option.value)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
                   <AppText
@@ -232,7 +263,7 @@ export default function VetTransferScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {option}
+                    {store.t(option.key)}
                   </AppText>
                 </Pressable>
               );
@@ -245,14 +276,14 @@ export default function VetTransferScreen() {
             <View style={{ flex: 1, gap: 2 }}>
               <View style={styles.inlineTitle}>
                 <Icon name="Lock" size={18} color={colors.brand.primary} />
-                <AppText style={typography.supportMedium}>Optional 6-Digit PIN Lock</AppText>
+                <AppText style={typography.supportMedium}>{store.t('pinLockTitle')}</AppText>
               </View>
               <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                Require clinic staff to enter your 6-digit PIN before viewing
+                {store.t('pinLockSub')}
               </AppText>
             </View>
             <Switch
-              accessibilityLabel="Toggle 6-digit PIN protection"
+              accessibilityLabel={store.t('pinLockTitle')}
               value={pinProtected}
               onValueChange={(val) => {
                 setPinProtected(val);
@@ -268,8 +299,8 @@ export default function VetTransferScreen() {
 
           {pinProtected ? (
             <InputField
-              label="6-Digit Access PIN"
-              placeholder="Enter 6 digits"
+              label={store.t('pinInputLabel')}
+              placeholder={store.t('pinInputPlaceholder')}
               value={pinCode}
               onChangeText={(text) => {
                 setPinCode(text.replace(/[^0-9]/g, '').slice(0, PIN_LENGTH));
@@ -280,13 +311,13 @@ export default function VetTransferScreen() {
               maxLength={PIN_LENGTH}
               leadingIcon="Lock"
               valid={pinCode.length === PIN_LENGTH}
-              helperText="Share your PIN verbally at the clinic desk—it is never shown on screen or stored in plaintext."
+              helperText={store.t('pinHelperText')}
               errorText={pinError || undefined}
             />
           ) : null}
 
           <SecondaryButton
-            label="Update Transfer Link"
+            label={store.t('updateTransferLinkBtn')}
             leftIcon="RotateCcw"
             onPress={handleGeneratePack}
             disabled={!pinIsValid}
@@ -296,7 +327,7 @@ export default function VetTransferScreen() {
 
         <View style={styles.qrCard}>
           <AppText style={typography.cardTitle}>
-            {selectedPet?.name ?? 'Pet'} Live Clinic Handoff QR
+            {store.t('liveHandoffQrTitle').replace('{name}', selectedPet?.name ?? store.t('petSingular'))}
           </AppText>
           <QrCodeSvg
             value={activePack.shareUrl}
@@ -309,25 +340,24 @@ export default function VetTransferScreen() {
             {activePack.shareUrl}
           </AppText>
           <AppText style={{ ...typography.chip, color: colors.text.secondary, textAlign: 'center' }}>
-            Expires: {activePack.expiresIn}
-            {activePack.pinProtected ? ' · 6-Digit PIN Protected' : ' · Read-Only Access'}
+            {`${store.t('expiresPrefix')} ${expiryLabel(activePack.expiresIn)} · ${activePack.pinProtected ? store.t('pinProtectedTag') : store.t('readOnlyAccessTag')}`}
           </AppText>
 
           <View style={styles.qrActions}>
             <PrimaryButton
-              label={copiedId === activePack.id ? 'Link Copied' : 'Copy Read-Only Link'}
+              label={copiedId === activePack.id ? store.t('linkCopiedBtn') : store.t('copyReadOnlyLinkBtn')}
               leftIcon={copiedId === activePack.id ? 'Check' : 'Copy'}
               onPress={() => void copyShareLink(activePack.shareUrl, activePack.id)}
               fullWidth
             />
             <SecondaryButton
-              label="Share via WhatsApp"
+              label={store.t('caregiversShareShort')}
               leftIcon="Share2"
               onPress={() => void shareViaWhatsApp(activePack.shareUrl)}
               fullWidth
             />
             <SecondaryButton
-              label="Export Bilingual PDF (AR/EN)"
+              label={store.t('exportBilingualPdfBtn')}
               leftIcon="Download"
               onPress={() => setPdfPreviewOpen(true)}
               fullWidth
@@ -336,7 +366,7 @@ export default function VetTransferScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Active Shared Links</AppText>
+          <AppText style={typography.section}>{store.t('activeSharedLinksTitle')}</AppText>
           {store.vetTransfers.map((pack) => {
             const pet = store.pets.find((p) => p.id === pack.petId);
             return (
@@ -344,14 +374,13 @@ export default function VetTransferScreen() {
                 <View style={styles.linkHeader}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText style={typography.supportMedium}>
-                      {pet?.name ?? 'Pet'} · {pack.expiresIn}
+                      {`${pet?.name ?? store.t('petSingular')} · ${expiryLabel(pack.expiresIn)}`}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.brand.primary }} numberOfLines={1}>
                       {pack.shareUrl}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      {pack.includedSections.length} sections · Created {pack.createdAt}
-                      {pack.pinProtected ? ' · PIN Locked' : ''}
+                      {`${pack.includedSections.length} ${store.t('sectionsSuffix')} · ${store.t('createdPrefix')} ${pack.createdAt}${pack.pinProtected ? ` · ${store.t('pinLockedShort')}` : ''}`}
                     </AppText>
                   </View>
                   <View
@@ -371,14 +400,14 @@ export default function VetTransferScreen() {
                         fontWeight: '600',
                       }}
                     >
-                      {pack.revoked ? 'Revoked' : 'Active'}
+                      {pack.revoked ? store.t('revokedLabel') : store.t('activeLabel')}
                     </AppText>
                   </View>
                 </View>
 
                 {!pack.revoked ? (
                   <DestructiveButton
-                    label="Revoke Access"
+                    label={store.t('revokeAccessBtn')}
                     leftIcon="XCircle"
                     onPress={() => store.revokeVetTransfer(pack.id)}
                     fullWidth
@@ -393,10 +422,10 @@ export default function VetTransferScreen() {
       <BottomSheet
         visible={pdfPreviewOpen}
         onClose={() => setPdfPreviewOpen(false)}
-        title="Bilingual PDF Preview (AR / EN)"
+        title={store.t('pdfPreviewTitle')}
         footer={
           <PrimaryButton
-            label="Share Bilingual Summary"
+            label={store.t('shareBilingualSummaryBtn')}
             leftIcon="Share2"
             onPress={() =>
               void Share.share({
@@ -420,7 +449,7 @@ export default function VetTransferScreen() {
             Patient / الحيوان: {selectedPet?.name} · {selectedPet?.breed} ({selectedPet?.weight})
           </AppText>
           <AppText style={{ ...typography.support, color: colors.status.error }}>
-            Allergies / الحساسية: {selectedPet?.allergies || 'None'}
+            Allergies / الحساسية: {selectedPet?.allergies || store.t('noneLabel')}
           </AppText>
         </View>
 
@@ -432,12 +461,12 @@ export default function VetTransferScreen() {
             {petMeds.length ? (
               petMeds.map((med) => (
                 <AppText key={med.id} style={{ ...typography.support, color: colors.text.secondary }}>
-                  • {med.title} ({med.dose ?? med.schedule})
+                  {`• ${med.title} (${med.dose ?? med.schedule})`}
                 </AppText>
               ))
             ) : (
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                • No active medications logged
+                {`• ${store.t('noActiveMedsLogged')}`}
               </AppText>
             )}
           </View>
@@ -450,7 +479,7 @@ export default function VetTransferScreen() {
             </AppText>
             {petVaccines.map((vac) => (
               <AppText key={vac.id} style={{ ...typography.support, color: colors.text.secondary }}>
-                • {vac.name} ({vac.dateAdministered}) — {vac.status}
+                {`• ${vac.name} (${vac.dateAdministered}) — ${vac.status}`}
               </AppText>
             ))}
           </View>
@@ -463,7 +492,7 @@ export default function VetTransferScreen() {
             </AppText>
             {petRecords.map((rec) => (
               <AppText key={rec.id} style={{ ...typography.support, color: colors.text.secondary }}>
-                • {rec.title} · {rec.clinic} ({rec.date})
+                {`• ${rec.title} · ${rec.clinic} (${rec.date})`}
               </AppText>
             ))}
           </View>
@@ -511,6 +540,14 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
     paddingBottom: spacing.xxxl,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radii.card,
+    backgroundColor: colors.status.errorBg,
+    padding: spacing.md,
   },
   section: {
     gap: spacing.sm,

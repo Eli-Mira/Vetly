@@ -366,6 +366,43 @@ export function FadeSlideIn({ children, delay = 0, style }: FadeSlideInProps) {
   );
 }
 
+export interface SkeletonFadeProps {
+  children: ReactNode;
+  delay?: number;
+  duration?: number;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Smooth opacity-only skeleton-to-content fade (220ms default, native driver gated on web). */
+export function SkeletonFade({
+  children,
+  delay = 0,
+  duration = 220,
+  style,
+}: SkeletonFadeProps) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReduceMotion();
+
+  useEffect(() => {
+    opacity.setValue(0);
+    const anim = Animated.timing(opacity, {
+      toValue: 1,
+      duration: reduceMotion ? 120 : duration,
+      delay: reduceMotion ? 0 : delay,
+      easing: EASE_OUT_UI,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [delay, duration, opacity, reduceMotion]);
+
+  return (
+    <Animated.View style={[style, { opacity }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   heartHit: {
     minWidth: layout.minTouchTarget,

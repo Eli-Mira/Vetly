@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Icon, PrimaryButton, SecondaryButton } from '@/components';
+import { translateRecordType } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -29,6 +30,7 @@ export default function OcrScannerScreen() {
   const [queuedCount, setQueuedCount] = useState(0);
 
   const selectedPet = store.pets.find((p) => p.id === selectedPetId) ?? store.pets[0];
+  const modeDisplay = translateRecordType(store.lang, mode);
 
   const openReview = (source: 'camera' | 'gallery' | 'pdf') => {
     if (offlineQueue && source === 'camera') {
@@ -42,11 +44,11 @@ export default function OcrScannerScreen() {
 
   return (
     <View style={styles.root}>
-      <SafeAreaView style={styles.frame}>
+      <SafeAreaView style={[styles.frame, { direction: store.isRTL ? 'rtl' : 'ltr' }]}>
         <View style={styles.topBar}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close scanner"
+            accessibilityLabel={store.t('closeLabel')}
             onPress={() => router.back()}
             style={styles.iconControl}
           >
@@ -55,16 +57,18 @@ export default function OcrScannerScreen() {
 
           <View style={styles.titleWrap}>
             <AppText style={{ ...typography.cardTitle, color: colors.text.inverse }}>
-              Smart Document Scanner
+              {store.t('ocrScannerTitle')}
             </AppText>
             <AppText style={{ ...typography.chip, color: colors.brand.lavender }}>
-              {selectedPet ? `${selectedPet.name} · Health Wallet` : 'Health Wallet'}
+              {selectedPet
+                ? `${selectedPet.name} · ${store.t('healthWalletSub')}`
+                : store.t('healthWalletSub')}
             </AppText>
           </View>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={flashOn ? 'Turn flash off' : 'Turn flash on'}
+            accessibilityLabel={flashOn ? store.t('flashOnLabel') : store.t('flashAutoLabel')}
             onPress={() => setFlashOn((prev) => !prev)}
             style={[styles.iconControl, flashOn && styles.flashActive]}
           >
@@ -83,7 +87,8 @@ export default function OcrScannerScreen() {
               <Pressable
                 key={pet.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Scan for ${pet.name}`}
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={pet.name}
                 onPress={() => setSelectedPetId(pet.id)}
                 style={[styles.petChip, active && styles.petChipActive]}
               >
@@ -100,7 +105,7 @@ export default function OcrScannerScreen() {
           })}
           <View style={styles.flashBadge}>
             <AppText style={{ ...typography.chip, color: colors.brand.lavender }}>
-              {flashOn ? 'Flash: On' : 'Flash: Auto'}
+              {flashOn ? store.t('flashOnLabel') : store.t('flashAutoLabel')}
             </AppText>
           </View>
         </View>
@@ -120,7 +125,7 @@ export default function OcrScannerScreen() {
                 textAlign: 'center',
               }}
             >
-              Align {mode} inside frame
+              {store.t('alignInsideFrame').replace('{mode}', modeDisplay)}
             </AppText>
             <AppText
               style={{
@@ -129,7 +134,7 @@ export default function OcrScannerScreen() {
                 textAlign: 'center',
               }}
             >
-              Auto-detects vaccine names, batch numbers, dates & clinic
+              {store.t('autoDetectHint')}
             </AppText>
           </View>
 
@@ -137,14 +142,14 @@ export default function OcrScannerScreen() {
             <View style={styles.queueNotice}>
               <View style={{ flex: 1, gap: 2 }}>
                 <AppText style={{ ...typography.supportMedium, color: colors.text.inverse }}>
-                  {queuedCount} scan queued offline
+                  {store.t('queuedOfflineTitle').replace('{count}', String(queuedCount))}
                 </AppText>
                 <AppText style={{ ...typography.chip, color: colors.brand.lavender }}>
-                  Saved locally for review when ready
+                  {store.t('queuedOfflineSub')}
                 </AppText>
               </View>
               <SecondaryButton
-                label="Review"
+                label={store.t('reviewBtn')}
                 onPress={() =>
                   router.push(
                     `/pets/ocr-review?petId=${encodeURIComponent(selectedPetId)}&mode=${encodeURIComponent(mode)}&offline=1`,
@@ -175,7 +180,7 @@ export default function OcrScannerScreen() {
                     }}
                     numberOfLines={1}
                   >
-                    {item}
+                    {translateRecordType(store.lang, item)}
                   </AppText>
                 </Pressable>
               );
@@ -191,17 +196,17 @@ export default function OcrScannerScreen() {
               />
               <View style={{ flex: 1 }}>
                 <AppText style={{ ...typography.supportMedium, color: colors.text.inverse }}>
-                  Offline Scan Queue
+                  {store.t('offlineQueueTitle')}
                 </AppText>
                 <AppText style={{ ...typography.chip, color: colors.brand.lavender }}>
                   {offlineQueue
-                    ? 'Captures are saved locally to sync later'
-                    : 'Instant OCR extraction enabled'}
+                    ? store.t('offlineQueueOnSub')
+                    : store.t('offlineQueueOffSub')}
                 </AppText>
               </View>
             </View>
             <Switch
-              accessibilityLabel="Toggle offline scan queue"
+              accessibilityLabel={store.t('offlineQueueTitle')}
               value={offlineQueue}
               onValueChange={setOfflineQueue}
               trackColor={{ false: '#3E3654', true: colors.brand.primary }}
@@ -212,19 +217,19 @@ export default function OcrScannerScreen() {
           <View style={styles.actionRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Choose from gallery"
+              accessibilityLabel={store.t('galleryBtn')}
               onPress={() => openReview('gallery')}
               style={styles.sideAction}
             >
               <Icon name="Camera" size={20} color={colors.text.inverse} />
               <AppText style={{ ...typography.chip, color: colors.text.inverse }}>
-                Gallery
+                {store.t('galleryBtn')}
               </AppText>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={offlineQueue ? 'Queue document scan' : 'Capture document'}
+              accessibilityLabel={offlineQueue ? store.t('queueOpenReviewBtn') : store.t('captureExtractBtn')}
               onPress={() => openReview('camera')}
               style={styles.shutterOuter}
             >
@@ -239,19 +244,19 @@ export default function OcrScannerScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Upload PDF"
+              accessibilityLabel={store.t('uploadPdfBtn')}
               onPress={() => openReview('pdf')}
               style={styles.sideAction}
             >
               <Icon name="Paperclip" size={20} color={colors.text.inverse} />
               <AppText style={{ ...typography.chip, color: colors.text.inverse }}>
-                Upload PDF
+                {store.t('uploadPdfBtn')}
               </AppText>
             </Pressable>
           </View>
 
           <PrimaryButton
-            label={offlineQueue ? 'Queue & Open Extraction Review' : 'Capture & Extract Details'}
+            label={offlineQueue ? store.t('queueOpenReviewBtn') : store.t('captureExtractBtn')}
             leftIcon="Sparkles"
             onPress={() =>
               router.push(
@@ -319,7 +324,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.lavender,
   },
   flashBadge: {
-    marginLeft: 'auto',
+    marginStart: 'auto',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radii.full,

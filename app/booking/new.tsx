@@ -13,7 +13,6 @@ import {
   PrimaryButton,
   ScreenShell,
   SecondaryButton,
-  StatusBadge,
   TextButton,
   TrustBadge,
   initialsFromName,
@@ -23,20 +22,65 @@ import {
   TIME_SLOTS,
   type Appointment,
 } from '@/data/canonical-dataset';
-import { hasDuplicateBooking } from '@/domain/booking';
+import { createIdempotencyKey, hasDuplicateBooking } from '@/domain/booking';
 import { validateEgyptPhone, validateEmail } from '@/domain/validation';
+import { translateLocation, translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-const STEP_LABELS = [
-  'Select Pet',
-  'Doctor & Clinic',
-  'Select Date',
-  'Select Time',
-  'Review Summary',
-  'Confirm Booking',
-  'Confirmed',
-] as const;
+const TOTAL_STEPS = 6;
+
+const PERIOD_AR: Record<string, string> = {
+  Morning: 'صباحاً',
+  Afternoon: 'ظهراً',
+  Evening: 'مساءً',
+};
+
+const DAY_AR: Record<string, string> = {
+  Sun: 'الأحد',
+  Mon: 'الإثنين',
+  Tue: 'الثلاثاء',
+  Wed: 'الأربعاء',
+  Thu: 'الخميس',
+  Fri: 'الجمعة',
+  Sat: 'السبت',
+};
+
+const MONTH_AR: Record<string, string> = {
+  Jan: 'يناير',
+  January: 'يناير',
+  Feb: 'فبراير',
+  February: 'فبراير',
+  Mar: 'مارس',
+  March: 'مارس',
+  Apr: 'أبريل',
+  April: 'أبريل',
+  May: 'مايو',
+  Jun: 'يونيو',
+  June: 'يونيو',
+  Jul: 'يوليو',
+  July: 'يوليو',
+  Aug: 'أغسطس',
+  August: 'أغسطس',
+  Sep: 'سبتمبر',
+  September: 'سبتمبر',
+  Oct: 'أكتوبر',
+  October: 'أكتوبر',
+  Nov: 'نوفمبر',
+  November: 'نوفمبر',
+  Dec: 'ديسمبر',
+  December: 'ديسمبر',
+};
+
+function formatDisplayDate(fullDate: string, isAr: boolean): string {
+  if (!isAr) return fullDate;
+  return fullDate.replace(/\b([A-Za-z]+)\b/g, (m) => MONTH_AR[m] ?? m);
+}
+
+function formatDisplayTime(time: string, isAr: boolean): string {
+  if (!isAr) return time;
+  return time.replace(/\bAM\b/i, 'ص').replace(/\bPM\b/i, 'م');
+}
 
 function firstParam(val: string | string[] | undefined): string | undefined {
   return typeof val === 'string' ? val : val?.[0];
@@ -50,6 +94,33 @@ export default function NewBookingScreen() {
     time?: string;
   }>();
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
+  const stepLabels = useMemo(
+    () => [
+      tr('Pet', 'الحيوان'),
+      tr('Doctor', 'الطبيب'),
+      tr('Date', 'التاريخ'),
+      tr('Time', 'الوقت'),
+      tr('Review', 'مراجعة'),
+      tr('Confirm', 'تأكيد'),
+    ],
+    [isAr],
+  );
+
+  const stepFullLabels = useMemo(
+    () => [
+      tr('Select Pet', 'اختيار الحيوان'),
+      tr('Doctor & Clinic', 'الطبيب والعيادة'),
+      tr('Select Date', 'اختيار التاريخ'),
+      tr('Select Time', 'اختيار الوقت'),
+      tr('Review Summary', 'مراجعة الملخص'),
+      tr('Confirm Booking', 'تأكيد الحجز'),
+      tr('Confirmed', 'تم التأكيد'),
+    ],
+    [isAr],
+  );
 
   const paramDoctorId = firstParam(params.doctorId);
   const paramPetId = firstParam(params.petId);
@@ -95,6 +166,8 @@ export default function NewBookingScreen() {
 
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+  // Persists across rapid double-taps for the same booking selection; resets when user changes doctor/pet/date/time.
+  const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
 
@@ -105,6 +178,10 @@ export default function NewBookingScreen() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
 
+  const resetIdempotencyKey = () => {
+    idempotencyKeyRef.current = createIdempotencyKey();
+  };
+
   useEffect(() => {
     if (!selectedPetId && store.pets[0]) {
       setSelectedPetId(store.pets[0].id);
@@ -114,6 +191,7 @@ export default function NewBookingScreen() {
   useEffect(() => {
     if (paramDoctorId && store.doctors.some((d) => d.id === paramDoctorId)) {
       setSelectedDoctorId(paramDoctorId);
+      resetIdempotencyKey();
     }
   }, [paramDoctorId, store.doctors]);
 
@@ -181,12 +259,20 @@ export default function NewBookingScreen() {
         pet: selectedPet,
         date: selectedDate,
         time: selectedTime,
+        idempotencyKey: idempotencyKeyRef.current,
         vetQuestions:
           store.pendingVetQuestions.length > 0 ? [...store.pendingVetQuestions] : undefined,
       });
 
       if (!result.ok) {
-        setBookingError(result.error);
+        const err = result.error.toLowerCase();
+        if (err.includes('already exists') || err.includes('duplicate')) {
+          setBookingError(store.t('errDuplicateBooking'));
+        } else if (err.includes('doctor') || err.includes('pet')) {
+          setBookingError(store.t('errDoctorPetRequired'));
+        } else {
+          setBookingError(isAr ? store.t('errSaveFailed') : result.error);
+        }
         return;
       }
 
@@ -218,18 +304,25 @@ export default function NewBookingScreen() {
     setAuthError(null);
 
     if (!guestName.trim()) {
-      setAuthError('Full name is required to confirm your clinic booking.');
+      setAuthError(
+        tr(
+          'Enter your full name to confirm your clinic booking.',
+          'أدخل اسمك الكامل لتأكيد حجز العيادة. بياناتك الأخرى ما زالت محفوظة.',
+        ),
+      );
       return;
     }
     const phoneErr = validateEgyptPhone(guestPhone);
     if (phoneErr) {
-      setAuthError(phoneErr);
+      setAuthError(store.t('errInvalidEgyptPhone'));
       return;
     }
     if (guestEmail.trim()) {
       const emailErr = validateEmail(guestEmail);
       if (emailErr) {
-        setAuthError(emailErr);
+        setAuthError(
+          isAr ? 'أدخل بريداً إلكترونياً صحيحاً أو اترك الحقل فارغاً.' : emailErr,
+        );
         return;
       }
     }
@@ -244,11 +337,16 @@ export default function NewBookingScreen() {
       setAuthSheetOpen(false);
       executeBooking();
     } catch {
-      setAuthError('Unable to complete sign-in. Please try again.');
+      setAuthError(store.t('errSaveFailed'));
     } finally {
       setMigrating(false);
     }
   };
+
+  const stepOfText = store
+    .t('bookingStepOf')
+    .replace('{step}', String(Math.min(step, TOTAL_STEPS)))
+    .replace('{total}', String(TOTAL_STEPS));
 
   const header = (
     <View style={styles.headerWrap}>
@@ -256,7 +354,7 @@ export default function NewBookingScreen() {
         {step < 7 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={store.t('back')}
             onPress={handleBack}
             style={styles.backBtn}
           >
@@ -267,31 +365,90 @@ export default function NewBookingScreen() {
         )}
         <View style={styles.headerCenter}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
-            {step === 7 ? 'Booking Confirmed' : 'Book Clinic Visit'}
+            {step === 7 ? store.t('bookingConfirmedTitle') : store.t('bookingNewTitle')}
           </AppText>
           <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-            Step {step} of 7 · {STEP_LABELS[step - 1]}
+            {step === 7 ? stepFullLabels[6] : `${stepOfText} · ${stepFullLabels[step - 1]}`}
           </AppText>
         </View>
         <View style={styles.backBtn} />
       </View>
 
       <View
-        style={styles.stepperTrack}
+        style={styles.connectedStepper}
         accessibilityRole="progressbar"
-        accessibilityValue={{ min: 1, max: 7, now: step }}
+        accessibilityValue={{ min: 1, max: TOTAL_STEPS, now: Math.min(step, TOTAL_STEPS) }}
       >
-        {STEP_LABELS.map((label, idx) => {
+        {stepLabels.map((label, idx) => {
           const stepNum = idx + 1;
-          const active = stepNum <= step;
+          const completed = step > stepNum || step === 7;
+          const active = step === stepNum;
+          const leftFilled = step > stepNum || step === 7 || active;
+          const rightFilled = step > stepNum || step === 7;
           return (
-            <View key={label} style={styles.stepCell}>
-              <View
-                style={[
-                  styles.stepBar,
-                  { backgroundColor: active ? colors.brand.primary : colors.border.subtle },
-                ]}
-              />
+            <View key={stepNum} style={styles.stepNodeWrap}>
+              <View style={styles.stepTrackRow}>
+                <View
+                  style={[
+                    styles.trackLine,
+                    {
+                      backgroundColor:
+                        idx === 0
+                          ? 'transparent'
+                          : leftFilled
+                            ? colors.brand.primary
+                            : colors.border.subtle,
+                    },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.stepCircle,
+                    completed && styles.stepCircleCompleted,
+                    active && styles.stepCircleActive,
+                  ]}
+                >
+                  {completed ? (
+                    <Icon name="Check" size={12} color={colors.text.inverse} strokeWidth={2.5} />
+                  ) : (
+                    <AppText
+                      style={{
+                        fontSize: 11,
+                        lineHeight: 14,
+                        fontWeight: '700',
+                        color: active ? colors.text.inverse : colors.text.secondary,
+                      }}
+                    >
+                      {stepNum}
+                    </AppText>
+                  )}
+                </View>
+                <View
+                  style={[
+                    styles.trackLine,
+                    {
+                      backgroundColor:
+                        idx === TOTAL_STEPS - 1
+                          ? 'transparent'
+                          : rightFilled
+                            ? colors.brand.primary
+                            : colors.border.subtle,
+                    },
+                  ]}
+                />
+              </View>
+              <AppText
+                numberOfLines={1}
+                style={{
+                  fontSize: 10,
+                  lineHeight: 13,
+                  fontWeight: active || completed ? '600' : '400',
+                  color: active || completed ? colors.brand.primary : colors.text.secondary,
+                  textAlign: 'center',
+                }}
+              >
+                {label}
+              </AppText>
             </View>
           );
         })}
@@ -306,12 +463,12 @@ export default function NewBookingScreen() {
           <View style={styles.footerPrice}>
             <AppText style={typography.cardTitle}>{selectedDoctor.fee}</AppText>
             <AppText style={{ ...typography.chip, color: colors.status.success }}>
-              0 EGP booking fee
+              {store.t('zeroBookingFee')}
             </AppText>
           </View>
         ) : null}
         <PrimaryButton
-          label={step === 5 ? 'Proceed to Confirm' : 'Continue'}
+          label={step === 5 ? tr('Proceed to Confirm', 'المتابعة للتأكيد') : store.t('continueLabel')}
           onPress={() => {
             setBookingError(null);
             setStep((s) => Math.min(6, s + 1));
@@ -323,7 +480,7 @@ export default function NewBookingScreen() {
     ) : step === 6 ? (
       <View style={styles.footerColumn}>
         <PrimaryButton
-          label="Confirm Appointment"
+          label={store.t('bookingConfirmBtn')}
           onPress={handleConfirmPress}
           loading={submitting}
           disabled={submitting || !selectedPet || !selectedDoctor}
@@ -341,17 +498,23 @@ export default function NewBookingScreen() {
       >
         {step === 1 ? (
           <View style={styles.stepBody}>
-            <AppText style={typography.largeSection}>Who is this appointment for?</AppText>
+            <AppText style={typography.largeSection}>{store.t('bookingSelectPet')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Select the pet attending this in-person clinic visit.
+              {tr(
+                'Select the pet attending this in-person clinic visit.',
+                'اختر الحيوان الأليف الذي سيحضر زيارة العيادة الفعلية.',
+              )}
             </AppText>
 
             {store.pets.length === 0 ? (
               <EmptyErrorState
                 kind="first-run"
-                headline="No Pets Added Yet"
-                description="Add your pet profile so the veterinarian has accurate species, breed, and allergy details."
-                primaryLabel="Add New Pet"
+                headline={tr('No Pets Added Yet', 'لم يتم إضافة أي حيوان بعد')}
+                description={tr(
+                  'Add your pet profile so the veterinarian has accurate species, breed, and allergy details.',
+                  'أضف ملف حيوانك الأليف ليحصل الطبيب على تفاصيل النوع والسلالة والحساسية.',
+                )}
+                primaryLabel={store.t('addPet')}
                 onPrimaryPress={() => router.push('/pets/add')}
               />
             ) : (
@@ -360,12 +523,16 @@ export default function NewBookingScreen() {
                   <PetCard
                     key={pet.id}
                     pet={pet}
+                    lang={store.lang}
                     selected={pet.id === selectedPet?.id}
-                    onPress={() => setSelectedPetId(pet.id)}
+                    onPress={() => {
+                      setSelectedPetId(pet.id);
+                      resetIdempotencyKey();
+                    }}
                   />
                 ))}
                 <SecondaryButton
-                  label="Add New Pet"
+                  label={store.t('addPet')}
                   leftIcon="Plus"
                   onPress={() => router.push('/pets/add')}
                   fullWidth
@@ -377,9 +544,12 @@ export default function NewBookingScreen() {
 
         {step === 2 && selectedDoctor ? (
           <View style={styles.stepBody}>
-            <AppText style={typography.largeSection}>Confirm Doctor & Clinic</AppText>
+            <AppText style={typography.largeSection}>{tr('Confirm Doctor & Clinic', 'تأكيد الطبيب والعيادة')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Verify your selected veterinarian and physical clinic location.
+              {tr(
+                'Verify your selected veterinarian and physical clinic location.',
+                'تحقق من الطبيب البيطري المختار وموقع العيادة الفعلي.',
+              )}
             </AppText>
 
             <View style={styles.card}>
@@ -392,10 +562,10 @@ export default function NewBookingScreen() {
                 <View style={styles.docInfo}>
                   <AppText style={typography.cardTitle}>{selectedDoctor.name}</AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {selectedDoctor.specialty} · {selectedDoctor.exp}
+                    {translateSpecialty(store.lang, selectedDoctor.specialty)} · {selectedDoctor.exp}
                   </AppText>
                   {selectedDoctor.syndicateVerified ? (
-                    <TrustBadge label="Syndicate Verified" />
+                    <TrustBadge label="Syndicate Verified" lang={store.lang} />
                   ) : null}
                 </View>
               </View>
@@ -409,7 +579,8 @@ export default function NewBookingScreen() {
                     {selectedClinic?.name ?? selectedDoctor.clinic}
                   </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {selectedClinic?.address ?? `${selectedDoctor.location}, Giza`}
+                    {selectedClinic?.address ??
+                      `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`}
                   </AppText>
                 </View>
               </View>
@@ -417,7 +588,10 @@ export default function NewBookingScreen() {
               <View style={styles.infoRow}>
                 <Icon name="ShieldCheck" size={18} color={colors.status.success} />
                 <AppText style={{ ...typography.support, color: colors.text.secondary, flex: 1 }}>
-                  License {selectedDoctor.licenseNo} · In-person clinic consultation
+                  {tr(
+                    `License ${selectedDoctor.licenseNo} · In-person clinic consultation`,
+                    `ترخيص ${selectedDoctor.licenseNo} · كشف فعلي بالعيادة`,
+                  )}
                 </AppText>
               </View>
 
@@ -426,16 +600,16 @@ export default function NewBookingScreen() {
               <View style={styles.feeRow}>
                 <View>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    Consultation Fee (pay at clinic)
+                    {store.t('bookingClinicFeeLabel')}
                   </AppText>
                   <AppText style={typography.cardTitle}>{selectedDoctor.fee}</AppText>
                 </View>
-                <TrustBadge label="0 EGP booking fee" />
+                <TrustBadge label="0 EGP booking fee" lang={store.lang} />
               </View>
             </View>
 
             <TextButton
-              label="Choose a Different Veterinarian"
+              label={tr('Choose a Different Veterinarian', 'اختيار طبيب بيطري آخر')}
               leftIcon="Search"
               onPress={() => router.push('/discovery/results')}
             />
@@ -444,9 +618,12 @@ export default function NewBookingScreen() {
 
         {step === 3 ? (
           <View style={styles.stepBody}>
-            <AppText style={typography.largeSection}>Select Date</AppText>
+            <AppText style={typography.largeSection}>{store.t('selectDate')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Choose an available clinic day for {selectedPet?.name ?? 'your pet'}.
+              {tr(
+                `Choose an available clinic day for ${selectedPet?.name ?? 'your pet'}.`,
+                `اختر يوماً متاحاً بالعيادة لـ ${selectedPet?.name ?? 'حيوانك الأليف'}.`,
+              )}
             </AppText>
 
             <ScrollView
@@ -462,7 +639,10 @@ export default function NewBookingScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: active, disabled: !d.available }}
                     disabled={!d.available}
-                    onPress={() => setSelectedDate(d.full)}
+                    onPress={() => {
+                      setSelectedDate(d.full);
+                      resetIdempotencyKey();
+                    }}
                     style={[
                       styles.dateCard,
                       active && styles.dateCardActive,
@@ -475,7 +655,7 @@ export default function NewBookingScreen() {
                         color: active ? colors.brand.primary : colors.text.secondary,
                       }}
                     >
-                      {d.day}
+                      {isAr ? (DAY_AR[d.day] ?? d.day) : d.day}
                     </AppText>
                     <AppText
                       style={{
@@ -491,7 +671,7 @@ export default function NewBookingScreen() {
                         color: active ? colors.brand.primary : colors.text.secondary,
                       }}
                     >
-                      {d.month}
+                      {isAr ? (MONTH_AR[d.month] ?? d.month) : d.month}
                     </AppText>
                   </Pressable>
                 );
@@ -502,7 +682,10 @@ export default function NewBookingScreen() {
               <View style={styles.infoRow}>
                 <Icon name="Calendar" size={18} color={colors.brand.primary} />
                 <AppText style={typography.bodyMedium}>
-                  Selected Date: {selectedDate}
+                  {tr(
+                    `Selected Date: ${selectedDate}`,
+                    `التاريخ المحدد: ${formatDisplayDate(selectedDate, true)}`,
+                  )}
                 </AppText>
               </View>
             </View>
@@ -511,14 +694,19 @@ export default function NewBookingScreen() {
 
         {step === 4 ? (
           <View style={styles.stepBody}>
-            <AppText style={typography.largeSection}>Select Time</AppText>
+            <AppText style={typography.largeSection}>{store.t('bookingSelectDateTime')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Available clinic slots on {selectedDate}.
+              {tr(
+                `Available clinic slots on ${selectedDate}.`,
+                `المواعيد المتاحة في العيادة يوم ${formatDisplayDate(selectedDate, true)}.`,
+              )}
             </AppText>
 
             {Object.entries(TIME_SLOTS).map(([period, slots]) => (
               <View key={period} style={styles.slotGroup}>
-                <AppText style={typography.cardTitle}>{period}</AppText>
+                <AppText style={typography.cardTitle}>
+                  {isAr ? (PERIOD_AR[period] ?? period) : period}
+                </AppText>
                 <View style={styles.slotsWrap}>
                   {slots.map((slot) => {
                     const active = selectedTime === slot.time;
@@ -528,7 +716,10 @@ export default function NewBookingScreen() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: active, disabled: !slot.available }}
                         disabled={!slot.available}
-                        onPress={() => setSelectedTime(slot.time)}
+                        onPress={() => {
+                          setSelectedTime(slot.time);
+                          resetIdempotencyKey();
+                        }}
                         style={[
                           styles.slotPill,
                           active && styles.slotPillActive,
@@ -546,7 +737,7 @@ export default function NewBookingScreen() {
                             color: active ? colors.brand.primary : colors.text.primary,
                           }}
                         >
-                          {slot.time}
+                          {formatDisplayTime(slot.time, isAr)}
                         </AppText>
                       </Pressable>
                     );
@@ -559,7 +750,9 @@ export default function NewBookingScreen() {
               <View style={styles.warningBanner}>
                 <Icon name="AlertTriangle" size={18} color={colors.status.warning} />
                 <AppText style={{ ...typography.support, flex: 1 }}>
-                  {selectedPet?.name} already has an active appointment with {selectedDoctor?.name} on {selectedDate} at {selectedTime}.
+                  {isAr
+                    ? store.t('errDuplicateBooking')
+                    : `${selectedPet?.name} already has an active appointment with ${selectedDoctor?.name} on ${selectedDate} at ${selectedTime}.`}
                 </AppText>
               </View>
             ) : null}
@@ -568,53 +761,63 @@ export default function NewBookingScreen() {
 
         {step === 5 && selectedPet && selectedDoctor ? (
           <View style={styles.stepBody}>
-            <AppText style={typography.largeSection}>Booking Summary</AppText>
+            <AppText style={typography.largeSection}>{store.t('bookingReviewTitle')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Review every detail before confirming your in-person clinic visit.
+              {tr(
+                'Review every detail before confirming your in-person clinic visit.',
+                'راجع جميع التفاصيل قبل تأكيد زيارتك الفعلية في العيادة.',
+              )}
             </AppText>
 
             <View style={styles.card}>
               <SummaryRow
-                label="Pet"
-                value={`${selectedPet.name} (${selectedPet.type} · ${selectedPet.breed})`}
+                label={tr('Pet', 'الحيوان الأليف')}
+                value={`${selectedPet.name} (${translatePetLabel(store.lang, selectedPet.type)} · ${selectedPet.breed})`}
+                editLabel={store.t('edit')}
                 onEdit={() => setStep(1)}
               />
               <Divider />
               <SummaryRow
-                label="Veterinarian"
-                value={`${selectedDoctor.name} · ${selectedDoctor.specialty}`}
+                label={tr('Veterinarian', 'الطبيب البيطري')}
+                value={`${selectedDoctor.name} · ${translateSpecialty(store.lang, selectedDoctor.specialty)}`}
+                editLabel={store.t('edit')}
                 onEdit={() => setStep(2)}
               />
               <Divider />
               <SummaryRow
-                label="Clinic"
+                label={tr('Clinic', 'العيادة')}
                 value={selectedClinic?.name ?? selectedDoctor.clinic}
               />
               <SummaryRow
-                label="Address"
-                value={selectedClinic?.address ?? `${selectedDoctor.location}, Giza`}
+                label={tr('Address', 'العنوان')}
+                value={
+                  selectedClinic?.address ??
+                  `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`
+                }
               />
               <Divider />
               <SummaryRow
-                label="Date"
-                value={selectedDate}
+                label={tr('Date', 'التاريخ')}
+                value={formatDisplayDate(selectedDate, isAr)}
+                editLabel={store.t('edit')}
                 onEdit={() => setStep(3)}
               />
               <SummaryRow
-                label="Time"
-                value={selectedTime}
+                label={tr('Time', 'الوقت')}
+                value={formatDisplayTime(selectedTime, isAr)}
+                editLabel={store.t('edit')}
                 onEdit={() => setStep(4)}
               />
               <Divider />
-              <SummaryRow label="Consultation Fee" value={selectedDoctor.fee} />
-              <SummaryRow label="Booking Fee" value="0 EGP booking fee" highlight />
+              <SummaryRow label={store.t('bookingClinicFeeLabel')} value={selectedDoctor.fee} />
+              <SummaryRow label={store.t('bookingPlatformFeeLabel')} value={store.t('zeroBookingFee')} highlight />
             </View>
 
             {store.pendingVetQuestions.length > 0 ? (
               <View style={styles.card}>
                 <View style={styles.infoRow}>
                   <Icon name="Sparkles" size={18} color={colors.brand.primary} />
-                  <AppText style={typography.cardTitle}>Questions for Your Vet</AppText>
+                  <AppText style={typography.cardTitle}>{store.t('bookingQuestionsTitle')}</AppText>
                 </View>
                 {store.pendingVetQuestions.map((question, idx) => (
                   <View key={`${idx}-${question}`} style={styles.questionRow}>
@@ -631,42 +834,61 @@ export default function NewBookingScreen() {
 
         {step === 6 && selectedPet && selectedDoctor ? (
           <View style={styles.stepBody}>
-            <AppText style={typography.largeSection}>Confirm Booking</AppText>
+            <AppText style={typography.largeSection}>{tr('Confirm Booking', 'تأكيد الحجز')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              Confirm your physical appointment at {selectedClinic?.name ?? selectedDoctor.clinic}.
+              {tr(
+                `Confirm your physical appointment at ${selectedClinic?.name ?? selectedDoctor.clinic}.`,
+                `أكد موعدك الفعلي في ${selectedClinic?.name ?? selectedDoctor.clinic}.`,
+              )}
             </AppText>
 
             <View style={styles.card}>
               <View style={styles.infoRow}>
                 <Icon name="CheckCircle2" size={20} color={colors.status.success} />
                 <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
-                  {selectedPet.name} with {selectedDoctor.name}
+                  {tr(
+                    `${selectedPet.name} with ${selectedDoctor.name}`,
+                    `${selectedPet.name} مع ${selectedDoctor.name}`,
+                  )}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
                 <Icon name="Calendar" size={18} color={colors.text.secondary} />
                 <AppText style={typography.support}>
-                  {selectedDate} at {selectedTime}
+                  {formatDisplayDate(selectedDate, isAr)} · {formatDisplayTime(selectedTime, isAr)}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
                 <Icon name="MapPin" size={18} color={colors.text.secondary} />
                 <AppText style={{ ...typography.support, flex: 1 }}>
-                  {selectedClinic?.address ?? `${selectedDoctor.location}, Giza`}
+                  {selectedClinic?.address ??
+                    `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`}
                 </AppText>
               </View>
               <Divider />
               <View style={styles.feeRow}>
-                <AppText style={typography.bodyMedium}>Pay at Clinic: {selectedDoctor.fee}</AppText>
-                <TrustBadge label="0 EGP booking fee" />
+                <AppText style={typography.bodyMedium}>
+                  {tr(`Pay at Clinic: ${selectedDoctor.fee}`, `الدفع بالعيادة: ${selectedDoctor.fee}`)}
+                </AppText>
+                <TrustBadge label="0 EGP booking fee" lang={store.lang} />
               </View>
+            </View>
+
+            <View style={styles.idempotencyRow}>
+              <Icon name="ShieldCheck" size={16} color={colors.status.success} />
+              <AppText style={{ ...typography.chip, color: colors.text.secondary, flex: 1 }}>
+                {store.t('bookingIdempotencyNote')}
+              </AppText>
             </View>
 
             {store.authMode !== 'authenticated' ? (
               <View style={styles.guestNotice}>
                 <Icon name="User" size={18} color={colors.brand.primary} />
                 <AppText style={{ ...typography.support, flex: 1 }}>
-                  You are browsing as a guest. Tapping Confirm Appointment will prompt a quick sign-in and keep all your pet data intact.
+                  {tr(
+                    'You are browsing as a guest. Tapping Confirm Appointment will prompt a quick sign-in and keep all your pet data intact.',
+                    'أنت تتصفح كضيف. عند الضغط على تأكيد الموعد سيُطلب منك تسجيل دخول سريع مع الحفاظ على كل بيانات حيواناتك.',
+                  )}
                 </AppText>
               </View>
             ) : null}
@@ -688,15 +910,15 @@ export default function NewBookingScreen() {
               <Icon name="CheckCircle2" size={40} color={colors.status.success} />
             </View>
             <AppText style={{ ...typography.largeSection, textAlign: 'center' }}>
-              Your Appointment is Confirmed!
+              {store.t('bookingConfirmedTitle')}
             </AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary, textAlign: 'center' }}>
-              Please arrive 10 minutes before your scheduled physical clinic visit.
+              {store.t('bookingConfirmedSub')}
             </AppText>
 
             <View style={styles.refPill}>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                Booking Reference
+                {store.t('bookingReferenceLabel')}
               </AppText>
               <AppText style={{ ...typography.section, color: colors.brand.primary }}>
                 {confirmedAppointment.ref}
@@ -704,28 +926,31 @@ export default function NewBookingScreen() {
             </View>
 
             <View style={[styles.card, { width: '100%' }]}>
-              <SummaryRow label="Pet" value={`${confirmedAppointment.pet} (${confirmedAppointment.animalType})`} />
-              <SummaryRow label="Doctor" value={confirmedAppointment.doctor} />
-              <SummaryRow label="Clinic" value={confirmedAppointment.clinic} />
               <SummaryRow
-                label="Date & Time"
-                value={`${confirmedAppointment.date} · ${confirmedAppointment.time}`}
+                label={tr('Pet', 'الحيوان الأليف')}
+                value={`${confirmedAppointment.pet} (${translatePetLabel(store.lang, confirmedAppointment.animalType)})`}
+              />
+              <SummaryRow label={tr('Doctor', 'الطبيب')} value={confirmedAppointment.doctor} />
+              <SummaryRow label={tr('Clinic', 'العيادة')} value={confirmedAppointment.clinic} />
+              <SummaryRow
+                label={tr('Date & Time', 'التاريخ والوقت')}
+                value={`${formatDisplayDate(confirmedAppointment.date, isAr)} · ${formatDisplayTime(confirmedAppointment.time, isAr)}`}
               />
               <SummaryRow
-                label="Fee"
-                value={`${confirmedAppointment.fee} · ${confirmedAppointment.bookingFee} booking fee`}
+                label={tr('Fee', 'الرسوم')}
+                value={`${confirmedAppointment.fee} · ${confirmedAppointment.bookingFee} ${store.t('bookingFeeSuffix')}`}
                 highlight
               />
             </View>
 
             <View style={styles.successActions}>
               <PrimaryButton
-                label="View My Booking"
+                label={tr('View My Booking', 'عرض حجزي')}
                 onPress={() => router.replace(`/booking/${confirmedAppointment.id}`)}
                 fullWidth
               />
               <SecondaryButton
-                label="Back to Home"
+                label={tr('Back to Home', 'العودة للرئيسية')}
                 onPress={() => router.replace('/(tabs)/home')}
                 fullWidth
               />
@@ -739,10 +964,10 @@ export default function NewBookingScreen() {
         onClose={() => {
           if (!migrating) setAuthSheetOpen(false);
         }}
-        title="Sign In to Confirm Booking"
+        title={tr('Sign In to Confirm Booking', 'سجّل الدخول لتأكيد الحجز')}
         footer={
           <PrimaryButton
-            label="Sign In & Confirm Booking"
+            label={tr('Sign In & Confirm Booking', 'تسجيل الدخول وتأكيد الحجز')}
             onPress={() => {
               void handleMigrateAndConfirm();
             }}
@@ -753,12 +978,15 @@ export default function NewBookingScreen() {
         }
       >
         <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-          Create or verify your VETLY account to lock in your clinic slot. Your local pets and reminders will migrate automatically.
+          {tr(
+            'Create or verify your VETLY account to lock in your clinic slot. Your local pets and reminders will migrate automatically.',
+            'أنشئ أو أكّد حسابك في VETLY لتأمين موعد العيادة. سيتم نقل حيواناتك وتذكيراتك المحلية تلقائياً.',
+          )}
         </AppText>
         <InputField
-          label="Full Name"
+          label={store.t('fullNameLabel')}
           leadingIcon="User"
-          placeholder="Sarah Mahmoud"
+          placeholder={tr('Sarah Mahmoud', 'سارة محمود')}
           value={guestName}
           onChangeText={(val) => {
             setGuestName(val);
@@ -766,7 +994,7 @@ export default function NewBookingScreen() {
           }}
         />
         <InputField
-          label="Egyptian Mobile Number"
+          label={store.t('phoneLabel')}
           leadingIcon="Phone"
           placeholder="+20 100 555 0192"
           keyboardType="phone-pad"
@@ -777,7 +1005,7 @@ export default function NewBookingScreen() {
           }}
         />
         <InputField
-          label="Email (Optional)"
+          label={`${store.t('emailLabel')} (${store.t('optionalLabel')})`}
           leadingIcon="FileText"
           placeholder="name@example.com"
           keyboardType="email-address"
@@ -804,11 +1032,13 @@ export default function NewBookingScreen() {
 function SummaryRow({
   label,
   value,
+  editLabel = 'Edit',
   onEdit,
   highlight = false,
 }: {
   label: string;
   value: string;
+  editLabel?: string;
   onEdit?: () => void;
   highlight?: boolean;
 }) {
@@ -828,12 +1058,12 @@ function SummaryRow({
       {onEdit ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Edit ${label}`}
+          accessibilityLabel={`${editLabel} ${label}`}
           onPress={onEdit}
           style={styles.editBtn}
         >
           <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-            Edit
+            {editLabel}
           </AppText>
         </Pressable>
       ) : null}
@@ -865,17 +1095,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  stepperTrack: {
+  connectedStepper: {
     flexDirection: 'row',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.xs,
   },
-  stepCell: {
+  stepNodeWrap: {
     flex: 1,
+    alignItems: 'center',
+    gap: 4,
   },
-  stepBar: {
-    height: 4,
+  stepTrackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+  },
+  trackLine: {
+    flex: 1,
+    height: 2,
+  },
+  stepCircle: {
+    width: 24,
+    height: 24,
     borderRadius: radii.full,
+    borderWidth: 1.5,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCircleActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.primary,
+  },
+  stepCircleCompleted: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.primary,
   },
   content: {
     padding: spacing.lg,
@@ -909,6 +1164,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  idempotencyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
   },
   feeRow: {
     flexDirection: 'row',

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import type { PetProfile } from '@/data/canonical-dataset';
 import { t, translateGender, translatePetLabel, type Language } from '@/i18n/translations';
+import { useAppRtl } from '@/theme/rtl-context';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { AnimatedPressable } from './Motion';
@@ -24,8 +25,15 @@ export function PetCard({
   onViewDetails,
   onEdit,
   onDelete,
-  lang = 'en',
+  lang,
 }: PetCardProps) {
+  const appRtl = useAppRtl();
+  const activeLang = lang ?? appRtl.lang;
+  const isAr = activeLang === 'ar';
+  const formatUnit = (val: string) =>
+    isAr
+      ? val.replace(/\byrs?\b/gi, 'سنوات').replace(/\bkg\b/gi, 'كجم')
+      : val;
   const hasFooterActions = Boolean(onViewDetails || onDelete);
 
   const body = (
@@ -36,22 +44,22 @@ export function PetCard({
         fallback={<PetAnimalIcon category={pet.type} size={32} color={colors.brand.primary} />}
       />
       <View style={styles.details}>
-        <View style={[styles.topRow, onEdit ? (lang === 'ar' ? styles.topRowWithEditRtl : styles.topRowWithEdit) : undefined]}>
+        <View style={[styles.topRow, onEdit ? (isAr ? styles.topRowWithEditRtl : styles.topRowWithEdit) : undefined]}>
           <AppText style={[typography.cardTitle, styles.petName]} numberOfLines={1}>
             {pet.name}
           </AppText>
         </View>
         <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-          {translatePetLabel(lang, pet.type)} · {pet.breed}
+          {translatePetLabel(activeLang, pet.type)} · {pet.breed}
         </AppText>
         <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-          {pet.age} · {translateGender(lang, pet.gender)} · {pet.weight}
+          {formatUnit(pet.age)} · {translateGender(activeLang, pet.gender)} · {formatUnit(pet.weight)}
         </AppText>
         {pet.allergies && pet.allergies !== 'None' ? (
           <View style={styles.allergy}>
             <Icon name="AlertTriangle" size={14} color={colors.status.warning} />
             <AppText style={{ ...typography.chip, color: colors.text.primary }} numberOfLines={1}>
-              {t(lang, 'allergyPrefix')} {pet.allergies}
+              {t(activeLang, 'allergyPrefix')} {pet.allergies}
             </AppText>
           </View>
         ) : null}
@@ -78,13 +86,13 @@ export function PetCard({
         {onEdit ? (
           <AnimatedPressable
             accessibilityRole="button"
-            accessibilityLabel={`${t(lang, 'edit')} ${pet.name}`}
+            accessibilityLabel={`${t(activeLang, 'edit')} ${pet.name}`}
             haptic
             onPress={onEdit}
             scaleTo={0.94}
             containerStyle={[
               styles.editCornerWrap,
-              lang === 'ar' ? styles.editCornerRtl : styles.editCornerLtr,
+              isAr ? styles.editCornerRtl : styles.editCornerLtr,
             ]}
             style={styles.editCornerBtn}
           >
@@ -98,7 +106,7 @@ export function PetCard({
           {onViewDetails ? (
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`${t(lang, 'viewDetails')} — ${pet.name}`}
+              accessibilityLabel={`${t(activeLang, 'viewDetails')} — ${pet.name}`}
               onPress={onViewDetails}
               containerStyle={styles.footerSlot}
               style={styles.footerBtn}
@@ -109,7 +117,7 @@ export function PetCard({
                 numberOfLines={1}
                 style={{ ...typography.supportMedium, color: colors.brand.primary }}
               >
-                {t(lang, 'viewDetails')}
+                {t(activeLang, 'viewDetails')}
               </AppText>
             </AnimatedPressable>
           ) : null}
@@ -119,7 +127,7 @@ export function PetCard({
           {onDelete ? (
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`${t(lang, 'delete')} ${pet.name}`}
+              accessibilityLabel={`${t(activeLang, 'delete')} ${pet.name}`}
               onPress={onDelete}
               containerStyle={styles.footerSlot}
               style={styles.footerBtn}
@@ -130,7 +138,7 @@ export function PetCard({
                 numberOfLines={1}
                 style={{ ...typography.supportMedium, color: colors.status.error }}
               >
-                {t(lang, 'delete')}
+                {t(activeLang, 'delete')}
               </AppText>
             </AnimatedPressable>
           ) : null}

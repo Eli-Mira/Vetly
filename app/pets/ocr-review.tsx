@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Icon, InputField, PrimaryButton, ScreenShell } from '@/components';
 import { CANONICAL_OCR_SCAN, MedicalRecord } from '@/data/canonical-dataset';
+import { translateRecordType } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -48,7 +49,7 @@ export default function OcrReviewScreen() {
 
   const handleSave = () => {
     if (!title.trim() || !dateAdministered.trim()) {
-      setErrorText('Document title and date are required.');
+      setErrorText(store.t('errOcrTitleDateRequired'));
       return;
     }
     setErrorText('');
@@ -85,22 +86,24 @@ export default function OcrReviewScreen() {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back to scanner"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.headerBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.cardTitle}>OCR Extraction Review</AppText>
+            <AppText style={typography.cardTitle}>{store.t('ocrReviewTitle')}</AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              {selectedPet ? `For ${selectedPet.name}` : 'Health Wallet'}
+              {selectedPet
+                ? `${store.t('ocrForPetPrefix')} ${selectedPet.name}`
+                : store.t('healthWalletSub')}
             </AppText>
           </View>
           <View style={styles.confidenceBadge}>
             <Icon name="CheckCircle2" size={14} color={colors.status.success} />
             <AppText style={{ ...typography.chip, color: colors.status.success, fontWeight: '700' }}>
-              {CANONICAL_OCR_SCAN.confidence} Match
+              {`${CANONICAL_OCR_SCAN.confidence} ${store.t('ocrMatchSuffix')}`}
             </AppText>
           </View>
         </View>
@@ -108,7 +111,7 @@ export default function OcrReviewScreen() {
       footer={
         <View style={styles.footer}>
           <PrimaryButton
-            label="Save to Health Wallet"
+            label={store.t('saveToWalletBtn')}
             leftIcon="Check"
             onPress={handleSave}
             fullWidth
@@ -124,7 +127,9 @@ export default function OcrReviewScreen() {
         <View style={styles.previewCard}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Toggle scan preview"
+            accessibilityLabel={
+              previewExpanded ? store.t('tapToCollapsePreview') : store.t('tapToExpandPreview')
+            }
             onPress={() => setPreviewExpanded((prev) => !prev)}
             style={styles.previewHeader}
           >
@@ -132,38 +137,41 @@ export default function OcrReviewScreen() {
               <Icon name="FileText" size={22} color={colors.brand.primary} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <AppText style={typography.cardTitle}>{CANONICAL_OCR_SCAN.sourceType}</AppText>
+              <AppText style={typography.cardTitle}>
+                {translateRecordType(store.lang, CANONICAL_OCR_SCAN.sourceType)}
+              </AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {previewExpanded ? 'Tap to collapse scan preview' : 'Tap to expand scan preview'}
+                {previewExpanded ? store.t('tapToCollapsePreview') : store.t('tapToExpandPreview')}
               </AppText>
             </View>
             <Icon
               name={previewExpanded ? 'ChevronDown' : 'ChevronRight'}
               size={20}
               color={colors.text.secondary}
+              flipInRTL={!previewExpanded}
             />
           </Pressable>
 
           {previewExpanded ? (
             <View style={styles.previewExpandedBox}>
               <AppText style={{ ...typography.chip, color: colors.brand.lavender }}>
-                DETECTED DOCUMENT SNAPSHOT
+                {store.t('detectedSnapshotLabel')}
               </AppText>
               <AppText style={{ ...typography.bodyMedium, color: colors.text.inverse }}>
-                {CANONICAL_OCR_SCAN.vaccine} · Lot {CANONICAL_OCR_SCAN.batchNumber}
+                {`${CANONICAL_OCR_SCAN.vaccine} · Lot ${CANONICAL_OCR_SCAN.batchNumber}`}
               </AppText>
               <AppText style={{ ...typography.support, color: colors.brand.lavender }}>
-                {CANONICAL_OCR_SCAN.clinicDetected} · {CANONICAL_OCR_SCAN.vetDetected}
+                {`${CANONICAL_OCR_SCAN.clinicDetected} · ${CANONICAL_OCR_SCAN.vetDetected}`}
               </AppText>
               <AppText style={{ ...typography.support, color: colors.brand.lavender }}>
-                Administered: {CANONICAL_OCR_SCAN.dateDetected} · Next Due: {CANONICAL_OCR_SCAN.nextDueDate}
+                {`${store.t('administeredPrefix')} ${CANONICAL_OCR_SCAN.dateDetected} · ${store.t('nextDuePrefix')} ${CANONICAL_OCR_SCAN.nextDueDate}`}
               </AppText>
             </View>
           ) : null}
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.supportMedium}>Pet Profile</AppText>
+          <AppText style={typography.supportMedium}>{store.t('petProfileLabel')}</AppText>
           <View style={styles.chipRow}>
             {store.pets.map((pet) => {
               const active = pet.id === selectedPetId;
@@ -171,6 +179,7 @@ export default function OcrReviewScreen() {
                 <Pressable
                   key={pet.id}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setSelectedPetId(pet.id)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -189,7 +198,7 @@ export default function OcrReviewScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.supportMedium}>Document Type</AppText>
+          <AppText style={typography.supportMedium}>{store.t('documentTypeLabel')}</AppText>
           <View style={styles.chipRow}>
             {RECORD_TYPES.map((typeOption) => {
               const active = typeOption === recordType;
@@ -197,6 +206,7 @@ export default function OcrReviewScreen() {
                 <Pressable
                   key={typeOption}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setRecordType(typeOption)}
                   style={[styles.chip, active && styles.chipActive]}
                 >
@@ -207,7 +217,7 @@ export default function OcrReviewScreen() {
                       fontWeight: '600',
                     }}
                   >
-                    {typeOption}
+                    {translateRecordType(store.lang, typeOption)}
                   </AppText>
                 </Pressable>
               );
@@ -223,16 +233,14 @@ export default function OcrReviewScreen() {
                 size={18}
                 color={lowLegibilityManual ? colors.status.warning : colors.brand.primary}
               />
-              <AppText style={typography.supportMedium}>Low-legibility manual edit</AppText>
+              <AppText style={typography.supportMedium}>{store.t('lowLegibilityTitle')}</AppText>
             </View>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              {lowLegibilityManual
-                ? 'Verify handwritten batch number and dates below before saving.'
-                : 'Enable if clinic stamp or handwriting looks faint.'}
+              {lowLegibilityManual ? store.t('lowLegibilityOnSub') : store.t('lowLegibilityOffSub')}
             </AppText>
           </View>
           <Switch
-            accessibilityLabel="Low-legibility manual edit mode"
+            accessibilityLabel={store.t('lowLegibilityTitle')}
             value={lowLegibilityManual}
             onValueChange={setLowLegibilityManual}
             trackColor={{ false: colors.border.subtle, true: colors.status.warning }}
@@ -242,53 +250,59 @@ export default function OcrReviewScreen() {
 
         <View style={styles.form}>
           <InputField
-            label="Vaccine / Document Title"
+            label={store.t('ocrDocTitleLabel')}
             value={title}
-            onChangeText={setTitle}
+            onChangeText={(value) => {
+              setTitle(value);
+              if (errorText) setErrorText('');
+            }}
             leadingIcon="Syringe"
             valid={!lowLegibilityManual && Boolean(title.trim())}
             errorText={errorText && !title.trim() ? errorText : undefined}
           />
           <InputField
-            label="Batch Number"
+            label={store.t('ocrBatchLabel')}
             value={batchNumber}
             onChangeText={setBatchNumber}
             leadingIcon="FileText"
-            helperText={lowLegibilityManual ? 'Check sticker lot code carefully' : undefined}
+            helperText={lowLegibilityManual ? store.t('ocrBatchHelper') : undefined}
           />
           <InputField
-            label="Dosage"
+            label={store.t('ocrDosageLabel')}
             value={dosage}
             onChangeText={setDosage}
             leadingIcon="Pill"
           />
           <InputField
-            label="Veterinarian"
+            label={store.t('ocrVetLabel')}
             value={vetName}
             onChangeText={setVetName}
             leadingIcon="Stethoscope"
           />
           <InputField
-            label="Clinic"
+            label={store.t('ocrClinicLabel')}
             value={clinicName}
             onChangeText={setClinicName}
             leadingIcon="Building2"
           />
           <InputField
-            label="Date Administered"
+            label={store.t('ocrDateAdminLabel')}
             value={dateAdministered}
-            onChangeText={setDateAdministered}
+            onChangeText={(value) => {
+              setDateAdministered(value);
+              if (errorText) setErrorText('');
+            }}
             leadingIcon="Calendar"
             errorText={errorText && !dateAdministered.trim() ? errorText : undefined}
           />
           <InputField
-            label="Next Due Date"
+            label={store.t('ocrNextDueLabel')}
             value={nextDueDate}
             onChangeText={setNextDueDate}
             leadingIcon="Clock"
           />
           <InputField
-            label="Summary Notes"
+            label={store.t('ocrSummaryLabel')}
             value={notes}
             onChangeText={setNotes}
             leadingIcon="Edit3"
@@ -300,15 +314,15 @@ export default function OcrReviewScreen() {
             <View style={styles.inlineTitle}>
               <Icon name="Bell" size={18} color={colors.brand.primary} />
               <AppText style={typography.supportMedium}>
-                Auto-schedule next reminder (Dec 10, 2027)
+                {store.t('autoScheduleReminderTitle').replace('{date}', nextDueDate || 'Dec 10, 2027')}
               </AppText>
             </View>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Adds upcoming booster alert in Africa/Cairo timezone ({nextDueDate || '2027-12-10'})
+              {store.t('autoScheduleReminderSub').replace('{date}', nextDueDate || '2027-12-10')}
             </AppText>
           </View>
           <Switch
-            accessibilityLabel="Auto-schedule next reminder"
+            accessibilityLabel={store.t('autoScheduleReminderTitle').replace('{date}', nextDueDate || 'Dec 10, 2027')}
             value={autoScheduleReminder}
             onValueChange={setAutoScheduleReminder}
             trackColor={{ false: colors.border.subtle, true: colors.brand.primary }}

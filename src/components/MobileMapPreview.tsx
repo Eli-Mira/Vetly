@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Clinic } from '@/data/canonical-dataset';
+import type { Language } from '@/i18n/translations';
+import { useAppRtl } from '@/theme/rtl-context';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { StatusBadge } from './StatusBadge';
@@ -10,6 +12,7 @@ export interface MobileMapPreviewProps {
   selectedClinicId?: string;
   onSelectClinic?: (clinic: Clinic) => void;
   height?: number;
+  lang?: Language;
 }
 
 export function MobileMapPreview({
@@ -17,11 +20,18 @@ export function MobileMapPreview({
   selectedClinicId,
   onSelectClinic,
   height = 250,
+  lang,
 }: MobileMapPreviewProps) {
+  const appRtl = useAppRtl();
+  const effectiveLang = lang ?? appRtl.lang;
+  const isAr = effectiveLang === 'ar';
   const selected = clinics.find((clinic) => clinic.id === selectedClinicId) ?? clinics[0];
   return (
     <View style={{ gap: spacing.md }}>
-      <View accessibilityLabel="Clinic map preview" style={[styles.map, { height }]}>
+      <View
+        accessibilityLabel={isAr ? 'معاينة خريطة العيادات' : 'Clinic map preview'}
+        style={[styles.map, { height }]}
+      >
         <View pointerEvents="none" style={styles.roadA} />
         <View pointerEvents="none" style={styles.roadB} />
         <View pointerEvents="none" style={styles.roadC} />
@@ -34,7 +44,7 @@ export function MobileMapPreview({
             <Pressable
               key={clinic.id}
               accessibilityRole="button"
-              accessibilityLabel={`Select ${clinic.name}`}
+              accessibilityLabel={isAr ? `اختيار ${clinic.name}` : `Select ${clinic.name}`}
               accessibilityState={{ selected: active }}
               onPress={() => onSelectClinic?.(clinic)}
               style={[
@@ -55,7 +65,7 @@ export function MobileMapPreview({
               {selected.location} · {selected.distance}
             </AppText>
           </View>
-          <StatusBadge label={selected.status} />
+          <StatusBadge label={selected.status} lang={effectiveLang} />
         </View>
       ) : null}
     </View>

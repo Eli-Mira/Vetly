@@ -15,6 +15,7 @@ import {
   initialsFromName,
 } from '@/components';
 import type { PetProfile } from '@/data/canonical-dataset';
+import { translateGender, translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -52,27 +53,29 @@ export default function QrTagScreen() {
   }, [pet, store.reminders]);
 
   const criticalAlertText = useMemo(() => {
-    if (!pet) return 'No critical allergies listed';
+    if (!pet) return store.t('noKnownAllergiesNote');
     const hasAllergy = pet.allergies && pet.allergies !== 'None';
     const hasMeds = activeMeds.length > 0;
     if (hasAllergy && hasMeds) {
-      return `Allergic to ${pet.allergies} — Daily Allergy Meds (${activeMeds[0].title})`;
+      return store
+        .t('allergicToDailyMeds')
+        .replace('{allergy}', pet.allergies)
+        .replace('{med}', activeMeds[0].title);
     }
     if (hasAllergy) {
-      return `Critical Allergy: ${pet.allergies}`;
+      return store.t('criticalAllergyNote').replace('{allergy}', pet.allergies);
     }
     if (pet.conditions && pet.conditions !== 'None') {
-      return `Medical Note: ${pet.conditions}`;
+      return `${store.t('medicalNotePrefix')} ${pet.conditions}`;
     }
-    return 'No known allergies · Microchipped & Vaccinated';
-  }, [pet, activeMeds]);
+    return store.t('noKnownAllergiesNote');
+  }, [pet, activeMeds, store]);
 
   const opaqueTagId = pet ? store.petQrTagMap[pet.id] : undefined;
   const tagUrl = pet ? store.getPetQrTagUrl(pet.id) : 'https://vetly.app/t/preview';
   const tagShortBadge = opaqueTagId ? `TAG-${opaqueTagId.slice(0, 6).toUpperCase()}` : 'VETLY TAG';
   const maskedPhone = maskPhone(store.user.phone);
 
-  // Strictly privacy-masked relay preview — never passes raw owner phone into tel:/wa.me URLs
   const handleTriggerContact = (channel: 'call' | 'whatsapp') => {
     setRelayChannel(channel);
   };
@@ -82,35 +85,33 @@ export default function QrTagScreen() {
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
           onPress={() => router.back()}
           style={styles.headerButton}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <AppText style={typography.section}>Passive Smart QR Pet ID Tag</AppText>
+          <AppText style={typography.section}>{store.t('qrTagTitle')}</AppText>
           <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-            Zero Battery · Zero Paywall · Instant Scan
+            {store.t('qrTagSubtitle')}
           </AppText>
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        {/* Zero-battery / Zero-paywall Banner */}
         <View style={styles.freeBanner}>
           <Icon name="ShieldCheck" size={20} color={colors.status.success} />
           <View style={{ flex: 1 }}>
             <AppText style={{ ...typography.supportMedium, color: colors.status.success }}>
-              Zero-Battery · Zero-Paywall Smart QR ID
+              {store.t('qrFreeBannerTitle')}
             </AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Works with any phone camera offline or online. Free forever — no hardware subscription.
+              {store.t('qrFreeBannerSub')}
             </AppText>
           </View>
         </View>
 
-        {/* Pet Switcher */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.petRow}>
           {store.pets.map((item) => {
             const active = item.id === pet?.id;
@@ -132,14 +133,13 @@ export default function QrTagScreen() {
                     color: active ? colors.brand.primary : colors.text.primary,
                   }}
                 >
-                  {item.name} · {item.type}
+                  {`${item.name} · ${translatePetLabel(store.lang, item.type)}`}
                 </AppText>
               </Pressable>
             );
           })}
         </ScrollView>
 
-        {/* Finder Preview Mode Toggle */}
         <View style={styles.modeSwitcher}>
           <Pressable
             accessibilityRole="button"
@@ -154,7 +154,7 @@ export default function QrTagScreen() {
                 color: !finderMode ? colors.brand.primary : colors.text.secondary,
               }}
             >
-              Owner Tag Preview
+              {store.t('ownerTagPreviewTab')}
             </AppText>
           </Pressable>
           <Pressable
@@ -170,7 +170,7 @@ export default function QrTagScreen() {
                 color: finderMode ? colors.brand.primary : colors.text.secondary,
               }}
             >
-              Finder Preview Mode
+              {store.t('finderPreviewModeTab')}
             </AppText>
           </Pressable>
         </View>
@@ -186,33 +186,31 @@ export default function QrTagScreen() {
 
         {pet ? (
           <>
-            {/* Lost-Pet Alert Active Banner */}
             {pet.lostAlertActive ? (
               <View style={styles.lostAlertBanner}>
                 <Icon name="AlertTriangle" size={20} color={colors.status.error} />
                 <View style={{ flex: 1 }}>
                   <AppText style={{ ...typography.supportMedium, color: colors.status.error }}>
-                    LOST PET ALERT ACTIVE FOR {pet.name.toUpperCase()}
+                    {store.t('lostPetAlertActiveTitle').replace('{name}', pet.name.toUpperCase())}
                   </AppText>
                   <AppText style={{ ...typography.chip, color: colors.text.primary }}>
-                    Anyone scanning this collar tag sees an urgent Lost-Pet banner and masked owner relay.
+                    {store.t('lostPetAlertActiveSub')}
                   </AppText>
                 </View>
               </View>
             ) : null}
 
             {finderMode ? (
-              /* Interactive Finder Preview Mode (Stranger Scan View) */
               <View style={styles.card}>
                 <View style={styles.finderBadgeRow}>
                   <View style={styles.finderTagPill}>
                     <Icon name="Eye" size={14} color={colors.brand.primary} />
                     <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                      Stranger Scan View
+                      {store.t('strangerScanViewBadge')}
                     </AppText>
                   </View>
                   <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                    Privacy Masked
+                    {store.t('privacyMaskedBadge')}
                   </AppText>
                 </View>
 
@@ -221,20 +219,19 @@ export default function QrTagScreen() {
                   <View style={{ flex: 1, gap: spacing.xs }}>
                     <AppText style={typography.largeSection}>{pet.name}</AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {pet.type} · {pet.breed} · {pet.gender} · {pet.color}
+                      {`${translatePetLabel(store.lang, pet.type)} · ${pet.breed} · ${translateGender(store.lang, pet.gender)} · ${pet.color}`}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      Owner: {store.user.firstName} ({store.user.location})
+                      {`${store.t('guardianDisplayPrefix')} ${store.user.firstName} (${store.user.location})`}
                     </AppText>
                   </View>
                 </View>
 
-                {/* Critical Medical / Allergy Alert */}
                 <View style={styles.medicalAlertBox}>
                   <Icon name="AlertTriangle" size={18} color={colors.status.warning} />
                   <View style={{ flex: 1 }}>
                     <AppText style={{ ...typography.chip, color: colors.status.warning, fontWeight: '700' }}>
-                      CRITICAL MEDICAL &amp; ALLERGY ALERT
+                      {store.t('criticalAlertLabel')}
                     </AppText>
                     <AppText style={{ ...typography.supportMedium, color: colors.text.primary }}>
                       {criticalAlertText}
@@ -242,16 +239,15 @@ export default function QrTagScreen() {
                   </View>
                 </View>
 
-                {/* Masked Relay Actions — never reveals raw phone number */}
                 <View style={styles.finderActions}>
                   <PrimaryButton
-                    label={`Call Owner via Relay (${maskedPhone})`}
+                    label={store.t('callViaRelayBtn').replace('{phone}', maskedPhone)}
                     leftIcon="Phone"
                     onPress={() => handleTriggerContact('call')}
                     fullWidth
                   />
                   <SecondaryButton
-                    label={`WhatsApp Relay (${maskedPhone})`}
+                    label={store.t('whatsappViaRelayBtn').replace('{phone}', maskedPhone)}
                     leftIcon="Share2"
                     onPress={() => handleTriggerContact('whatsapp')}
                     fullWidth
@@ -260,33 +256,30 @@ export default function QrTagScreen() {
 
                 <Divider />
 
-                {/* Preferred Vet Clinic */}
                 {preferredClinic ? (
                   <View style={styles.clinicInfoRow}>
                     <View style={styles.clinicIconWrap}>
                       <Icon name="Building2" size={20} color={colors.brand.primary} />
                     </View>
                     <View style={{ flex: 1, gap: spacing.xs }}>
-                      <AppText style={typography.chip}>Preferred Veterinary Clinic</AppText>
+                      <AppText style={typography.chip}>{store.t('preferredClinicLabel')}</AppText>
                       <AppText style={typography.bodyMedium}>{preferredClinic.name}</AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {preferredClinic.address} · {preferredClinic.phone}
+                        {`${preferredClinic.address} · ${preferredClinic.phone}`}
                       </AppText>
                     </View>
-                    <StatusBadge label={preferredClinic.status} />
+                    <StatusBadge lang={store.lang} label={preferredClinic.status} />
                   </View>
                 ) : null}
               </View>
             ) : (
-              /* Owner Tag View */
               <>
-                {/* Printable QR Collar Tag Preview */}
                 <View style={styles.card}>
                   <View style={styles.tagHeader}>
                     <View style={{ flex: 1 }}>
-                      <AppText style={typography.cardTitle}>Printable Collar Tag Preview</AppText>
+                      <AppText style={typography.cardTitle}>{store.t('printableTagTitle')}</AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        Engrave or print waterproof tag for {pet.name}
+                        {store.t('printableTagSub').replace('{name}', pet.name)}
                       </AppText>
                     </View>
                     <View style={styles.tagIdPill}>
@@ -303,10 +296,10 @@ export default function QrTagScreen() {
                       accessibilityLabel={`Smart QR Pet ID Tag for ${pet.name}`}
                     />
                     <AppText style={{ ...typography.cardTitle, marginTop: spacing.sm }}>
-                      {pet.name} · VETLY ID
+                      {`${pet.name} · VETLY ID`}
                     </AppText>
-                    <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      Scan to view medical alerts &amp; reach owner safely
+                    <AppText style={{ ...typography.chip, color: colors.text.secondary, textAlign: 'center' }}>
+                      {store.t('scanToReachOwner')}
                     </AppText>
                   </View>
 
@@ -327,7 +320,7 @@ export default function QrTagScreen() {
                               color: active ? colors.brand.primary : colors.text.secondary,
                             }}
                           >
-                            {fmt} Tag Print
+                            {`${fmt} ${store.t('tagPrintSuffix')}`}
                           </AppText>
                         </Pressable>
                       );
@@ -335,42 +328,40 @@ export default function QrTagScreen() {
                   </View>
 
                   <PrimaryButton
-                    label={`Download Printable Tag (${downloadFormat})`}
+                    label={store.t('downloadPrintableTagBtn').replace('{format}', downloadFormat)}
                     leftIcon="Download"
                     onPress={() => setDownloadConfirmOpen(true)}
                     fullWidth
                   />
                 </View>
 
-                {/* Apple / Google Wallet Emergency Card */}
                 <View style={styles.card}>
                   <View style={styles.walletCardBanner}>
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <AppText style={{ ...typography.chip, color: colors.brand.lavender, fontWeight: '600' }}>
-                        APPLE &amp; GOOGLE WALLET PASS
+                        {store.t('walletPassLabel')}
                       </AppText>
                       <AppText style={{ ...typography.cardTitle, color: colors.text.inverse }}>
-                        {pet.name} · Emergency ID Card
+                        {`${pet.name} · ${store.t('emergencyIdCardSuffix')}`}
                       </AppText>
                       <AppText style={{ ...typography.support, color: colors.brand.lavenderSoft }}>
                         {criticalAlertText}
                       </AppText>
                       <AppText style={{ ...typography.chip, color: colors.text.inverse }}>
-                        Clinic: {preferredClinic?.name ?? 'PetCare Veterinary Clinic'} · {maskedPhone}
+                        {`${preferredClinic?.name ?? 'PetCare Veterinary Clinic'} · ${maskedPhone}`}
                       </AppText>
                     </View>
                     <Icon name="QrCode" size={32} color={colors.text.inverse} />
                   </View>
 
                   <SecondaryButton
-                    label="Add to Apple / Google Wallet"
+                    label={store.t('addToWalletBtn')}
                     leftIcon="Plus"
                     onPress={() => setWalletConfirmOpen(true)}
                     fullWidth
                   />
                 </View>
 
-                {/* Lost-Pet Alert Controls */}
                 <View style={styles.card}>
                   <View style={styles.lostControlHeader}>
                     <Icon
@@ -379,11 +370,11 @@ export default function QrTagScreen() {
                       color={pet.lostAlertActive ? colors.status.error : colors.status.warning}
                     />
                     <View style={{ flex: 1 }}>
-                      <AppText style={typography.cardTitle}>Lost-Pet Alert Banner</AppText>
+                      <AppText style={typography.cardTitle}>{store.t('lostPetBannerTitle')}</AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
                         {pet.lostAlertActive
-                          ? 'Active: Finder scans display an urgent Lost-Pet notice.'
-                          : 'Inactive: Turn on immediately if your pet goes missing.'}
+                          ? store.t('lostPetBannerActiveDesc')
+                          : store.t('lostPetBannerInactiveDesc')}
                       </AppText>
                     </View>
                   </View>
@@ -391,8 +382,8 @@ export default function QrTagScreen() {
                   <SecondaryButton
                     label={
                       pet.lostAlertActive
-                        ? `Disable Lost-Pet Alert for ${pet.name}`
-                        : `Activate Lost-Pet Alert for ${pet.name}`
+                        ? store.t('disableLostPetBtn').replace('{name}', pet.name)
+                        : store.t('activateLostPetBtn').replace('{name}', pet.name)
                     }
                     leftIcon="ShieldAlert"
                     onPress={() => {
@@ -400,8 +391,8 @@ export default function QrTagScreen() {
                       store.toggleLostPetAlert(pet.id);
                       setActionBanner(
                         nextState
-                          ? `Lost-Pet Alert activated on ${pet.name}'s QR tag.`
-                          : `Lost-Pet Alert cleared for ${pet.name}.`,
+                          ? store.t('lostPetEnabledBanner').replace('{name}', pet.name)
+                          : store.t('lostPetClearedBanner').replace('{name}', pet.name),
                       );
                     }}
                     fullWidth
@@ -417,19 +408,24 @@ export default function QrTagScreen() {
         visible={relayChannel !== null}
         title={
           relayChannel === 'whatsapp'
-            ? 'Privacy-Masked WhatsApp Relay'
-            : 'Privacy-Masked Call Relay'
+            ? store.t('relayModalWhatsappTitle')
+            : store.t('relayModalCallTitle')
         }
-        message={`In Finder Preview, VETLY bridges ${
-          relayChannel === 'whatsapp' ? 'WhatsApp alerts' : 'calls'
-        } through a masked relay to ${maskedPhone}. Your real phone number is never exposed to anyone scanning ${pet?.name ?? 'your pet'}'s collar tag.`}
-        confirmLabel="Confirm Masked Relay"
-        cancelLabel="Close"
+        message={store
+          .t('relayModalMsg')
+          .replace('{channel}', relayChannel === 'whatsapp' ? 'WhatsApp' : (store.lang === 'ar' ? 'المكالمات' : 'calls'))
+          .replace('{phone}', maskedPhone)
+          .replace('{name}', pet?.name ?? store.t('petSingular'))}
+        confirmLabel={store.t('confirmMaskedRelayBtn')}
+        cancelLabel={store.t('closeLabel')}
         onConfirm={() => {
-          const modeLabel = relayChannel === 'whatsapp' ? 'WhatsApp' : 'Call';
+          const modeLabel = relayChannel === 'whatsapp' ? 'WhatsApp' : (store.lang === 'ar' ? 'اتصال' : 'Call');
           setRelayChannel(null);
           setActionBanner(
-            `Privacy-masked ${modeLabel} relay verified for ${maskedPhone} (raw phone stays hidden).`,
+            store
+              .t('relayVerifiedBanner')
+              .replace('{mode}', modeLabel)
+              .replace('{phone}', maskedPhone),
           );
         }}
         onCancel={() => setRelayChannel(null)}
@@ -437,26 +433,32 @@ export default function QrTagScreen() {
 
       <ConfirmationModal
         visible={downloadConfirmOpen}
-        title={`Download ${downloadFormat} Collar Tag`}
-        message={`Printable ${downloadFormat} tag for ${pet?.name ?? 'your pet'} is ready with high-contrast opaque QR (${tagUrl}) and emergency instructions.`}
-        confirmLabel={`Confirm ${downloadFormat} Download`}
-        cancelLabel="Cancel"
+        title={store.t('downloadTagModalTitle').replace('{format}', downloadFormat)}
+        message={store
+          .t('downloadTagModalMsg')
+          .replace('{format}', downloadFormat)
+          .replace('{name}', pet?.name ?? store.t('petSingular'))
+          .replace('{url}', tagUrl)}
+        confirmLabel={store.t('confirmDownloadBtn').replace('{format}', downloadFormat)}
+        cancelLabel={store.t('cancelLabel')}
         onConfirm={() => {
           setDownloadConfirmOpen(false);
-          setActionBanner(`Downloaded ${pet?.name ?? 'pet'}-vetly-qr-tag.${downloadFormat.toLowerCase()}.`);
+          setActionBanner(`${pet?.name ?? 'pet'}-vetly-qr-tag.${downloadFormat.toLowerCase()}`);
         }}
         onCancel={() => setDownloadConfirmOpen(false)}
       />
 
       <ConfirmationModal
         visible={walletConfirmOpen}
-        title="Add Emergency Card to Wallet"
-        message={`Save ${pet?.name ?? 'your pet'}'s offline-ready Emergency Card (with allergy alert and clinic details) to Apple / Google Wallet.`}
-        confirmLabel="Add to Wallet"
-        cancelLabel="Cancel"
+        title={store.t('addToWalletModalTitle')}
+        message={store
+          .t('addToWalletModalMsg')
+          .replace('{name}', pet?.name ?? store.t('petSingular'))}
+        confirmLabel={store.t('addToWalletBtn')}
+        cancelLabel={store.t('cancelLabel')}
         onConfirm={() => {
           setWalletConfirmOpen(false);
-          setActionBanner(`${pet?.name ?? 'Pet'}'s Emergency Card added to Apple / Google Wallet.`);
+          setActionBanner(`${pet?.name ?? 'Pet'} · ${store.t('emergencyIdCardSuffix')}`);
         }}
         onCancel={() => setWalletConfirmOpen(false)}
       />

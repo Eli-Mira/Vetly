@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import {
@@ -8,10 +8,12 @@ import {
   ClinicCard,
   DoctorCard,
   FadeSlideIn,
+  HomeSkeleton,
   Icon,
   MainServicesCarousel,
   PetAnimalIcon,
   ScreenShell,
+  SkeletonFade,
   SpecialtyCard,
   VetlyLogo,
   initialsFromName,
@@ -25,7 +27,7 @@ import {
 } from '@/domain/ai-assistant';
 import { isSafeInternalRoute, MAX_USER_PROMPT_LENGTH } from '@/domain/ai-guardrails';
 import { mapPetCategoryToAnimalType } from '@/domain/discovery';
-import { translatePetLabel, translateSpecialty } from '@/i18n/translations';
+import { translateLocation, translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 
@@ -66,12 +68,18 @@ function triagePalette(severity: TriageSeverity) {
 
 export default function HomeScreen() {
   const store = useVetlyStore();
+  // ponytail: vetly-store.tsx does not expose hydrated on VetlyState yet; swap to !store.hydrated once added.
+  const [contentReady, setContentReady] = useState(false);
   const [activeService, setActiveService] = useState<MainServiceId>('doctors');
   const [aiInput, setAiInput] = useState('');
   const [aiExchange, setAiExchange] = useState<{
     question: string;
     reply: AiAssistantReply;
   } | null>(null);
+
+  useEffect(() => {
+    setContentReady(true);
+  }, []);
 
   const activePet = store.pets[0];
   const reminder =
@@ -139,6 +147,12 @@ export default function HomeScreen() {
 
   return (
     <ScreenShell noPadding rtl={store.isRTL}>
+      {!contentReady ? (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+          <HomeSkeleton />
+        </ScrollView>
+      ) : (
+      <SkeletonFade style={{ flex: 1 }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -158,7 +172,7 @@ export default function HomeScreen() {
             >
               <Icon name="MapPin" size={16} color={PAW_PURPLE} />
               <AppText style={styles.locationText} numberOfLines={1}>
-                {store.user.location}
+                {translateLocation(store.lang, store.user.location)}
               </AppText>
               <Icon name="ChevronDown" size={16} color={colors.text.secondary} />
             </AnimatedPressable>
@@ -645,6 +659,8 @@ export default function HomeScreen() {
           </View>
         ) : null}
       </ScrollView>
+      </SkeletonFade>
+      )}
     </ScreenShell>
   );
 }

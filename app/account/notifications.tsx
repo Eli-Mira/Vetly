@@ -7,6 +7,12 @@ import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const GROUPS: AppNotification['group'][] = ['Today', 'Yesterday', 'Earlier'];
 
+const GROUP_AR: Record<AppNotification['group'], string> = {
+  Today: 'اليوم',
+  Yesterday: 'أمس',
+  Earlier: 'سابقاً',
+};
+
 const TYPE_META: Record<AppNotification['type'], { icon: IconName; color: string; bg: string }> = {
   booking_confirmation: {
     icon: 'CheckCircle2',
@@ -47,6 +53,7 @@ const TYPE_META: Record<AppNotification['type'], { icon: IconName; color: string
 
 export default function NotificationsScreen() {
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
   const hasUnread = store.notifications.some((n) => !n.read);
 
   const handleOpen = (item: AppNotification) => {
@@ -57,17 +64,20 @@ export default function NotificationsScreen() {
   return (
     <ScreenShell
       noPadding
+      rtl={store.isRTL}
       header={
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.backBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
-          <AppText style={{ ...typography.section, flex: 1 }}>Notifications</AppText>
+          <AppText style={{ ...typography.section, flex: 1 }}>
+            {store.t('notificationsTitle')}
+          </AppText>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: !hasUnread }}
@@ -76,7 +86,7 @@ export default function NotificationsScreen() {
             style={[styles.markAllBtn, !hasUnread && { opacity: 0.45 }]}
           >
             <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-              Mark All as Read
+              {store.t('markAllRead')}
             </AppText>
           </Pressable>
         </View>
@@ -87,8 +97,8 @@ export default function NotificationsScreen() {
           <EmptyErrorState
             kind="zero-results"
             icon="Bell"
-            headline="No Notifications Yet"
-            description="Booking confirmations, vaccine reminders, and clinic updates will appear here."
+            headline={store.t('notificationsEmptyTitle')}
+            description={store.t('notificationsEmptyDesc')}
           />
         </View>
       ) : (
@@ -98,7 +108,9 @@ export default function NotificationsScreen() {
             if (items.length === 0) return null;
             return (
               <View key={group} style={styles.group}>
-                <AppText style={typography.section}>{group}</AppText>
+                <AppText style={typography.section}>
+                  {isAr ? GROUP_AR[group] : group}
+                </AppText>
                 <View style={styles.groupList}>
                   {items.map((item) => {
                     const meta = TYPE_META[item.type];

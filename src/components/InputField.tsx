@@ -7,6 +7,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { useAppRtl } from '@/theme/rtl-context';
 import { Icon, type IconName } from './Icon';
 import { AppText } from './shared';
 
@@ -31,6 +32,7 @@ export function InputField({
   editable = true,
   ...inputProps
 }: InputFieldProps) {
+  const { isRTL } = useAppRtl();
   const [focused, setFocused] = useState(false);
   const borderColor = errorText
     ? colors.status.error
@@ -63,12 +65,18 @@ export function InputField({
             inputProps.onFocus?.(event);
           }}
           placeholderTextColor={colors.text.secondary}
-          style={styles.input}
+          style={[
+            styles.input,
+            {
+              textAlign: isRTL ? 'right' : 'left',
+              writingDirection: isRTL ? 'rtl' : 'ltr',
+            },
+          ]}
         />
         {trailingIcon && onTrailingPress ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Input action"
+            accessibilityLabel={isRTL ? 'إجراء الحقل' : 'Input action'}
             onPress={onTrailingPress}
             style={styles.trailing}
           >
@@ -95,8 +103,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.input,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
+    paddingStart: spacing.md,
+    paddingEnd: spacing.sm,
     gap: spacing.sm,
   },
   input: {

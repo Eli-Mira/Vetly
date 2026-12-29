@@ -16,6 +16,7 @@ import {
 } from '@/components';
 import type { AnimalType } from '@/data/canonical-dataset';
 import { canReviewDoctor } from '@/domain/booking';
+import { translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -26,6 +27,9 @@ const ANIMAL_TYPES: AnimalType[] = ['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster', '
 export default function DoctorReviewsScreen() {
   const { doctorId } = useLocalSearchParams<{ doctorId: string }>();
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const doctor = store.doctors.find((d) => d.id === doctorId) ?? store.doctors[0];
 
   const doctorReviews = useMemo(
@@ -77,12 +81,17 @@ export default function DoctorReviewsScreen() {
     if (!canReview) return;
     const cleanComment = comment.trim();
     if (cleanComment.length < 6) {
-      setFormError('Please share at least a short sentence about your clinic visit.');
+      setFormError(
+        tr(
+          'Please share at least a short sentence (6+ characters) about your clinic visit.',
+          'اكتب جملة قصيرة على الأقل (6 أحرف فأكثر) لوصف تجربتك في العيادة.',
+        ),
+      );
       return;
     }
     const created = store.addReview(doctor.id, rating, cleanComment, petType);
     if (!created) {
-      setFormError('Reviews require a completed clinic appointment with this veterinarian.');
+      setFormError(store.t('reviewsGatedNote'));
       return;
     }
     setSheetOpen(false);
@@ -94,7 +103,7 @@ export default function DoctorReviewsScreen() {
     <View style={styles.headerBar}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Go back"
+        accessibilityLabel={store.t('back')}
         onPress={() => {
           if (router.canGoBack()) {
             router.back();
@@ -108,7 +117,7 @@ export default function DoctorReviewsScreen() {
       </Pressable>
       <View style={{ flex: 1, gap: 2 }}>
         <AppText style={typography.cardTitle} numberOfLines={1}>
-          Reviews & Ratings
+          {store.t('reviewsScreenTitle')}
         </AppText>
         <AppText style={{ ...typography.chip, color: colors.text.secondary }} numberOfLines={1}>
           {doctor.name} · {doctor.clinic}
@@ -129,10 +138,10 @@ export default function DoctorReviewsScreen() {
                   rating={doctor.rating}
                   size={16}
                   gap={2}
-                  accessibilityLabel={`${doctor.rating.toFixed(1)} out of 5 stars`}
+                  accessibilityLabel={`${doctor.rating.toFixed(1)} / 5`}
                 />
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {doctor.reviews} clinic ratings
+                  {doctor.reviews} {store.t('reviewsWord')}
                 </AppText>
               </View>
 
@@ -161,7 +170,7 @@ export default function DoctorReviewsScreen() {
               </View>
             </View>
 
-            <TrustBadge label="Visit-Verified" />
+            <TrustBadge label="Visit-Verified" lang={store.lang} />
           </View>
         </FadeSlideIn>
 
@@ -169,14 +178,17 @@ export default function DoctorReviewsScreen() {
           <View style={styles.successBanner}>
             <Icon name="CheckCircle2" size={18} color={EMERALD} />
             <AppText style={{ ...typography.supportMedium, color: EMERALD, flex: 1 }}>
-              Thank you! Your Visit-Verified review is now live.
+              {tr(
+                'Thank you! Your Visit-Verified review is now live.',
+                'شكراً لك! تم نشر تقييمك الموثق من زيارتك.',
+              )}
             </AppText>
           </View>
         ) : null}
 
         {canReview ? (
           <PrimaryButton
-            label="Write a Review"
+            label={store.t('reviewsWriteCta')}
             leftIcon="Edit3"
             onPress={openWriteSheet}
             fullWidth
@@ -186,10 +198,10 @@ export default function DoctorReviewsScreen() {
             <Icon name="Lock" size={18} color={colors.brand.primary} />
             <View style={{ flex: 1, gap: spacing.xs }}>
               <AppText style={typography.supportMedium}>
-                Visit-Verified Reviews Only
+                {store.t('visitVerified')}
               </AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                You can write a review for {doctor.name} after completing an in-person clinic visit.
+                {store.t('reviewsGatedNote')}
               </AppText>
             </View>
           </View>
@@ -197,7 +209,7 @@ export default function DoctorReviewsScreen() {
 
         <View style={styles.listHeader}>
           <AppText style={typography.section}>
-            Verified Reviews ({doctorReviews.length})
+            {store.t('doctorReviewsTitle')} ({doctorReviews.length})
           </AppText>
         </View>
 
@@ -205,8 +217,11 @@ export default function DoctorReviewsScreen() {
           <EmptyErrorState
             kind="zero-results"
             icon="Star"
-            headline="No Reviews Yet"
-            description="Completed clinic visits will unlock Visit-Verified reviews for this veterinarian."
+            headline={tr('No Reviews Yet', 'لا توجد تقييمات بعد')}
+            description={tr(
+              'Completed clinic visits will unlock Visit-Verified reviews for this veterinarian.',
+              'الزيارات المكتملة بالعيادة تتيح إضافة تقييمات موثقة لهذا الطبيب.',
+            )}
           />
         ) : (
           doctorReviews.map((review, index) => (
@@ -220,10 +235,10 @@ export default function DoctorReviewsScreen() {
       <BottomSheet
         visible={sheetOpen && canReview}
         onClose={() => setSheetOpen(false)}
-        title={`Review ${doctor.name}`}
+        title={tr(`Review ${doctor.name}`, `تقييم ${doctor.name}`)}
         footer={
           <PrimaryButton
-            label="Submit Review"
+            label={tr('Submit Review', 'نشر التقييم')}
             onPress={handleSubmitReview}
             fullWidth
           />
@@ -231,7 +246,7 @@ export default function DoctorReviewsScreen() {
       >
         <View style={styles.sheetSection}>
           <View style={styles.ratingHeaderRow}>
-            <AppText style={typography.supportMedium}>Overall Rating</AppText>
+            <AppText style={typography.supportMedium}>{tr('Overall Rating', 'التقييم العام')}</AppText>
             <AppText style={{ ...typography.supportMedium, color: AMBER }}>
               {rating} / 5
             </AppText>
@@ -242,12 +257,12 @@ export default function DoctorReviewsScreen() {
             interactive
             onSelect={setRating}
             gap={6}
-            accessibilityLabel={`Select rating, currently ${rating} out of 5 stars`}
+            accessibilityLabel={`${rating} / 5`}
           />
         </View>
 
         <View style={styles.sheetSection}>
-          <AppText style={typography.supportMedium}>Pet Type</AppText>
+          <AppText style={typography.supportMedium}>{store.t('scopeAnimalType')}</AppText>
           <View style={styles.petTypesWrap}>
             {ANIMAL_TYPES.map((type) => {
               const active = petType === type;
@@ -265,7 +280,7 @@ export default function DoctorReviewsScreen() {
                       color: active ? colors.brand.primary : colors.text.secondary,
                     }}
                   >
-                    {type}
+                    {translatePetLabel(store.lang, type)}
                   </AppText>
                 </Pressable>
               );
@@ -274,8 +289,11 @@ export default function DoctorReviewsScreen() {
         </View>
 
         <InputField
-          label="Your Clinic Experience"
-          placeholder="How was the doctor, clinic cleanliness, and waiting time?"
+          label={tr('Your Clinic Experience', 'تجربتك في العيادة')}
+          placeholder={tr(
+            'How was the doctor, clinic cleanliness, and waiting time?',
+            'كيف كان تعامل الطبيب ونظافة العيادة ووقت الانتظار؟',
+          )}
           multiline
           numberOfLines={4}
           value={comment}

@@ -21,7 +21,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const EASE_OUT_UI = Easing.bezier(0.23, 1, 0.32, 1);
 
 export default function SplashScreen() {
-  const { onboardingSeen } = useVetlyStore();
+  const { onboardingSeen, isRTL, t } = useVetlyStore();
   const navigated = useRef(false);
   const [darkStatus, setDarkStatus] = useState(false);
 
@@ -152,7 +152,7 @@ export default function SplashScreen() {
       style={styles.container}
       onPress={navigateNow}
       accessibilityRole="button"
-      accessibilityLabel="Continue to Vetly"
+      accessibilityLabel={isRTL ? 'المتابعة إلى VETLY' : 'Continue to Vetly'}
     >
       <StatusBar style={darkStatus ? 'light' : 'dark'} backgroundColor={darkStatus ? REVEAL_COLOR : SPLASH_BG} />
 
@@ -192,7 +192,7 @@ export default function SplashScreen() {
       >
         <VetlyLogo size={112} variant="white" />
         <AppText style={styles.wordmark}>VETLY</AppText>
-        <AppText style={styles.tagline}>Better Veterinary Care, Made Simple.</AppText>
+        <AppText style={styles.tagline}>{t('brandTagline')}</AppText>
       </Animated.View>
     </Pressable>
   );

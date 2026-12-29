@@ -49,7 +49,7 @@ export default function PrivacyPolicyScreen() {
           style={styles.backBtn}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
@@ -61,9 +61,13 @@ export default function PrivacyPolicyScreen() {
         <View style={styles.banner}>
           <Icon name="ShieldCheck" size={20} color={colors.brand.primary} />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText style={typography.cardTitle}>Egyptian PDPL (Law No. 151 of 2020)</AppText>
+            <AppText style={typography.cardTitle}>
+              {store.isRTL ? 'قانون حماية البيانات المصري (رقم 151 لسنة 2020)' : 'Egyptian PDPL (Law No. 151 of 2020)'}
+            </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              Codebase-verified disclosure · Last updated 26 December 2026
+              {store.isRTL
+                ? 'إفصاح موثق من الكود · آخر تحديث 26 ديسمبر 2026'
+                : 'Codebase-verified disclosure · Last updated 26 December 2026'}
             </AppText>
           </View>
         </View>

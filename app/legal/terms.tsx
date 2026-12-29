@@ -37,7 +37,7 @@ export default function TermsScreen() {
           style={styles.backBtn}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={store.t('back')}
         >
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>

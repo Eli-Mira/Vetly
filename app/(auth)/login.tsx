@@ -11,17 +11,27 @@ import {
   TextButton,
   VetlyLogo,
 } from '@/components';
+import { createIdentityRateLimiter, validateEgyptPhone } from '@/domain/validation';
 import { useVetlyStore } from '@/store/vetly-store';
-import { validateEgyptPhone } from '@/domain/validation';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
+// Client-side defense-in-depth limiter; authoritative throttling lives server-side.
+const loginRateLimiter = createIdentityRateLimiter({
+  maxAttempts: 5,
+  windowMs: 60_000,
+  lockoutMs: 60_000,
+});
+
 export default function LoginScreen() {
-  const { signIn, continueAsGuest, biometricEnabled, setBiometric, isRTL } = useVetlyStore();
+  const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [biometricOn, setBiometricOn] = useState(biometricEnabled);
+  const [biometricOn, setBiometricOn] = useState(store.biometricEnabled);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [phoneError, setPhoneError] = useState<string | undefined>();
@@ -33,21 +43,40 @@ export default function LoginScreen() {
 
     const phoneErrorText = validateEgyptPhone(phone);
     if (phoneErrorText) {
-      setPhoneError(phoneErrorText);
+      setPhoneError(store.t('errInvalidEgyptPhone'));
+      return;
+    }
+    const rateVerdict = loginRateLimiter.check(phone);
+    if (!rateVerdict.allowed) {
+      setPasswordError(store.t('errAuthRateLimited'));
       return;
     }
     if (!password.trim()) {
-      setPasswordError('Password is required.');
+      setPasswordError(
+        tr(
+          'Enter your password to sign in. Your mobile number is still saved above.',
+          'أدخل كلمة المرور لتسجيل الدخول. رقم هاتفك ما زال محفوظاً بالأعلى.',
+        ),
+      );
       return;
     }
 
     setLoading(true);
     try {
-      await signIn(phone.trim());
+      await store.signIn(phone.trim());
+      loginRateLimiter.reset(phone);
       setSuccess(true);
       router.replace('/(tabs)/home');
     } catch {
-      setPasswordError('Invalid credentials. Please try again.');
+      const failureVerdict = loginRateLimiter.recordFailure(phone);
+      setPasswordError(
+        failureVerdict.locked
+          ? store.t('errAuthRateLimited')
+          : tr(
+              'Could not sign in with these details. Verify your mobile number and password and try again.',
+              'تعذر تسجيل الدخول بهذه البيانات. تحقق من رقم هاتفك وكلمة المرور وأعد المحاولة.',
+            ),
+      );
     } finally {
       setLoading(false);
     }
@@ -56,8 +85,10 @@ export default function LoginScreen() {
   const handleGoogleLogin = async () => {
     setLoading(true);
     try {
-      await signIn('+20 100 555 0192', 'Sarah Mahmoud', 'sarah.mahmoud@example.com');
+      await store.signIn('+20 100 555 0192', 'Sarah Mahmoud', 'sarah.mahmoud@example.com');
       router.replace('/(tabs)/home');
+    } catch {
+      setPasswordError(store.t('errNetworkUnavailable'));
     } finally {
       setLoading(false);
     }
@@ -66,16 +97,16 @@ export default function LoginScreen() {
   const handleToggleBiometric = () => {
     const next = !biometricOn;
     setBiometricOn(next);
-    setBiometric(next);
+    store.setBiometric(next);
   };
 
   const handleContinueAsGuest = () => {
-    continueAsGuest();
+    store.continueAsGuest();
     router.replace('/(tabs)/home');
   };
 
   return (
-    <ScreenShell backgroundColor={colors.surface.bg} rtl={isRTL} scroll>
+    <ScreenShell backgroundColor={colors.surface.bg} rtl={store.isRTL} scroll>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
@@ -85,10 +116,8 @@ export default function LoginScreen() {
             <VetlyLogo size={64} />
           </View>
 
-          <AppText style={styles.title}>Welcome Back</AppText>
-          <AppText style={styles.subtitle}>
-            Sign in to continue caring for your pet.
-          </AppText>
+          <AppText style={styles.title}>{store.t('authWelcomeBack')}</AppText>
+          <AppText style={styles.subtitle}>{store.t('authLoginSub')}</AppText>
 
           <View style={styles.form}>
             <View style={styles.phoneRow}>
@@ -97,7 +126,7 @@ export default function LoginScreen() {
               </View>
               <View style={styles.phoneInputWrap}>
                 <InputField
-                  label="Phone Number"
+                  label={store.t('phoneLabel')}
                   leadingIcon="Phone"
                   placeholder="100 555 0192"
                   keyboardType="phone-pad"
@@ -113,9 +142,9 @@ export default function LoginScreen() {
             </View>
 
             <InputField
-              label="Password"
+              label={store.t('authPasswordLabel')}
               leadingIcon="Lock"
-              placeholder="Enter your password"
+              placeholder={tr('Enter your password', 'أدخل كلمة المرور')}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={(value) => {
@@ -139,7 +168,7 @@ export default function LoginScreen() {
                     <Icon name="Check" size={14} color={colors.text.inverse} />
                   ) : null}
                 </View>
-                <AppText style={styles.checkboxLabel}>Remember Me</AppText>
+                <AppText style={styles.checkboxLabel}>{tr('Remember Me', 'تذكرني')}</AppText>
               </Pressable>
               <Pressable
                 accessibilityRole="switch"
@@ -152,19 +181,21 @@ export default function LoginScreen() {
                   size={20}
                   color={biometricOn ? colors.status.success : colors.text.secondary}
                 />
-                <AppText style={styles.biometricLabel}>Biometric/Passkey</AppText>
+                <AppText style={styles.biometricLabel}>
+                  {tr('Biometric/Passkey', 'البصمة / مفتاح المرور')}
+                </AppText>
               </Pressable>
             </View>
 
             <View style={styles.forgotRow}>
               <TextButton
-                label="Forgot Password?"
+                label={store.t('authForgotLink')}
                 onPress={() => router.push('/(auth)/forgot-password')}
               />
             </View>
 
             <PrimaryButton
-              label="Login"
+              label={tr('Login', 'تسجيل الدخول')}
               onPress={() => {
                 void handleLogin();
               }}
@@ -175,12 +206,12 @@ export default function LoginScreen() {
 
             <View style={styles.dividerRow}>
               <View style={styles.dividerLine} />
-              <AppText style={styles.dividerText}>or</AppText>
+              <AppText style={styles.dividerText}>{tr('or', 'أو')}</AppText>
               <View style={styles.dividerLine} />
             </View>
 
             <SecondaryButton
-              label="Continue with Google"
+              label={tr('Continue with Google', 'المتابعة عبر Google')}
               leftIcon="Globe"
               onPress={() => {
                 void handleGoogleLogin();
@@ -190,15 +221,17 @@ export default function LoginScreen() {
             />
 
             <View style={styles.signupRow}>
-              <AppText style={styles.signupText}>Don't have an account?</AppText>
+              <AppText style={styles.signupText}>
+                {tr("Don't have an account?", 'ليس لديك حساب؟')}
+              </AppText>
               <TextButton
-                label="Create an Account"
+                label={store.t('authCreateAccount')}
                 onPress={() => router.push('/(auth)/signup')}
               />
             </View>
 
             <View style={styles.guestRow}>
-              <TextButton label="Continue as Guest" onPress={handleContinueAsGuest} />
+              <TextButton label={store.t('continueAsGuest')} onPress={handleContinueAsGuest} />
             </View>
           </View>
         </View>

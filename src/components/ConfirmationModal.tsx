@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
+import { useAppRtl } from '@/theme/rtl-context';
 import { Icon } from './Icon';
 import { DestructiveButton, PrimaryButton, SecondaryButton } from './Buttons';
 import { AppText } from './shared';
@@ -30,6 +31,7 @@ export function ConfirmationModal({
   onConfirm,
   onCancel,
 }: ConfirmationModalProps) {
+  const { isRTL } = useAppRtl();
   const color = variant === 'destructive'
     ? colors.status.error
     : variant === 'warning'
@@ -38,7 +40,7 @@ export function ConfirmationModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.overlay}>
-        <View accessibilityViewIsModal style={styles.dialog}>
+        <View accessibilityViewIsModal style={[styles.dialog, { direction: isRTL ? 'rtl' : 'ltr' }]}>
           <View style={[styles.iconWrap, { backgroundColor: variant === 'destructive' ? colors.status.errorBg : variant === 'warning' ? colors.status.warningBg : colors.brand.lavenderSoft }]}>
             <Icon
               name={variant === 'destructive' ? 'AlertTriangle' : variant === 'warning' ? 'AlertTriangle' : 'HelpCircle'}

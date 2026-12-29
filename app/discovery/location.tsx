@@ -6,8 +6,17 @@ import { EGYPT_GOVERNORATES } from '@/data/canonical-dataset';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
+const ADDRESS_LABEL_AR: Record<string, string> = {
+  Home: 'المنزل',
+  Work: 'العمل',
+  Other: 'أخرى',
+};
+
 export default function LocationScreen() {
   const store = useVetlyStore();
+  const isAr = store.lang === 'ar';
+  const tr = (en: string, ar: string) => (isAr ? ar : en);
+
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState(store.user.location);
   const [area, setArea] = useState(store.user.location);
@@ -43,16 +52,18 @@ export default function LocationScreen() {
             onPress={() => router.back()}
             style={styles.back}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={store.t('back')}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
-          <AppText style={{ ...typography.section, flex: 1 }}>Select Location</AppText>
+          <AppText style={{ ...typography.section, flex: 1 }}>
+            {store.t('locationPickerTitle')}
+          </AppText>
         </View>
       }
       footer={
         <View style={styles.footer}>
-          <PrimaryButton label="Confirm Location" onPress={confirm} fullWidth />
+          <PrimaryButton label={store.t('locationUseCurrent')} onPress={confirm} fullWidth />
         </View>
       }
     >
@@ -62,15 +73,15 @@ export default function LocationScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search Egypt area or district"
+            placeholder={tr('Search Egypt area or district', 'ابحث عن محافظة أو حي في مصر')}
             placeholderTextColor={colors.text.secondary}
-            style={styles.input}
-            accessibilityLabel="Search Egypt area or district"
+            style={[styles.input, { textAlign: isAr ? 'right' : 'left' }]}
+            accessibilityLabel={tr('Search Egypt area or district', 'ابحث عن محافظة أو حي في مصر')}
           />
           {query ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
+              accessibilityLabel={tr('Clear search', 'مسح البحث')}
               onPress={() => setQuery('')}
               style={styles.clearBtn}
             >
@@ -89,11 +100,16 @@ export default function LocationScreen() {
         >
           <Icon name="MapPin" size={20} color={colors.brand.primary} />
           <AppText style={{ ...typography.bodyMedium, color: colors.brand.primary }}>
-            Use Current Location (Sheikh Zayed, Giza)
+            {tr(
+              'Use Current Location (Sheikh Zayed, Giza)',
+              'استخدام الموقع الحالي (الشيخ زايد، الجيزة)',
+            )}
           </AppText>
         </Pressable>
 
-        <AppText style={typography.section}>Egypt Governorates & Districts</AppText>
+        <AppText style={typography.section}>
+          {tr('Egypt Governorates & Districts', 'محافظات ومناطق مصر')}
+        </AppText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick}>
           {filteredGovs.map((item) => (
             <Pressable
@@ -129,7 +145,7 @@ export default function LocationScreen() {
 
         {filteredAddresses.length ? (
           <View style={styles.section}>
-            <AppText style={typography.section}>Saved Addresses</AppText>
+            <AppText style={typography.section}>{store.t('addressesTitle')}</AppText>
             {filteredAddresses.map((address) => (
               <Pressable
                 key={address.id}
@@ -145,7 +161,9 @@ export default function LocationScreen() {
               >
                 <Icon name={address.label === 'Home' ? 'Home' : 'Building2'} size={20} color={colors.brand.primary} />
                 <View style={{ flex: 1 }}>
-                  <AppText style={typography.bodyMedium}>{address.label}</AppText>
+                  <AppText style={typography.bodyMedium}>
+                    {isAr ? (ADDRESS_LABEL_AR[address.label] ?? address.label) : address.label}
+                  </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
                     {address.area} · {address.street}
                   </AppText>
@@ -156,10 +174,14 @@ export default function LocationScreen() {
         ) : null}
 
         <View style={styles.fields}>
-          <InputField label="Area" value={area} onChangeText={setArea} />
-          <InputField label="Street" value={street} onChangeText={setStreet} />
-          <InputField label="Building" value={building} onChangeText={setBuilding} />
-          <InputField label="Additional Details" value={details} onChangeText={setDetails} />
+          <InputField label={tr('Area', 'المنطقة')} value={area} onChangeText={setArea} />
+          <InputField label={tr('Street', 'الشارع')} value={street} onChangeText={setStreet} />
+          <InputField label={tr('Building', 'المبنى / الفيلا')} value={building} onChangeText={setBuilding} />
+          <InputField
+            label={tr('Additional Details', 'تفاصيل إضافية')}
+            value={details}
+            onChangeText={setDetails}
+          />
         </View>
       </ScrollView>
     </ScreenShell>

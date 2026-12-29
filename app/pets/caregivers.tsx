@@ -14,17 +14,23 @@ import {
   SecondaryButton,
 } from '@/components';
 import { Caregiver } from '@/data/canonical-dataset';
+import { translateGuardianRole, type Language } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-function formatExpiryCountdown(expiresAt?: string): string | null {
+function formatExpiryCountdown(
+  lang: Language,
+  t: (key: string) => string,
+  expiresAt?: string,
+): string | null {
   if (!expiresAt) return null;
   const target = new Date(`${expiresAt}T23:59:59`).getTime();
-  if (Number.isNaN(target)) return `Expires ${expiresAt}`;
+  if (Number.isNaN(target)) return `${t('caregiversExpiresPrefix')} ${expiresAt}`;
   const diffDays = Math.ceil((target - Date.now()) / (1000 * 60 * 60 * 24));
-  if (diffDays <= 0) return `Expires ${expiresAt}`;
-  if (diffDays === 1) return `Expires in 1 day (${expiresAt})`;
-  return `Expires in ${diffDays} days (${expiresAt})`;
+  if (diffDays <= 0) return `${t('caregiversExpiresPrefix')} ${expiresAt}`;
+  if (diffDays === 1) return `${t('caregiversExpiresIn1Day')} (${expiresAt})`;
+  const label = t('caregiversExpiresInDays').replace('{days}', String(diffDays));
+  return lang === 'ar' ? `${label} (${expiresAt})` : `${label} (${expiresAt})`;
 }
 
 export default function CaregiversScreen() {
@@ -32,9 +38,11 @@ export default function CaregiversScreen() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [caregiverName, setCaregiverName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [inviteRole, setInviteRole] = useState<'Co-Owner' | 'Temporary Sitter'>('Temporary Sitter');
   const [expiresAt, setExpiresAt] = useState('2026-12-30');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
   const editingCaregiver = useMemo(
     () => (editingId ? store.caregivers.find((cg) => cg.id === editingId) : undefined),
@@ -44,33 +52,49 @@ export default function CaregiversScreen() {
   const openInviteSheet = () => {
     setEditingId(null);
     setCaregiverName('');
+    setNameError('');
     setInviteRole('Temporary Sitter');
     setExpiresAt('2026-12-30');
+    setActionError('');
     setInviteOpen(true);
   };
 
   const openEditSheet = (cg: Caregiver) => {
     setEditingId(cg.id);
     setCaregiverName(cg.name);
+    setNameError('');
     setInviteRole(cg.role === 'Co-Owner' ? 'Co-Owner' : 'Temporary Sitter');
     setExpiresAt(cg.expiresAt ?? '2026-12-30');
+    setActionError('');
     setInviteOpen(true);
   };
 
   const copyLink = async (url: string, key: string) => {
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-      try {
+    setActionError('');
+    try {
+      if (Platform.OS === 'web') {
+        if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+          setActionError(store.t('errClipboardFailed'));
+          return;
+        }
         await navigator.clipboard.writeText(url);
-      } catch {
-        // Visual feedback fallback
+      } else {
+        const res = await Share.share({ message: url });
+        if (res.action === Share.dismissedAction) return;
       }
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 2500);
+    } catch {
+      setActionError(store.t('errClipboardFailed'));
     }
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 2500);
   };
 
   const shareWhatsApp = async (url: string, name: string) => {
-    const text = `VETLY Caregiver Guest Pass for ${name || 'your visit'} (no account required): ${url}`;
+    setActionError('');
+    const text = store
+      .t('caregiversGuestShareMsg')
+      .replace('{name}', name || store.t('guardianGuestSitter'))
+      .replace('{url}', url);
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     try {
       const canOpen = await Linking.canOpenURL(waUrl);
@@ -81,11 +105,19 @@ export default function CaregiversScreen() {
     } catch {
       // Fallback to native Share sheet
     }
-    await Share.share({ message: text });
+    try {
+      await Share.share({ message: text });
+    } catch {
+      setActionError(store.t('errShareUnavailable'));
+    }
   };
 
   const handleSubmitSheet = () => {
-    if (!caregiverName.trim()) return;
+    if (!caregiverName.trim()) {
+      setNameError(store.t('errGuardianNameRequired'));
+      return;
+    }
+    setNameError('');
     const cleanExpiry = inviteRole === 'Temporary Sitter' ? expiresAt.trim() || '2026-12-30' : undefined;
     if (editingId) {
       store.updateCaregiverRole(editingId, inviteRole, cleanExpiry);
@@ -96,6 +128,8 @@ export default function CaregiversScreen() {
   };
 
   const syncedGuestPassUrl = editingCaregiver?.guestPassUrl;
+  const familyLabel = translateGuardianRole(store.lang, 'Co-Owner');
+  const guestSitterLabel = translateGuardianRole(store.lang, 'Temporary Sitter');
 
   return (
     <ScreenShell
@@ -105,27 +139,27 @@ export default function CaregiversScreen() {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={store.t('back')}
             onPress={() => router.back()}
             style={styles.headerBtn}
           >
             <Icon name="ChevronLeft" size={22} flipInRTL />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.cardTitle}>Caregiver Sharing</AppText>
+            <AppText style={typography.cardTitle}>{store.t('caregiversTitle')}</AppText>
             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-              Family &amp; Guest Passes
+              {store.t('caregiversSubtitle')}
             </AppText>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Invite caregiver"
+            accessibilityLabel={store.t('caregiversInviteCta')}
             onPress={openInviteSheet}
             style={styles.inviteHeaderBtn}
           >
             <Icon name="Plus" size={16} color={colors.text.inverse} />
             <AppText style={{ ...typography.chip, color: colors.text.inverse, fontWeight: '600' }}>
-              Invite
+              {store.t('caregiversInviteBtn')}
             </AppText>
           </Pressable>
         </View>
@@ -135,22 +169,35 @@ export default function CaregiversScreen() {
         <View style={styles.banner}>
           <Icon name="Users" size={22} color={colors.brand.primary} />
           <AppText style={{ ...typography.supportMedium, flex: 1 }}>
-            Free Family &amp; Sitter Sharing — No Account Required for Guests.
+            {store.t('caregiversBanner')}
           </AppText>
         </View>
 
+        {actionError ? (
+          <View style={styles.errorBanner} accessibilityRole="alert">
+            <Icon name="AlertTriangle" size={16} color={colors.status.error} />
+            <AppText style={{ ...typography.support, color: colors.status.error, flex: 1 }}>
+              {actionError}
+            </AppText>
+          </View>
+        ) : null}
+
         <PrimaryButton
-          label="Invite Co-Owner or Sitter"
+          label={store.t('caregiversInviteCta')}
           leftIcon="Plus"
           onPress={openInviteSheet}
           fullWidth
         />
 
         <View style={styles.section}>
-          <AppText style={typography.section}>Active Caregivers</AppText>
+          <AppText style={typography.section}>{store.t('caregiversActiveSection')}</AppText>
           {store.caregivers.map((cg) => {
             const role = cg.role;
-            const countdown = role === 'Temporary Sitter' ? formatExpiryCountdown(cg.expiresAt) : null;
+            const roleDisplay = translateGuardianRole(store.lang, role);
+            const countdown =
+              role === 'Temporary Sitter'
+                ? formatExpiryCountdown(store.lang, store.t, cg.expiresAt)
+                : null;
             const revoked = cg.status === 'Revoked';
 
             return (
@@ -168,7 +215,7 @@ export default function CaregiversScreen() {
                             fontWeight: '600',
                           }}
                         >
-                          {role === 'Temporary Sitter' ? 'Temporary Sitter / Walker' : role}
+                          {roleDisplay}
                         </AppText>
                       </View>
                       {revoked ? (
@@ -180,7 +227,7 @@ export default function CaregiversScreen() {
                               fontWeight: '600',
                             }}
                           >
-                            Revoked
+                            {store.t('revokedLabel')}
                           </AppText>
                         </View>
                       ) : null}
@@ -197,6 +244,7 @@ export default function CaregiversScreen() {
                   <View style={styles.guestLinkGroup}>
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel={`${store.t('caregiversCopyLink')} ${cg.guestPassUrl}`}
                       onPress={() => void copyLink(cg.guestPassUrl!, cg.id)}
                       style={styles.guestLinkStrip}
                     >
@@ -208,11 +256,11 @@ export default function CaregiversScreen() {
                         {cg.guestPassUrl}
                       </AppText>
                       <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                        {copiedKey === cg.id ? 'Copied' : 'Copy'}
+                        {copiedKey === cg.id ? store.t('caregiversCopiedLink') : store.t('caregiversCopyLink')}
                       </AppText>
                     </Pressable>
                     <SecondaryButton
-                      label="Share Guest Pass via WhatsApp"
+                      label={store.t('caregiversShareWhatsApp')}
                       leftIcon="Share2"
                       onPress={() => void shareWhatsApp(cg.guestPassUrl!, cg.name)}
                       fullWidth
@@ -224,7 +272,7 @@ export default function CaregiversScreen() {
                   <View style={styles.cardActions}>
                     <View style={{ flex: 1 }}>
                       <SecondaryButton
-                        label="Edit"
+                        label={store.t('edit')}
                         leftIcon="Edit3"
                         onPress={() => openEditSheet(cg)}
                         fullWidth
@@ -232,7 +280,7 @@ export default function CaregiversScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <DestructiveButton
-                        label="Revoke"
+                        label={store.t('caregiversRevokeBtn')}
                         leftIcon="XCircle"
                         onPress={() => store.revokeCaregiver(cg.id)}
                         fullWidth
@@ -247,17 +295,23 @@ export default function CaregiversScreen() {
 
         <View style={styles.section}>
           <View style={styles.logHeader}>
-            <AppText style={typography.section}>Privacy-First Check-In Log</AppText>
+            <AppText style={{ ...typography.section, flex: 1 }}>
+              {store.t('caregiversCheckInSection')}
+            </AppText>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={store.t('caregiversLogCheckIn')}
               onPress={() =>
-                store.addCheckIn(store.pets[0]?.name ?? 'Max', 'Verified meal & water check-in')
+                store.addCheckIn(
+                  store.pets[0]?.name ?? store.t('petFallbackName'),
+                  store.t('caregiversDefaultCheckIn'),
+                )
               }
               style={styles.quickCheckInBtn}
             >
               <Icon name="Check" size={14} color={colors.brand.primary} />
               <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                Log Check-In
+                {store.t('caregiversLogCheckIn')}
               </AppText>
             </Pressable>
           </View>
@@ -265,30 +319,38 @@ export default function CaregiversScreen() {
           <View style={styles.zeroGpsNotice}>
             <Icon name="ShieldCheck" size={18} color={colors.status.success} />
             <AppText style={{ ...typography.support, color: colors.text.secondary, flex: 1 }}>
-              Zero-GPS Privacy: Caregivers log care actions manually without background location or GPS tracking.
+              {store.t('caregiversZeroGpsNotice')}
             </AppText>
           </View>
 
           <View style={styles.logCard}>
-            {store.checkIns.map((entry, idx) => (
-              <View key={entry.id}>
-                {idx > 0 ? <Divider /> : null}
-                <View style={styles.logRow}>
-                  <View style={styles.logDot} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText style={typography.supportMedium}>
-                      {entry.caregiverName} · {entry.petName}
-                    </AppText>
-                    <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {entry.action}
+            {store.checkIns.length === 0 ? (
+              <View style={styles.logRow}>
+                <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                  {store.t('caregiversEmptyCheckIns')}
+                </AppText>
+              </View>
+            ) : (
+              store.checkIns.map((entry, idx) => (
+                <View key={entry.id}>
+                  {idx > 0 ? <Divider /> : null}
+                  <View style={styles.logRow}>
+                    <View style={styles.logDot} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText style={typography.supportMedium}>
+                        {entry.caregiverName} · {entry.petName}
+                      </AppText>
+                      <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                        {entry.action}
+                      </AppText>
+                    </View>
+                    <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                      {entry.time}
                     </AppText>
                   </View>
-                  <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                    {entry.time}
-                  </AppText>
                 </View>
-              </View>
-            ))}
+              ))
+            )}
           </View>
         </View>
       </ScrollView>
@@ -296,31 +358,40 @@ export default function CaregiversScreen() {
       <BottomSheet
         visible={inviteOpen}
         onClose={() => setInviteOpen(false)}
-        title={editingId ? 'Edit Caregiver Access' : 'Invite Caregiver'}
+        title={
+          editingId
+            ? store.t('caregiversSheetEditTitle')
+            : store.t('caregiversSheetInviteTitle')
+        }
         footer={
           <PrimaryButton
-            label={editingId ? 'Save Changes' : 'Send Invite'}
+            label={editingId ? store.t('saveChanges') : store.t('caregiversSheetSendInvite')}
             leftIcon="Check"
             onPress={handleSubmitSheet}
-            disabled={!caregiverName.trim()}
             fullWidth
           />
         }
       >
         <InputField
-          label="Caregiver Name"
-          placeholder="e.g., Omar Hassan"
+          label={store.t('caregiversNameLabel')}
+          placeholder={store.t('caregiversNamePlaceholder')}
           value={caregiverName}
-          onChangeText={setCaregiverName}
+          onChangeText={(value) => {
+            setCaregiverName(value);
+            if (nameError) setNameError('');
+          }}
           editable={!editingId}
           leadingIcon="User"
+          errorText={nameError || undefined}
+          valid={!editingId && Boolean(caregiverName.trim())}
         />
 
         <View style={styles.section}>
-          <AppText style={typography.supportMedium}>Access Role</AppText>
+          <AppText style={typography.supportMedium}>{store.t('caregiversAccessRoleLabel')}</AppText>
           <View style={styles.roleSwitchRow}>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ selected: inviteRole === 'Co-Owner' }}
               onPress={() => setInviteRole('Co-Owner')}
               style={[styles.roleOption, inviteRole === 'Co-Owner' && styles.roleOptionActive]}
             >
@@ -330,15 +401,16 @@ export default function CaregiversScreen() {
                   color: inviteRole === 'Co-Owner' ? colors.brand.primary : colors.text.primary,
                 }}
               >
-                Co-Owner
+                {familyLabel}
               </AppText>
               <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                Permanent family access
+                {store.t('caregiversRoleFamilySub')}
               </AppText>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ selected: inviteRole === 'Temporary Sitter' }}
               onPress={() => setInviteRole('Temporary Sitter')}
               style={[
                 styles.roleOption,
@@ -354,10 +426,10 @@ export default function CaregiversScreen() {
                       : colors.text.primary,
                 }}
               >
-                Temporary Sitter / Walker
+                {guestSitterLabel}
               </AppText>
               <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                No account required
+                {store.t('caregiversRoleGuestSub')}
               </AppText>
             </Pressable>
           </View>
@@ -366,8 +438,8 @@ export default function CaregiversScreen() {
         {inviteRole === 'Temporary Sitter' ? (
           <>
             <InputField
-              label="Guest Pass Expiry Date"
-              placeholder="YYYY-MM-DD"
+              label={store.t('caregiversExpiryLabel')}
+              placeholder={store.t('caregiversExpiryPlaceholder')}
               value={expiresAt}
               onChangeText={setExpiresAt}
               leadingIcon="Calendar"
@@ -375,13 +447,17 @@ export default function CaregiversScreen() {
             {syncedGuestPassUrl ? (
               <View style={styles.guestShareActions}>
                 <SecondaryButton
-                  label={copiedKey === 'sheet' ? 'Guest Pass Copied' : '1-Tap Guest Pass Link'}
+                  label={
+                    copiedKey === 'sheet'
+                      ? store.t('caregiversCopiedGuestPass')
+                      : store.t('caregiversCopyGuestPass')
+                  }
                   leftIcon={copiedKey === 'sheet' ? 'Check' : 'Copy'}
                   onPress={() => void copyLink(syncedGuestPassUrl, 'sheet')}
                   fullWidth
                 />
                 <SecondaryButton
-                  label="Share via WhatsApp"
+                  label={store.t('caregiversShareShort')}
                   leftIcon="Share2"
                   onPress={() => void shareWhatsApp(syncedGuestPassUrl, caregiverName)}
                   fullWidth
@@ -389,7 +465,7 @@ export default function CaregiversScreen() {
               </View>
             ) : (
               <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                A high-entropy opaque Guest Pass link will be created automatically when you tap Send Invite.
+                {store.t('caregiversAutoLinkNote')}
               </AppText>
             )}
           </>
@@ -439,6 +515,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.card,
     backgroundColor: colors.brand.lavenderSoft,
     padding: spacing.lg,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radii.card,
+    backgroundColor: colors.status.errorBg,
+    padding: spacing.md,
   },
   section: {
     gap: spacing.sm,

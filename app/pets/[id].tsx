@@ -19,11 +19,22 @@ import {
   WeightChartSvg,
 } from '@/components';
 import type { CareReminder, MedicalRecord } from '@/data/canonical-dataset';
+import {
+  translateGender,
+  translatePetLabel,
+  translateRecordType,
+  translateReminderCategory,
+} from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 type ProfileTab = 'Overview' | 'Care & Reminders' | 'Health Wallet' | 'History';
-const TABS: ProfileTab[] = ['Overview', 'Care & Reminders', 'Health Wallet', 'History'];
+const TABS: { value: ProfileTab; key: string }[] = [
+  { value: 'Overview', key: 'petTabOverview' },
+  { value: 'Care & Reminders', key: 'petTabCare' },
+  { value: 'Health Wallet', key: 'petTabWallet' },
+  { value: 'History', key: 'petTabHistory' },
+];
 const RECORD_TYPES: MedicalRecord['type'][] = [
   'Exam',
   'Vaccine Sticker',
@@ -85,10 +96,15 @@ export default function PetProfileScreen() {
         header={
           <View style={[styles.headerWrap, { paddingTop: topClearance }]}>
             <View style={styles.header}>
-              <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.headerBtn}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={store.t('back')}
+                onPress={() => router.back()}
+                style={styles.headerBtn}
+              >
                 <Icon name="ChevronLeft" size={22} flipInRTL />
               </Pressable>
-              <AppText style={{ ...typography.section, flex: 1 }}>Pet Profile</AppText>
+              <AppText style={{ ...typography.section, flex: 1 }}>{store.t('petProfileTitle')}</AppText>
             </View>
           </View>
         }
@@ -96,9 +112,10 @@ export default function PetProfileScreen() {
         <View style={styles.center}>
           <EmptyErrorState
             kind="error"
-            headline="Pet Not Found"
-            description="This pet profile may have been removed."
-            primaryLabel="Back to My Pets"
+            rtl={store.isRTL}
+            headline={store.t('petNotFoundTitle')}
+            description={store.t('petNotFoundDesc')}
+            primaryLabel={store.t('backToMyPets')}
             onPrimaryPress={() => router.replace('/(tabs)/pets')}
           />
         </View>
@@ -109,7 +126,7 @@ export default function PetProfileScreen() {
   const handleLogWeight = () => {
     const kg = Number(weightInput);
     if (!weightInput.trim() || Number.isNaN(kg) || kg <= 0 || kg > 120) {
-      setWeightError('Enter a valid weight (0.1 – 120 kg).');
+      setWeightError(store.t('errPetWeightRange'));
       return;
     }
     setWeightError('');
@@ -130,7 +147,7 @@ export default function PetProfileScreen() {
 
   const handleAddRecord = () => {
     if (!recTitle.trim() || !recSummary.trim()) {
-      setRecError('Record title and summary are required.');
+      setRecError(store.t('errRecordTitleSummaryRequired'));
       return;
     }
     setRecError('');
@@ -141,8 +158,8 @@ export default function PetProfileScreen() {
         type: recType,
         title: recTitle.trim(),
         date: recDate.trim() || new Date().toISOString().slice(0, 10),
-        clinic: recClinic.trim() || 'PetCare Veterinary Clinic',
-        vet: recVet.trim() || 'Attending Veterinarian',
+        clinic: recClinic.trim() || store.t('defaultClinicFallback'),
+        vet: recVet.trim() || (store.isRTL ? 'الطبيب المعالج' : 'Attending Veterinarian'),
         summary: recSummary.trim(),
         batchNumber: recBatch.trim() || undefined,
         nextDueDate: due || undefined,
@@ -164,6 +181,15 @@ export default function PetProfileScreen() {
     setRecordModalOpen(false);
   };
 
+  const scheduleLabel = (schedule: CareReminder['schedule']) => {
+    if (schedule === 'Once') return store.t('scheduleOnce');
+    if (schedule === 'Daily') return store.t('scheduleDaily');
+    if (schedule === 'Every X Hours') return store.t('scheduleEveryXHours');
+    if (schedule === 'Weekly') return store.t('scheduleWeekly');
+    if (schedule === 'Monthly') return store.t('scheduleMonthly');
+    return schedule;
+  };
+
   return (
     <ScreenShell
       noPadding
@@ -173,7 +199,7 @@ export default function PetProfileScreen() {
           <View style={styles.header}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel={store.t('back')}
               onPress={() => router.back()}
               style={styles.headerBtn}
             >
@@ -184,7 +210,7 @@ export default function PetProfileScreen() {
             </AppText>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${pet.name}`}
+              accessibilityLabel={`${store.t('edit')} ${pet.name}`}
               onPress={() => router.push(`/pets/add?petId=${encodeURIComponent(pet.id)}` as never)}
               style={styles.headerBtn}
             >
@@ -194,7 +220,7 @@ export default function PetProfileScreen() {
           <View style={styles.headerActions}>
             <View style={styles.headerActionSlot}>
               <SecondaryButton
-                label="Scan Record"
+                label={store.t('scanRecordBtn')}
                 leftIcon="Camera"
                 onPress={() => router.push(`/pets/ocr-scanner?petId=${encodeURIComponent(pet.id)}` as never)}
                 fullWidth
@@ -202,7 +228,7 @@ export default function PetProfileScreen() {
             </View>
             <View style={styles.headerActionSlot}>
               <PrimaryButton
-                label="Transfer to Vet"
+                label={store.t('transferToVetBtn')}
                 leftIcon="Share2"
                 onPress={() => router.push(`/pets/vet-transfer?petId=${encodeURIComponent(pet.id)}` as never)}
                 fullWidth
@@ -215,6 +241,7 @@ export default function PetProfileScreen() {
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
         <View style={styles.heroCard}>
@@ -234,16 +261,16 @@ export default function PetProfileScreen() {
           <View style={{ flex: 1, gap: spacing.xs }}>
             <AppText style={typography.largeSection}>{pet.name}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              {pet.type} · {pet.breed}
+              {`${translatePetLabel(store.lang, pet.type)} · ${pet.breed}`}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {pet.age || 'Age unset'} · {pet.gender} · {pet.weight}
+              {`${pet.age || store.t('ageUnset')} · ${translateGender(store.lang, pet.gender)} · ${pet.weight}`}
             </AppText>
             {pet.allergies && pet.allergies !== 'None' ? (
               <View style={styles.allergyPill}>
                 <Icon name="AlertTriangle" size={14} color={colors.status.warning} />
                 <AppText style={{ ...typography.chip, color: colors.text.primary }}>
-                  Allergy: {pet.allergies}
+                  {`${store.t('allergyPrefix')} ${pet.allergies}`}
                 </AppText>
               </View>
             ) : null}
@@ -256,13 +283,13 @@ export default function PetProfileScreen() {
           contentContainerStyle={styles.tabsRow}
         >
           {TABS.map((tab) => {
-            const active = activeTab === tab;
+            const active = activeTab === tab.value;
             return (
               <Pressable
-                key={tab}
+                key={tab.value}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                onPress={() => setActiveTab(tab)}
+                onPress={() => setActiveTab(tab.value)}
                 style={[styles.tabPill, active && styles.tabPillActive]}
               >
                 <AppText
@@ -271,7 +298,7 @@ export default function PetProfileScreen() {
                     color: active ? colors.text.inverse : colors.text.secondary,
                   }}
                 >
-                  {tab}
+                  {store.t(tab.key)}
                 </AppText>
               </Pressable>
             );
@@ -281,19 +308,21 @@ export default function PetProfileScreen() {
         {activeTab === 'Overview' ? (
           <View style={styles.tabBody}>
             <View style={styles.card}>
-              <AppText style={typography.cardTitle}>Profile Details</AppText>
-              <DetailRow label="Date of Birth" value={pet.dob || 'Not recorded'} />
+              <AppText style={typography.cardTitle}>{store.t('profileDetailsTitle')}</AppText>
+              <DetailRow label={store.t('dobLabel')} value={pet.dob || store.t('notRecorded')} rtl={store.isRTL} />
               <Divider />
-              <DetailRow label="Coat / Color" value={pet.color || 'Not recorded'} />
+              <DetailRow label={store.t('coatColorLabel')} value={pet.color || store.t('notRecorded')} rtl={store.isRTL} />
               <Divider />
-              <DetailRow label="Allergies" value={pet.allergies || 'None'} />
+              <DetailRow label={store.t('allergiesLabel')} value={pet.allergies === 'None' ? store.t('noneLabel') : (pet.allergies || store.t('noneLabel'))} rtl={store.isRTL} />
               <Divider />
-              <DetailRow label="Conditions" value={pet.conditions || 'None'} />
+              <DetailRow label={store.t('conditionsLabel')} value={pet.conditions === 'None' ? store.t('noneLabel') : (pet.conditions || store.t('noneLabel'))} rtl={store.isRTL} />
               {pet.notes ? (
                 <>
                   <Divider />
                   <View style={{ gap: spacing.xs }}>
-                    <AppText style={{ ...typography.support, color: colors.text.secondary }}>Notes</AppText>
+                    <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                      {store.t('notesLabel')}
+                    </AppText>
                     <AppText style={typography.body}>{pet.notes}</AppText>
                   </View>
                 </>
@@ -301,7 +330,7 @@ export default function PetProfileScreen() {
             </View>
 
             <View style={styles.card}>
-              <AppText style={typography.cardTitle}>Weight Trend</AppText>
+              <AppText style={typography.cardTitle}>{store.t('weightTrendTitle')}</AppText>
               <WeightChartSvg
                 entries={pet.weightHistory}
                 healthyRangeKg={pet.healthyRangeKg}
@@ -310,8 +339,8 @@ export default function PetProfileScreen() {
               <View style={styles.weightLogRow}>
                 <View style={{ flex: 1 }}>
                   <InputField
-                    label="Log New Weight (kg)"
-                    placeholder="e.g. 28.4"
+                    label={store.t('logNewWeightLabel')}
+                    placeholder={store.t('logWeightPlaceholder')}
                     keyboardType="decimal-pad"
                     value={weightInput}
                     onChangeText={(value) => {
@@ -322,7 +351,7 @@ export default function PetProfileScreen() {
                   />
                 </View>
                 <PrimaryButton
-                  label="Log"
+                  label={store.t('logBtn')}
                   onPress={handleLogWeight}
                   style={{ marginTop: 26 }}
                 />
@@ -331,13 +360,13 @@ export default function PetProfileScreen() {
 
             <View style={styles.quickRow}>
               <SecondaryButton
-                label="Daily Care Hub"
+                label={store.t('dailyCareHubBtn')}
                 leftIcon="Activity"
                 onPress={() => router.push(`/pets/daily-care?petId=${encodeURIComponent(pet.id)}` as never)}
                 style={{ flex: 1 }}
               />
               <SecondaryButton
-                label="QR ID Tag"
+                label={store.t('qrIdTagBtn')}
                 leftIcon="QrCode"
                 onPress={() => router.push(`/pets/qr-tag?petId=${encodeURIComponent(pet.id)}` as never)}
                 style={{ flex: 1 }}
@@ -350,13 +379,13 @@ export default function PetProfileScreen() {
           <View style={styles.tabBody}>
             <View style={styles.quickRow}>
               <PrimaryButton
-                label="Add Reminder"
+                label={store.t('addReminderBtn')}
                 leftIcon="Plus"
                 onPress={() => router.push(`/pets/add-reminder?petId=${encodeURIComponent(pet.id)}` as never)}
                 style={{ flex: 1 }}
               />
               <SecondaryButton
-                label="All Reminders"
+                label={store.t('allRemindersBtn')}
                 leftIcon="Bell"
                 onPress={() => router.push('/pets/reminders')}
                 style={{ flex: 1 }}
@@ -367,8 +396,9 @@ export default function PetProfileScreen() {
               <EmptyErrorState
                 kind="first-run"
                 icon="Bell"
-                headline="No Reminders for This Pet"
-                description="Schedule medications, vaccines, or meals with anti-double-dose logging."
+                rtl={store.isRTL}
+                headline={store.t('noRemindersForPetTitle')}
+                description={store.t('noRemindersForPetDesc')}
               />
             ) : (
               petReminders.map((rem) => (
@@ -377,17 +407,17 @@ export default function PetProfileScreen() {
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <AppText style={typography.cardTitle}>{rem.title}</AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {rem.category} · {rem.schedule} · {rem.time ?? rem.dueDate ?? 'Flexible'}
+                        {`${translateReminderCategory(store.lang, rem.category)} · ${scheduleLabel(rem.schedule)} · ${rem.time ?? rem.dueDate ?? store.t('flexibleTime')}`}
                       </AppText>
                     </View>
                     {rem.status === 'Skipped' ? (
                       <View style={styles.skippedPill}>
                         <AppText style={{ ...typography.chip, color: colors.text.secondary, fontWeight: '600' }}>
-                          Skipped
+                          {store.t('skippedLabel')}
                         </AppText>
                       </View>
                     ) : (
-                      <StatusBadge label={rem.status} />
+                      <StatusBadge lang={store.lang} label={rem.status} />
                     )}
                   </View>
                   {rem.dose ? (
@@ -395,20 +425,23 @@ export default function PetProfileScreen() {
                   ) : null}
                   {rem.status === 'Given' && rem.loggedBy ? (
                     <AppText style={{ ...typography.supportMedium, color: colors.status.success }}>
-                      Given by {rem.loggedBy} at {rem.loggedAt}
+                      {store
+                        .t('givenByAt')
+                        .replace('{name}', rem.loggedBy)
+                        .replace('{time}', rem.loggedAt ?? '')}
                     </AppText>
                   ) : null}
                   <View style={styles.remActions}>
                     {rem.status === 'Given' ? (
                       <>
                         <SecondaryButton
-                          label="Undo"
+                          label={store.t('undoBtn')}
                           leftIcon="RotateCcw"
                           onPress={() => store.undoDose(rem.id)}
                           style={{ flex: 1 }}
                         />
                         <SecondaryButton
-                          label="Log Again"
+                          label={store.t('logAgainBtn')}
                           onPress={() => handleMarkGiven(rem)}
                           style={{ flex: 1 }}
                         />
@@ -416,13 +449,13 @@ export default function PetProfileScreen() {
                     ) : (
                       <>
                         <PrimaryButton
-                          label="Mark Given"
+                          label={store.t('markGiven')}
                           leftIcon="Check"
                           onPress={() => handleMarkGiven(rem)}
                           style={{ flex: 1 }}
                         />
                         <SecondaryButton
-                          label="Snooze 15m"
+                          label={store.t('snooze15m')}
                           onPress={() => store.snoozeReminder(rem.id, 15)}
                         />
                         <Pressable
@@ -431,7 +464,7 @@ export default function PetProfileScreen() {
                           style={styles.skipBtn}
                         >
                           <AppText style={{ ...typography.supportMedium, color: colors.text.secondary }}>
-                            Skip
+                            {store.t('skipBtn')}
                           </AppText>
                         </Pressable>
                       </>
@@ -447,23 +480,23 @@ export default function PetProfileScreen() {
           <View style={styles.tabBody}>
             <View style={styles.quickRow}>
               <PrimaryButton
-                label="Add Medical Record"
+                label={store.t('addMedicalRecordBtn')}
                 leftIcon="Plus"
                 onPress={() => setRecordModalOpen(true)}
                 style={{ flex: 1 }}
               />
               <SecondaryButton
-                label="Scan OCR"
+                label={store.t('scanOcrBtn')}
                 leftIcon="Camera"
                 onPress={() => router.push(`/pets/ocr-scanner?petId=${encodeURIComponent(pet.id)}` as never)}
               />
             </View>
 
-            <AppText style={typography.section}>Vaccination Ledger</AppText>
+            <AppText style={typography.section}>{store.t('vaccinationLedgerTitle')}</AppText>
             {petVaccines.length === 0 ? (
               <View style={styles.card}>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  No vaccinations recorded yet.
+                  {store.t('noVaccinesRecorded')}
                 </AppText>
               </View>
             ) : (
@@ -471,24 +504,23 @@ export default function PetProfileScreen() {
                 <View key={vac.id} style={styles.card}>
                   <View style={styles.rowBetween}>
                     <AppText style={{ ...typography.cardTitle, flex: 1 }}>{vac.name}</AppText>
-                    <StatusBadge label={vac.status} />
+                    <StatusBadge lang={store.lang} label={vac.status} />
                   </View>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    Administered: {vac.dateAdministered} · Next Due: {vac.nextDueDate}
+                    {`${store.t('administeredPrefix')} ${vac.dateAdministered} · ${store.t('nextDuePrefix')} ${vac.nextDueDate}`}
                   </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {vac.clinic} · {vac.vet}
-                    {vac.batchNumber ? ` · Batch ${vac.batchNumber}` : ''}
+                    {`${vac.clinic} · ${vac.vet}${vac.batchNumber ? ` · ${store.t('batchPrefix')} ${vac.batchNumber}` : ''}`}
                   </AppText>
                 </View>
               ))
             )}
 
-            <AppText style={typography.section}>Medical & OCR Records</AppText>
+            <AppText style={typography.section}>{store.t('medicalRecordsTitle')}</AppText>
             {petRecords.length === 0 ? (
               <View style={styles.card}>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  No medical or OCR records added yet.
+                  {store.t('noRecordsRecorded')}
                 </AppText>
               </View>
             ) : (
@@ -497,7 +529,7 @@ export default function PetProfileScreen() {
                   <View style={styles.rowBetween}>
                     <View style={styles.recordTypePill}>
                       <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                        {rec.type}
+                        {translateRecordType(store.lang, rec.type)}
                       </AppText>
                     </View>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>{rec.date}</AppText>
@@ -505,9 +537,7 @@ export default function PetProfileScreen() {
                   <AppText style={typography.cardTitle}>{rec.title}</AppText>
                   <AppText style={{ ...typography.body, color: colors.text.secondary }}>{rec.summary}</AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {rec.clinic} · {rec.vet}
-                    {rec.batchNumber ? ` · Batch ${rec.batchNumber}` : ''}
-                    {rec.ocrConfidence ? ` · OCR ${rec.ocrConfidence}` : ''}
+                    {`${rec.clinic} · ${rec.vet}${rec.batchNumber ? ` · ${store.t('batchPrefix')} ${rec.batchNumber}` : ''}${rec.ocrConfidence ? ` · OCR ${rec.ocrConfidence}` : ''}`}
                   </AppText>
                 </View>
               ))
@@ -521,9 +551,10 @@ export default function PetProfileScreen() {
               <EmptyErrorState
                 kind="first-run"
                 icon="Calendar"
-                headline={`No Clinic Visits for ${pet.name}`}
-                description="Book a verified in-person veterinary appointment with 0 EGP booking fee."
-                primaryLabel="Book Clinic Visit"
+                rtl={store.isRTL}
+                headline={store.t('noVisitsForPetTitle').replace('{name}', pet.name)}
+                description={store.t('noVisitsForPetDesc')}
+                primaryLabel={store.t('bookClinicVisitBtn')}
                 onPrimaryPress={() => router.push(`/booking/new?petId=${encodeURIComponent(pet.id)}` as never)}
               />
             ) : (
@@ -547,14 +578,18 @@ export default function PetProfileScreen() {
       <ConfirmationModal
         visible={Boolean(doubleDoseTarget)}
         variant="warning"
-        title="Dose Already Logged"
+        title={store.t('doseAlreadyLoggedTitle')}
         message={
           doubleDoseTarget
-            ? `${doubleDoseTarget.reminder.title} was already marked given by ${doubleDoseTarget.previousCaregiver} at ${doubleDoseTarget.previousTime}. Log another dose only if instructed by your vet.`
+            ? store
+                .t('doseAlreadyLoggedMsg')
+                .replace('{title}', doubleDoseTarget.reminder.title)
+                .replace('{name}', doubleDoseTarget.previousCaregiver)
+                .replace('{time}', doubleDoseTarget.previousTime)
             : ''
         }
-        confirmLabel="Confirm 2nd Dose"
-        cancelLabel="Cancel"
+        confirmLabel={store.t('confirmSecondDoseBtn')}
+        cancelLabel={store.t('cancelLabel')}
         onConfirm={() => {
           if (doubleDoseTarget) {
             store.confirmDoubleDoseLog(doubleDoseTarget.reminder.id);
@@ -567,13 +602,13 @@ export default function PetProfileScreen() {
       <BottomSheet
         visible={recordModalOpen}
         onClose={() => setRecordModalOpen(false)}
-        title="Add Medical Record"
+        title={store.t('addMedicalRecordBtn')}
         footer={
-          <PrimaryButton label="Save to Health Wallet" onPress={handleAddRecord} fullWidth />
+          <PrimaryButton label={store.t('saveToWalletBtn')} onPress={handleAddRecord} fullWidth />
         }
       >
         <View style={{ gap: spacing.sm }}>
-          <AppText style={typography.supportMedium}>Record Type</AppText>
+          <AppText style={typography.supportMedium}>{store.t('recordTypeLabel')}</AppText>
           <View style={styles.typeWrap}>
             {RECORD_TYPES.map((rt) => {
               const active = recType === rt;
@@ -581,6 +616,7 @@ export default function PetProfileScreen() {
                 <Pressable
                   key={rt}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setRecType(rt)}
                   style={[styles.typeChip, active && styles.typeChipActive]}
                 >
@@ -590,7 +626,7 @@ export default function PetProfileScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {rt}
+                    {translateRecordType(store.lang, rt)}
                   </AppText>
                 </Pressable>
               );
@@ -598,48 +634,54 @@ export default function PetProfileScreen() {
           </View>
         </View>
         <InputField
-          label="Title *"
-          placeholder="e.g. Annual Blood Panel or Rabies Booster"
+          label={store.t('recordTitleInputLabel')}
+          placeholder={store.t('recordTitlePlaceholder')}
           value={recTitle}
-          onChangeText={setRecTitle}
+          onChangeText={(value) => {
+            setRecTitle(value);
+            if (recError) setRecError('');
+          }}
         />
         <InputField
-          label="Date"
+          label={store.t('recordDateInputLabel')}
           placeholder="YYYY-MM-DD"
           value={recDate}
           onChangeText={setRecDate}
         />
         <InputField
-          label="Clinic Name"
+          label={store.t('recordClinicInputLabel')}
           placeholder="PetCare Veterinary Clinic"
           value={recClinic}
           onChangeText={setRecClinic}
         />
         <InputField
-          label="Attending Veterinarian"
+          label={store.t('recordVetInputLabel')}
           placeholder="Dr. Ahmed Hassan"
           value={recVet}
           onChangeText={setRecVet}
         />
         <InputField
-          label="Batch / Reference (Optional)"
-          placeholder="e.g. NB-88412"
+          label={store.t('recordBatchInputLabel')}
+          placeholder={store.t('recordBatchPlaceholder')}
           value={recBatch}
           onChangeText={setRecBatch}
         />
         <InputField
-          label="Next Due Date (Optional)"
-          placeholder="YYYY-MM-DD (auto-creates vaccine reminder)"
+          label={store.t('recordNextDueInputLabel')}
+          placeholder={store.t('recordNextDuePlaceholder')}
           value={recNextDue}
           onChangeText={setRecNextDue}
         />
         <InputField
-          label="Clinical Summary *"
-          placeholder="Key findings, vaccine dose, or follow-up instructions"
+          label={store.t('recordSummaryInputLabel')}
+          placeholder={store.t('recordSummaryPlaceholder')}
           multiline
           numberOfLines={3}
           value={recSummary}
-          onChangeText={setRecSummary}
+          onChangeText={(value) => {
+            setRecSummary(value);
+            if (recError) setRecError('');
+          }}
           errorText={recError || undefined}
         />
       </BottomSheet>
@@ -647,11 +689,13 @@ export default function PetProfileScreen() {
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value, rtl }: { label: string; value: string; rtl: boolean }) {
   return (
     <View style={styles.detailRow}>
       <AppText style={{ ...typography.support, color: colors.text.secondary }}>{label}</AppText>
-      <AppText style={{ ...typography.bodyMedium, flex: 1, textAlign: 'right' }}>{value}</AppText>
+      <AppText style={{ ...typography.bodyMedium, flex: 1, textAlign: rtl ? 'left' : 'right' }}>
+        {value}
+      </AppText>
     </View>
   );
 }

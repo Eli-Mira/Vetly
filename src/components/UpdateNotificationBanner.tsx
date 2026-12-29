@@ -1,6 +1,22 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getLocalizedUpdateNotification } from '@/services/in-app-updates';
+import { APP_VERSION } from '@/data/changelog';
+import {
+  CANONICAL_RELEASES_TAG_PREFIX,
+  checkNativeUpgradeFallback,
+  downloadAndApplyInAppUpdate,
+  getLocalizedNativeUpgradeCopy,
+  getLocalizedUpdateError,
+  getLocalizedUpdateNotification,
+  type NativeUpgradeInfo,
+} from '@/services/in-app-updates';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 import { Icon } from './Icon';
@@ -10,18 +26,70 @@ import { AppText } from './shared';
 export function UpdateNotificationBanner() {
   const store = useVetlyStore();
   const insets = useSafeAreaInsets();
+  const [nativeUpgrade, setNativeUpgrade] = useState<NativeUpgradeInfo | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localDownloading, setLocalDownloading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    void checkNativeUpgradeFallback(APP_VERSION).then((info) => {
+      if (active && info) {
+        setNativeUpgrade(info);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isDownloading = localDownloading || store.updateStatus === 'downloading';
+  const isError = Boolean(localError) || store.updateStatus === 'error';
   const visible =
     !store.updateBannerDismissed &&
-    (store.updateStatus === 'available' ||
-      store.updateStatus === 'downloading' ||
-      store.updateStatus === 'error');
+    (Boolean(nativeUpgrade) ||
+      store.updateStatus === 'available' ||
+      isDownloading ||
+      isError);
 
   if (!visible) return null;
 
-  const isDownloading = store.updateStatus === 'downloading';
-  const isError = store.updateStatus === 'error';
+  const textAlign = store.isRTL ? 'right' : 'left';
   const copy = getLocalizedUpdateNotification(store.lang);
+  const errorBody =
+    localError ??
+    store.updateErrorMessage ??
+    getLocalizedUpdateError('download_failed', store.lang);
+  const nativeCopy = nativeUpgrade
+    ? getLocalizedNativeUpgradeCopy(nativeUpgrade, store.lang)
+    : null;
+
+  const handleApplyOta = async () => {
+    if (isDownloading) return;
+    setLocalError(null);
+    setLocalDownloading(true);
+    try {
+      const result = await downloadAndApplyInAppUpdate(store.lang);
+      if (!result.applied) {
+        setLocalError(
+          result.error ?? getLocalizedUpdateError('download_failed', store.lang),
+        );
+      }
+    } catch {
+      setLocalError(getLocalizedUpdateError('download_failed', store.lang));
+    } finally {
+      setLocalDownloading(false);
+    }
+  };
+
+  const handleOpenNativeRelease = () => {
+    if (!nativeUpgrade) return;
+    if (!nativeUpgrade.releaseUrl.startsWith(CANONICAL_RELEASES_TAG_PREFIX)) return;
+    void Linking.openURL(nativeUpgrade.releaseUrl).catch(() => {
+      setLocalError(getLocalizedUpdateError('download_failed', store.lang));
+    });
+  };
+
+  const showNativeCard = Boolean(nativeUpgrade && nativeCopy && !isDownloading);
 
   return (
     <View
@@ -33,51 +101,70 @@ export function UpdateNotificationBanner() {
           accessibilityRole="alert"
           style={[
             styles.card,
-            isError && styles.cardError,
+            isError && !showNativeCard && styles.cardError,
             { direction: store.isRTL ? 'rtl' : 'ltr' },
           ]}
         >
-          <View
-            style={[
-              styles.row,
-              store.isRTL && styles.rowRtl,
-            ]}
-          >
+          <View style={styles.row}>
             <View
               style={[
                 styles.iconWrap,
-                isError && styles.iconWrapError,
+                isError && !showNativeCard && styles.iconWrapError,
               ]}
             >
               {isDownloading ? (
                 <ActivityIndicator size="small" color={colors.brand.primary} />
               ) : (
                 <Icon
-                  name={isError ? 'AlertTriangle' : 'Sparkles'}
+                  name={
+                    showNativeCard
+                      ? 'ShieldCheck'
+                      : isError
+                        ? 'AlertTriangle'
+                        : 'Sparkles'
+                  }
                   size={18}
-                  color={isError ? colors.status.error : colors.brand.primary}
+                  color={
+                    isError && !showNativeCard
+                      ? colors.status.error
+                      : colors.brand.primary
+                  }
                 />
               )}
             </View>
 
             <View style={styles.textWrap}>
-              <AppText style={styles.title} numberOfLines={1}>
-                {isDownloading
-                  ? store.t('downloadingUpdate')
+              <AppText style={[styles.title, { textAlign }]} numberOfLines={2}>
+                {showNativeCard && nativeCopy
+                  ? nativeCopy.title
+                  : isDownloading
+                    ? store.t('downloadingUpdate')
+                    : isError
+                      ? store.t('updateErrorLabel')
+                      : copy.title}
+              </AppText>
+              <AppText style={[styles.body, { textAlign }]}>
+                {showNativeCard && nativeCopy
+                  ? nativeCopy.body
                   : isError
-                    ? store.t('updateErrorLabel')
-                    : copy.title}
+                    ? errorBody
+                    : copy.body}
               </AppText>
-              <AppText style={styles.body} numberOfLines={2}>
-                {copy.body}
-              </AppText>
+              {showNativeCard && nativeCopy ? (
+                <AppText style={[styles.integrityNote, { textAlign }]}>
+                  {nativeCopy.integrityNote}
+                </AppText>
+              ) : null}
             </View>
 
             {!isDownloading ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={store.t('laterLabel')}
-                onPress={store.dismissUpdateBanner}
+                onPress={() => {
+                  setLocalError(null);
+                  store.dismissUpdateBanner();
+                }}
                 style={styles.dismissBtn}
               >
                 <Icon name="X" size={16} color={colors.text.secondary} />
@@ -85,30 +172,45 @@ export function UpdateNotificationBanner() {
             ) : null}
           </View>
 
-          <View style={[styles.actionsRow, store.isRTL && styles.rowRtl]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={copy.ctaLabel}
-              accessibilityState={{ disabled: isDownloading, busy: isDownloading }}
-              disabled={isDownloading}
-              onPress={() => {
-                void store.applyInAppUpdateNow();
-              }}
-              style={({ pressed }) => [
-                styles.ctaBtn,
-                isDownloading && styles.ctaBtnBusy,
-                pressed && !isDownloading && { opacity: 0.88 },
-              ]}
-            >
-              {isDownloading ? (
-                <ActivityIndicator size="small" color={colors.text.inverse} />
-              ) : (
-                <Icon name="Download" size={15} color={colors.text.inverse} />
-              )}
-              <AppText style={styles.ctaText}>
-                {isDownloading ? store.t('downloadingUpdate') : copy.ctaLabel}
-              </AppText>
-            </Pressable>
+          <View style={styles.actionsRow}>
+            {showNativeCard && nativeCopy ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={nativeCopy.ctaLabel}
+                onPress={handleOpenNativeRelease}
+                style={({ pressed }) => [
+                  styles.ctaBtn,
+                  pressed && { opacity: 0.88 },
+                ]}
+              >
+                <Icon name="ExternalLink" size={15} color={colors.text.inverse} />
+                <AppText style={styles.ctaText}>{nativeCopy.ctaLabel}</AppText>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.ctaLabel}
+                accessibilityState={{ disabled: isDownloading, busy: isDownloading }}
+                disabled={isDownloading}
+                onPress={() => {
+                  void handleApplyOta();
+                }}
+                style={({ pressed }) => [
+                  styles.ctaBtn,
+                  isDownloading && styles.ctaBtnBusy,
+                  pressed && !isDownloading && { opacity: 0.88 },
+                ]}
+              >
+                {isDownloading ? (
+                  <ActivityIndicator size="small" color={colors.text.inverse} />
+                ) : (
+                  <Icon name="Download" size={15} color={colors.text.inverse} />
+                )}
+                <AppText style={styles.ctaText}>
+                  {isDownloading ? store.t('downloadingUpdate') : copy.ctaLabel}
+                </AppText>
+              </Pressable>
+            )}
           </View>
         </View>
       </FadeSlideIn>
@@ -140,9 +242,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
-  rowRtl: {
-    flexDirection: 'row-reverse',
-  },
   iconWrap: {
     width: 36,
     height: 36,
@@ -166,6 +265,11 @@ const styles = StyleSheet.create({
   body: {
     ...typography.chip,
     color: colors.text.secondary,
+  },
+  integrityNote: {
+    ...typography.chip,
+    color: colors.brand.primary,
+    marginTop: 2,
   },
   dismissBtn: {
     width: layout.minTouchTarget,
