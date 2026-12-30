@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Clinic } from '@/data/canonical-dataset';
+import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
 import type { Language } from '@/i18n/translations';
 import { useAppRtl } from '@/theme/rtl-context';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -40,11 +41,12 @@ export function MobileMapPreview({
           const active = clinic.id === selected?.id;
           const left = `${Math.min(96, Math.max(4, clinic.mapCoords.x))}%` as `${number}%`;
           const top = `${Math.min(90, Math.max(10, clinic.mapCoords.y))}%` as `${number}%`;
+          const clinicName = localizeDataText(effectiveLang, clinic.name);
           return (
             <Pressable
               key={clinic.id}
               accessibilityRole="button"
-              accessibilityLabel={isAr ? `اختيار ${clinic.name}` : `Select ${clinic.name}`}
+              accessibilityLabel={isAr ? `اختيار ${clinicName}` : `Select ${clinicName}`}
               accessibilityState={{ selected: active }}
               onPress={() => onSelectClinic?.(clinic)}
               style={[
@@ -60,9 +62,11 @@ export function MobileMapPreview({
       {selected ? (
         <View style={styles.callout}>
           <View style={{ flex: 1, gap: spacing.xs }}>
-            <AppText style={typography.bodyMedium} numberOfLines={1}>{selected.name}</AppText>
+            <AppText style={typography.bodyMedium} numberOfLines={1}>
+              {localizeDataText(effectiveLang, selected.name)}
+            </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-              {selected.location} · {selected.distance}
+              {localizeDataText(effectiveLang, selected.location)} · {localizeMetric(effectiveLang, selected.distance)}
             </AppText>
           </View>
           <StatusBadge label={selected.status} lang={effectiveLang} />

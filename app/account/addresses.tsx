@@ -13,6 +13,7 @@ import {
   ScreenShell,
 } from '@/components';
 import { EGYPT_GOVERNORATES, type SavedAddress } from '@/data/canonical-dataset';
+import { localizeDataText } from '@/i18n/data-localizer';
 import { translateLocation } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -160,13 +161,17 @@ export default function SavedAddressesScreen() {
                       </View>
                     ) : null}
                   </View>
-                  <AppText style={typography.bodyMedium}>{addr.area}</AppText>
+                  <AppText style={typography.bodyMedium}>
+                    {localizeDataText(store.lang, addr.area)}
+                  </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {addr.street}, {addr.building}
+                    {localizeDataText(store.lang, addr.street)}
+                    {isAr ? '، ' : ', '}
+                    {localizeDataText(store.lang, addr.building)}
                   </AppText>
                   {addr.details ? (
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {addr.details}
+                      {localizeDataText(store.lang, addr.details)}
                     </AppText>
                   ) : null}
                 </View>
@@ -333,7 +338,7 @@ export default function SavedAddressesScreen() {
           deleteTarget
             ? tr(
                 `Remove "${deleteTarget.label} — ${deleteTarget.area}" from your saved addresses?`,
-                `إزالة "${ADDRESS_LABEL_AR[deleteTarget.label]} — ${deleteTarget.area}" من عناوينك المحفوظة؟`,
+                `إزالة "${ADDRESS_LABEL_AR[deleteTarget.label]} — ${localizeDataText(store.lang, deleteTarget.area)}" من عناوينك المحفوظة؟`,
               )
             : ''
         }

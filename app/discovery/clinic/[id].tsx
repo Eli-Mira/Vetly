@@ -12,6 +12,7 @@ import {
   ScreenShell,
   StatusBadge,
 } from '@/components';
+import { localizeDataText, localizeDateLabel, localizeList, localizeMetric } from '@/i18n/data-localizer';
 import { translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -34,21 +35,29 @@ export default function ClinicProfileScreen() {
   const [inspectedOpen, setInspectedOpen] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const favorite = store.favoriteClinicIds.includes(clinic.id);
+  const clinicName = localizeDataText(store.lang, clinic.name);
+  const clinicAddress = localizeDataText(store.lang, clinic.address);
+  const clinicDistance = localizeMetric(store.lang, clinic.distance);
+  const clinicHours = localizeDataText(store.lang, clinic.hours);
+  const localizedServices = localizeList(store.lang, clinic.services);
   const directionsUrl = useMemo(
     () => `https://maps.google.com/?q=${encodeURIComponent(clinic.address)}`,
     [clinic.address],
   );
 
   const handleShare = async () => {
-    const message = `${clinic.name} — ${clinic.address} (${clinic.hours}) on VETLY`;
+    const message = tr(
+      `${clinic.name} — ${clinic.address} (${clinic.hours}) on VETLY`,
+      `${clinicName} — ${clinicAddress} (${clinicHours}) على VETLY`,
+    );
     if (Platform.OS === 'web') {
-      setShareNote(tr(`Clinic link ready: ${clinic.name}`, `رابط العيادة جاهز: ${clinic.name}`));
+      setShareNote(tr(`Clinic link ready: ${clinicName}`, `رابط العيادة جاهز: ${clinicName}`));
       return;
     }
     try {
       await Share.share({ message });
     } catch {
-      setShareNote(tr(`Clinic link ready: ${clinic.name}`, `رابط العيادة جاهز: ${clinic.name}`));
+      setShareNote(tr(`Clinic link ready: ${clinicName}`, `رابط العيادة جاهز: ${clinicName}`));
     }
   };
 
@@ -70,7 +79,7 @@ export default function ClinicProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel={tr('Favorite clinic', 'إضافة العيادة للمفضلة')}
         >
-          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} filled={favorite} />
+          <Icon name="Heart" size={22} color={favorite ? colors.brand.primary : colors.text.primary} filled={favorite} />
         </Pressable>
         <Pressable
           onPress={() => void handleShare()}
@@ -98,12 +107,12 @@ export default function ClinicProfileScreen() {
         </View>
 
         <View style={{ gap: spacing.xs }}>
-          <AppText style={typography.largeSection}>{clinic.name}</AppText>
+          <AppText style={typography.largeSection}>{clinicName}</AppText>
           <View style={styles.ratingRow}>
             <Icon name="Star" size={16} color={colors.status.warning} />
             <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              ({clinic.reviews} {store.t('reviewsWord')}) · {clinic.distance}
+              ({clinic.reviews} {store.t('reviewsWord')}) · {clinicDistance}
             </AppText>
           </View>
           {clinic.inspected ? (
@@ -121,12 +130,12 @@ export default function ClinicProfileScreen() {
         <View style={styles.details}>
           <View style={styles.detailRow}>
             <Icon name="MapPin" size={18} color={colors.text.secondary} />
-            <AppText style={{ ...typography.body, flex: 1 }}>{clinic.address}</AppText>
-            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{clinic.distance}</AppText>
+            <AppText style={{ ...typography.body, flex: 1 }}>{clinicAddress}</AppText>
+            <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{clinicDistance}</AppText>
           </View>
           <View style={styles.detailRow}>
             <Icon name="Clock" size={18} color={colors.text.secondary} />
-            <AppText style={{ ...typography.body, flex: 1 }}>{clinic.hours}</AppText>
+            <AppText style={{ ...typography.body, flex: 1 }}>{clinicHours}</AppText>
             <StatusBadge label={clinic.status} lang={store.lang} />
           </View>
           <Pressable
@@ -151,7 +160,7 @@ export default function ClinicProfileScreen() {
         <View style={styles.section}>
           <AppText style={typography.section}>{store.t('doctorServicesTitle')}</AppText>
           <View style={styles.chips}>
-            {clinic.services.map((service) => (
+            {localizedServices.map((service) => (
               <View key={service} style={styles.chip}>
                 <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>{service}</AppText>
               </View>
@@ -196,14 +205,14 @@ export default function ClinicProfileScreen() {
               </AppText>
             </View>
             {reviews.map((review) => (
-              <ReviewCard key={review.id} review={review} />
+              <ReviewCard key={review.id} review={review} lang={store.lang} />
             ))}
           </View>
         ) : null}
 
         <View style={styles.section}>
           <AppText style={typography.section}>{tr('Location & Directions', 'الموقع والاتجاهات')}</AppText>
-          <MobileMapPreview clinics={[clinic]} selectedClinicId={clinic.id} height={220} />
+          <MobileMapPreview clinics={[clinic]} selectedClinicId={clinic.id} lang={store.lang} height={220} />
           <Pressable
             style={styles.directions}
             onPress={() => void Linking.openURL(directionsUrl)}
@@ -225,9 +234,9 @@ export default function ClinicProfileScreen() {
         <View style={styles.sheetRow}>
           <Icon name="ShieldCheck" size={28} color={colors.status.success} />
           <View style={{ flex: 1 }}>
-            <AppText style={typography.cardTitle}>{clinic.name}</AppText>
+            <AppText style={typography.cardTitle}>{clinicName}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.t('clinicInspectedLabel')}: {clinic.inspectionDate}
+              {store.t('clinicInspectedLabel')}: {localizeDateLabel(store.lang, clinic.inspectionDate)}
             </AppText>
           </View>
         </View>

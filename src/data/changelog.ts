@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -10,6 +10,24 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.5.0',
+    date: 'December 2026',
+    title: 'Smart Scanner Redesign, Visual Polish & Complete Arabic',
+    titleAr: 'تصميم جديد للماسح الذكي، تحسينات بصرية وتعريب شامل',
+    highlights: [
+      'Redesigned Smart Document Scanner (OCR) with animated scan guide, adaptive framing & sleek structured review',
+      'Unified Paw Purple favorite hearts, clean outline Edit icons, soft light-purple Add Pet button & crisp haptics',
+      'Floating VETLY AI chat icon on Home alongside a cleaner, Egypt-focused Home layout',
+      'Seamless matching Android navigation bar & near 1:1 complete Arabic translation across the app',
+    ],
+    highlightsAr: [
+      'إعادة تصميم ماسح المستندات الذكي (OCR) بدليل مسح متحرك وإطار متكيف وشاشة مراجعة أنيقة ومنظمة',
+      'توحيد قلوب المفضلة باللون البنفسجي الرسمي، أيقونات تعديل بإطار واضح، زر إضافة حيوان أليف بلون بنفسجي هادئ واهتزازات لمسية سلسة',
+      'أيقونة دردشة VETLY AI العائمة في الرئيسية مع تصميم أنظف وأكثر تركيزاً على العيادات في مصر',
+      'شريط تنقل متناسق بالكامل على أندرويد وترجمة عربية شاملة تقارب 100% في جميع الشاشات',
+    ],
+  },
   {
     version: '2.4.0',
     date: 'December 2026',

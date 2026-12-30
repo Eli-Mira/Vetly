@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import {
   AnimatedPressable,
@@ -14,26 +14,19 @@ import {
   PetAnimalIcon,
   ScreenShell,
   SkeletonFade,
-  SpecialtyCard,
   VetlyLogo,
   initialsFromName,
   type MainServiceId,
 } from '@/components';
-import { PET_CATEGORIES, SPECIALTIES } from '@/data/canonical-dataset';
-import {
-  generateAiAssistantReply,
-  type AiAssistantReply,
-  type TriageSeverity,
-} from '@/domain/ai-assistant';
-import { isSafeInternalRoute, MAX_USER_PROMPT_LENGTH } from '@/domain/ai-guardrails';
+import { PET_CATEGORIES } from '@/data/canonical-dataset';
 import { mapPetCategoryToAnimalType } from '@/domain/discovery';
-import { translateLocation, translatePetLabel, translateSpecialty } from '@/i18n/translations';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
+import { translateLocation, translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 
 const PAW_PURPLE = '#4D26E0';
 const AMBER = '#FF9F1C';
-const CORAL = '#FF5A5F';
 const EMERALD = '#10B981';
 
 const SERVICE_ROUTES: Record<MainServiceId, Href> = {
@@ -43,45 +36,16 @@ const SERVICE_ROUTES: Record<MainServiceId, Href> = {
   labs: '/discovery/results?query=Lab',
 };
 
-const specialtyIcons = [
-  'Stethoscope',
-  'Heart',
-  'Syringe',
-  'Syringe',
-  'Eye',
-  'Activity',
-  'Scale',
-  'Heart',
-  'Activity',
-  'ShieldCheck',
-] as const;
-
-function triagePalette(severity: TriageSeverity) {
-  if (severity === 'urgent_er') {
-    return { fg: colors.status.error, bg: colors.status.errorBg, icon: 'ShieldAlert' as const };
-  }
-  if (severity === 'book_soon') {
-    return { fg: colors.status.warning, bg: colors.status.warningBg, icon: 'AlertTriangle' as const };
-  }
-  return { fg: colors.status.success, bg: colors.status.successBg, icon: 'CheckCircle2' as const };
-}
-
 export default function HomeScreen() {
   const store = useVetlyStore();
   // ponytail: vetly-store.tsx does not expose hydrated on VetlyState yet; swap to !store.hydrated once added.
   const [contentReady, setContentReady] = useState(false);
   const [activeService, setActiveService] = useState<MainServiceId>('doctors');
-  const [aiInput, setAiInput] = useState('');
-  const [aiExchange, setAiExchange] = useState<{
-    question: string;
-    reply: AiAssistantReply;
-  } | null>(null);
 
   useEffect(() => {
     setContentReady(true);
   }, []);
 
-  const activePet = store.pets[0];
   const reminder =
     store.reminders.find((item) => item.status === 'Pending' || item.status === 'Due Soon') ??
     store.reminders.find((item) => item.status === 'Given');
@@ -98,52 +62,6 @@ export default function HomeScreen() {
     setActiveService(serviceId);
     router.push(SERVICE_ROUTES[serviceId]);
   };
-
-  const handleQuickAsk = (rawPrompt: string) => {
-    if (!activePet) return;
-    const trimmed = rawPrompt.trim().slice(0, MAX_USER_PROMPT_LENGTH);
-    if (!trimmed) return;
-    const reply = generateAiAssistantReply(trimmed, activePet, store.lang);
-    setAiExchange({ question: trimmed, reply });
-    setAiInput('');
-  };
-
-  const handleSafeTriagePress = (route: string) => {
-    if (isSafeInternalRoute(route)) {
-      router.push(route as Href);
-    }
-  };
-
-  const aiQuickChips = [
-    {
-      id: 'food',
-      label: store.t('aiQuickFood'),
-      prompt:
-        store.lang === 'ar'
-          ? `هل الفراخ المسلوقة آمنة لـ ${activePet?.name ?? 'حيواني'}؟`
-          : `Is plain boiled chicken safe for ${activePet?.name ?? 'my pet'}?`,
-    },
-    {
-      id: 'symptom',
-      label: store.t('aiQuickSymptom'),
-      prompt:
-        store.lang === 'ar'
-          ? `فحص عرض خفيف لـ ${activePet?.name ?? 'حيواني'}: خمول أو قيء بسيط`
-          : `Check a symptom for ${activePet?.name ?? 'my pet'}: mild vomiting or lethargy`,
-    },
-    {
-      id: 'plan',
-      label: store.t('aiQuickPlan'),
-      prompt:
-        store.lang === 'ar'
-          ? `جهز خطة رعاية يومية لـ ${activePet?.name ?? 'حيواني'}`
-          : `Build a daily care plan for ${activePet?.name ?? 'my pet'}`,
-    },
-  ];
-
-  const triageCard = aiExchange?.reply.card?.kind === 'triage' ? aiExchange.reply.card : undefined;
-  const triageStyle = triageCard ? triagePalette(triageCard.severity) : undefined;
-  const triageRouteSafe = triageCard ? isSafeInternalRoute(triageCard.actionRoute) : false;
 
   return (
     <ScreenShell noPadding rtl={store.isRTL}>
@@ -206,7 +124,7 @@ export default function HomeScreen() {
           <View style={styles.heroBlock}>
             <View style={styles.welcome}>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {store.t('helloPrefix')} {store.user.firstName}!
+                {store.t('helloPrefix')} {localizeDataText(store.lang, store.user.firstName)}!
               </AppText>
               <AppText style={typography.largeSection}>{store.t('heroTitle')}</AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
@@ -257,19 +175,21 @@ export default function HomeScreen() {
               </AppText>
               {reminder ? (
                 <AppText style={typography.supportMedium} numberOfLines={1}>
-                  {reminderPet?.name} · {reminder.title}
+                  {reminderPet ? `${localizeDataText(store.lang, reminderPet.name)} · ` : ''}
+                  {localizeDataText(store.lang, reminder.title)}
                 </AppText>
               ) : (
                 <AppText style={typography.supportMedium}>{store.t('allCaughtUpToday')}</AppText>
               )}
               {isGiven && reminder ? (
                 <AppText style={{ ...typography.chip, color: EMERALD }} numberOfLines={1}>
-                  {store.t('alreadyGiven')} {reminder.loggedBy ?? store.user.firstName} · {reminder.loggedAt}
+                  {store.t('alreadyGiven')} {localizeDataText(store.lang, reminder.loggedBy ?? store.user.firstName)}
+                  {reminder.loggedAt ? ` · ${localizeDateLabel(store.lang, reminder.loggedAt)}` : ''}
                 </AppText>
               ) : null}
               {isDueSoon && reminder?.dueDate ? (
                 <AppText style={{ ...typography.chip, color: AMBER }} numberOfLines={1}>
-                  {store.t('duePrefix')} {reminder.dueDate}
+                  {store.t('duePrefix')} {localizeDateLabel(store.lang, reminder.dueDate)}
                 </AppText>
               ) : null}
             </View>
@@ -348,196 +268,8 @@ export default function HomeScreen() {
           </View>
         </FadeSlideIn>
 
-        {/* 6. Explore Specialties (Horizontal Scroll) */}
+        {/* 6. Veterinary Clinics Near You */}
         <FadeSlideIn delay={160}>
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeader}>
-              <AppText style={typography.section}>{store.t('exploreSpecialties')}</AppText>
-              <Pressable
-                style={styles.linkHit}
-                onPress={() => router.push('/discovery/results')}
-                accessibilityRole="button"
-              >
-                <AppText style={{ ...typography.supportMedium, color: PAW_PURPLE }}>
-                  {store.t('viewAll')}
-                </AppText>
-              </Pressable>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              decelerationRate="fast"
-              style={styles.rowBleed}
-              contentContainerStyle={styles.specialtyRow}
-            >
-              {SPECIALTIES.map((specialty, index) => (
-                <SpecialtyCard
-                  key={specialty}
-                  title={translateSpecialty(store.lang, specialty)}
-                  icon={specialtyIcons[index]}
-                  horizontal
-                  onPress={() =>
-                    router.push(`/discovery/results?specialty=${encodeURIComponent(specialty)}`)
-                  }
-                />
-              ))}
-            </ScrollView>
-          </View>
-        </FadeSlideIn>
-
-        {/* 7. Ask VETLY AI + Embedded Interactive Chatbot */}
-        <FadeSlideIn delay={190}>
-          <View style={styles.aiCard}>
-            <View style={styles.aiHeaderRow}>
-              <View style={styles.aiIconBadge}>
-                <Icon name="Sparkles" size={18} color={PAW_PURPLE} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <AppText style={typography.cardTitle} numberOfLines={1}>
-                  {store.t('askVetlyAi')}
-                </AppText>
-                <AppText style={{ ...typography.chip, color: colors.text.secondary }} numberOfLines={1}>
-                  {store.t('aiHomeSubtitle')}
-                </AppText>
-              </View>
-              <Pressable
-                style={styles.aiOpenFullBtn}
-                onPress={() => router.push('/ai/assistant')}
-                accessibilityRole="button"
-                accessibilityLabel={store.t('aiHomeOpenFull')}
-              >
-                <AppText style={{ ...typography.chip, color: PAW_PURPLE, fontWeight: '700' }}>
-                  {store.t('aiHomeOpenFull')}
-                </AppText>
-                <Icon name="ChevronRight" size={14} color={PAW_PURPLE} flipInRTL />
-              </Pressable>
-            </View>
-
-            <View style={styles.aiShieldStrip}>
-              <Icon name="ShieldCheck" size={15} color={EMERALD} />
-              <AppText style={{ ...typography.chip, color: colors.text.body, flex: 1 }} numberOfLines={1}>
-                {store.t('aiShieldStrip')}
-              </AppText>
-            </View>
-
-            {activePet ? (
-              <View style={styles.aiPetRow}>
-                <View style={styles.aiPetPill}>
-                  <PetAnimalIcon category={activePet.type} size={14} color={PAW_PURPLE} />
-                  <AppText style={{ ...typography.chip, color: PAW_PURPLE, fontWeight: '600' }}>
-                    {activePet.name} · {translatePetLabel(store.lang, activePet.type)}
-                  </AppText>
-                </View>
-              </View>
-            ) : null}
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              decelerationRate="fast"
-              contentContainerStyle={styles.aiChipRow}
-            >
-              {aiQuickChips.map((chip) => (
-                <Pressable
-                  key={chip.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={chip.label}
-                  disabled={!activePet}
-                  onPress={() => handleQuickAsk(chip.prompt)}
-                  style={({ pressed }) => [
-                    styles.aiStarterChip,
-                    pressed && { opacity: 0.8 },
-                    !activePet && { opacity: 0.5 },
-                  ]}
-                >
-                  <AppText style={{ ...typography.chip, color: PAW_PURPLE, fontWeight: '600' }}>
-                    {chip.label}
-                  </AppText>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            {aiExchange ? (
-              <>
-                <View style={styles.hairline} />
-                <View style={styles.aiExchangeWrap}>
-                  <View style={styles.aiQuestionBubble}>
-                    <AppText style={{ ...typography.support, color: colors.text.primary }}>
-                      {aiExchange.question}
-                    </AppText>
-                  </View>
-                  <View style={styles.aiReplyBlock}>
-                    <AppText style={{ ...typography.support, color: colors.text.body }}>
-                      {aiExchange.reply.text}
-                    </AppText>
-                    {triageCard && triageStyle ? (
-                      <View style={styles.aiTriageSummary}>
-                        <View style={[styles.aiSeverityPill, { backgroundColor: triageStyle.bg }]}>
-                          <Icon name={triageStyle.icon} size={13} color={triageStyle.fg} />
-                          <AppText style={{ ...typography.chip, color: triageStyle.fg, fontWeight: '700' }}>
-                            {triageCard.badgeLabel}
-                          </AppText>
-                        </View>
-                        {triageRouteSafe ? (
-                          <Pressable
-                            style={styles.aiActionBtn}
-                            onPress={() => handleSafeTriagePress(triageCard.actionRoute)}
-                            accessibilityRole="button"
-                            accessibilityLabel={triageCard.actionLabel}
-                          >
-                            <AppText
-                              style={{ ...typography.supportMedium, color: colors.text.inverse, flex: 1 }}
-                              numberOfLines={1}
-                            >
-                              {triageCard.actionLabel}
-                            </AppText>
-                            <Icon name="ChevronRight" size={16} color={colors.text.inverse} flipInRTL />
-                          </Pressable>
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-              </>
-            ) : null}
-
-            <View style={styles.hairline} />
-
-            <View style={styles.aiInputRow}>
-              <TextInput
-                value={aiInput}
-                onChangeText={(text) => setAiInput(text.slice(0, MAX_USER_PROMPT_LENGTH))}
-                placeholder={store.t('aiHomePlaceholder')}
-                placeholderTextColor={colors.text.secondary}
-                maxLength={MAX_USER_PROMPT_LENGTH}
-                returnKeyType="send"
-                editable={Boolean(activePet)}
-                onSubmitEditing={() => handleQuickAsk(aiInput)}
-                style={[
-                  styles.aiTextInput,
-                  store.isRTL && styles.aiTextInputRTL,
-                ]}
-                accessibilityLabel={store.t('aiHomePlaceholder')}
-              />
-              <Pressable
-                style={({ pressed }) => [
-                  styles.aiSendBtn,
-                  (!activePet || !aiInput.trim()) && styles.aiSendBtnDisabled,
-                  pressed && aiInput.trim() && { opacity: 0.85 },
-                ]}
-                disabled={!activePet || !aiInput.trim()}
-                onPress={() => handleQuickAsk(aiInput)}
-                accessibilityRole="button"
-                accessibilityLabel={store.t('askVetlyAi')}
-              >
-                <Icon name="Send" size={18} color={colors.text.inverse} flipInRTL />
-              </Pressable>
-            </View>
-          </View>
-        </FadeSlideIn>
-
-        {/* 8. Veterinary Clinics Near You */}
-        <FadeSlideIn delay={220}>
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
               <AppText style={typography.section}>{store.t('nearbyClinics')}</AppText>
@@ -647,7 +379,7 @@ export default function HomeScreen() {
                   >
                     <Avatar uri={doctor.avatarUrl} initials={initialsFromName(doctor.name)} size={48} />
                     <AppText style={typography.supportMedium} numberOfLines={1}>
-                      {doctor.name}
+                      {localizeDataText(store.lang, doctor.name)}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: PAW_PURPLE, fontWeight: '600' }} numberOfLines={1}>
                       {doctor.fee}
@@ -661,12 +393,27 @@ export default function HomeScreen() {
       </ScrollView>
       </SkeletonFade>
       )}
+
+      <AnimatedPressable
+        containerStyle={[
+          styles.aiFabWrap,
+          store.isRTL ? styles.aiFabLeft : styles.aiFabRight,
+        ]}
+        style={styles.aiFab}
+        scaleTo={0.92}
+        onPress={() => router.push('/ai/assistant')}
+        accessibilityRole="button"
+        accessibilityLabel={store.t('aiFabLabel')}
+      >
+        <Icon name="Sparkles" size={24} color={colors.text.inverse} />
+        <View style={[styles.aiFabDot, store.isRTL ? styles.aiFabDotLeft : styles.aiFabDotRight]} />
+      </AnimatedPressable>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl },
+  content: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl + 64 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   locationPill: {
     height: layout.minTouchTarget,
@@ -694,7 +441,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: CORAL,
+    backgroundColor: colors.status.error,
   },
   heroBlock: { gap: spacing.md },
   welcome: { gap: spacing.xs },
@@ -765,140 +512,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  specialtyRow: { gap: spacing.sm, paddingHorizontal: spacing.lg },
-  aiCard: {
-    backgroundColor: colors.surface.card,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    padding: spacing.lg,
-    gap: spacing.md,
-    ...shadows.card,
+  aiFabWrap: {
+    position: 'absolute',
+    bottom: 18,
+    zIndex: 30,
+    elevation: 8,
   },
-  aiHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  aiIconBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.input,
-    backgroundColor: colors.brand.lavenderSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aiOpenFullBtn: {
-    minHeight: layout.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.full,
-    backgroundColor: colors.brand.lavenderSoft,
-  },
-  aiShieldStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.status.successBg,
-    borderRadius: radii.chip,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-  },
-  aiPetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  aiPetPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.brand.lavenderSoft,
-    borderRadius: radii.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-  },
-  aiChipRow: {
-    gap: spacing.xs,
-    paddingEnd: spacing.sm,
-  },
-  aiStarterChip: {
-    minHeight: 36,
-    justifyContent: 'center',
-    borderRadius: radii.full,
-    backgroundColor: colors.surface.soft,
-    paddingHorizontal: spacing.md,
-  },
-  hairline: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border.subtle,
-  },
-  aiExchangeWrap: {
-    gap: spacing.sm,
-  },
-  aiQuestionBubble: {
-    alignSelf: 'flex-end',
-    maxWidth: '88%',
-    backgroundColor: colors.surface.soft,
-    borderRadius: radii.input,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  aiReplyBlock: {
-    gap: spacing.sm,
-  },
-  aiTriageSummary: {
-    gap: spacing.sm,
-  },
-  aiSeverityPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: radii.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  aiActionBtn: {
-    minHeight: layout.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: PAW_PURPLE,
-    borderRadius: radii.input,
-    paddingHorizontal: spacing.md,
-  },
-  aiInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  aiTextInput: {
-    flex: 1,
-    minHeight: layout.minTouchTarget,
-    backgroundColor: colors.surface.bg,
-    borderRadius: radii.input,
-    paddingHorizontal: spacing.md,
-    ...typography.support,
-    color: colors.text.primary,
-    textAlign: 'left',
-  },
-  aiTextInputRTL: {
-    fontFamily: 'Cairo_400Regular',
-    textAlign: 'right',
-  },
-  aiSendBtn: {
-    width: layout.minTouchTarget,
-    height: layout.minTouchTarget,
-    borderRadius: radii.input,
+  aiFabRight: { right: 18 },
+  aiFabLeft: { left: 18 },
+  aiFab: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: PAW_PURPLE,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: PAW_PURPLE,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.34,
+    shadowRadius: 12,
+    elevation: 8,
   },
-  aiSendBtnDisabled: {
-    opacity: 0.45,
+  aiFabDot: {
+    position: 'absolute',
+    top: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: EMERALD,
+    borderWidth: 2,
+    borderColor: colors.text.inverse,
   },
+  aiFabDotRight: { right: 2 },
+  aiFabDotLeft: { left: 2 },
   clinicRow: { gap: spacing.md, paddingHorizontal: spacing.lg },
   clinicCard: { width: 256 },
   doctorsList: { gap: spacing.md },

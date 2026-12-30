@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, ClinicCard, DoctorCard, EmptyErrorState, Icon, ScreenShell } from '@/components';
+import { localizeDataText } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
@@ -75,7 +76,7 @@ export default function FavoritesScreen() {
             kind="zero-results"
             headline={store.t('favoritesEmptyTitle')}
             description={store.t('favoritesEmptyDesc')}
-            primaryLabel={tr('Explore Vets', 'تصفح الأطباء')}
+            primaryLabel={store.t('favoritesExploreBtn')}
             onPrimaryPress={() => router.push('/discovery/results')}
           />
         </View>
@@ -102,13 +103,16 @@ export default function FavoritesScreen() {
                   />
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={tr(`Remove ${clinic.name} from favorites`, `إزالة ${clinic.name} من المفضلة`)}
+                    accessibilityLabel={tr(
+                      `Remove ${localizeDataText(store.lang, clinic.name)} from favorites`,
+                      `إزالة ${localizeDataText(store.lang, clinic.name)} من المفضلة`,
+                    )}
                     onPress={() => store.toggleFavoriteClinic(clinic.id)}
                     style={styles.removeFavBtn}
                   >
-                    <Icon name="Heart" size={18} color={colors.status.error} />
-                    <AppText style={{ ...typography.chip, color: colors.status.error }}>
-                      {tr('Remove Favorite', 'إزالة من المفضلة')}
+                    <Icon name="Heart" size={18} color={colors.brand.primary} filled />
+                    <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
+                      {store.t('favoriteRemoveLabel')}
                     </AppText>
                   </Pressable>
                 </View>

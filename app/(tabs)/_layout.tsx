@@ -149,9 +149,9 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: colors.surface.card,
+    backgroundColor: colors.surface.bg,
     borderTopWidth: 1,
-    borderTopColor: colors.border.subtle,
+    borderTopColor: '#EAE6F8',
     paddingTop: 0,
     paddingHorizontal: spacing.xs,
   },

@@ -27,8 +27,32 @@ const TERMS_SECTIONS = [
   },
 ];
 
+const TERMS_SECTIONS_AR = [
+  {
+    title: '1. نطاق الخدمة (زيارات العيادات الفعلية فقط)',
+    body: 'يربط تطبيق VETLY أصحاب الحيوانات الأليفة بالأطباء والعيادات البيطرية المرخصة في مصر حصراً لحجز المواعيد الفعلية الحضورية داخل العيادة. لا يقدم VETLY استشارات فيديو أو مكالمات صوتية طبية أو تشخيصات عن بُعد أو صرف روشتات أونلاين.',
+  },
+  {
+    title: '2. الوعد الأساسي المجاني والتسعير الشفاف بالجنيه المصري (EGP)',
+    body: 'الحجز الأساسي، والمحفظة الصحية للحيوان، ومسح السجلات بالذكاء الاصطناعي/OCR، ونقل الملف للطبيب بضغطة واحدة، وبطاقة QR التعريفية، وتذكيرات الرعاية، ومشاركة العائلة والأوصياء مجانية بالكامل برسم حجز 0 EGP على المالك. تُعرض رسوم الكشف بوضوح بعملة EGP وتُسدّد مباشرة داخل العيادة.',
+  },
+  {
+    title: '3. إخلاء مسؤولية مساعد الرعاية الذكي (AI)',
+    body: 'يقدم مساعد رعاية VETLY الذكي إرشادات عامة للعناية بالحيوانات، وشرحاً مبسطاً للسجلات، وتقييماً أولياً لدرجة الاستعجال فقط. لا يُعد ذلك تشخيصاً طبياً أو استشارة بيطرية أو وصفة جرعات دوائية. استشر دائماً طبيباً بيطرياً مرخصاً حضورياً لأي قرار علاجي.',
+  },
+  {
+    title: '4. محتوى المستخدم وملكية السجل الصحي للحيوان',
+    body: 'تحتفظ بملكية كاملة بنسبة 100% لجميع ملفات حيواناتك، وسجلات التطعيم، والإيصالات الممسوحة، والملاحظات المحفوظة في VETLY. يمكنك تصدير بياناتك أو حذفها في أي وقت من الإعدادات.',
+  },
+  {
+    title: '5. القانون الحاكم وبيانات التواصل',
+    body: 'تخضع هذه الشروط لقوانين جمهورية مصر العربية. جهة التشغيل: [PLACEHOLDER: Legal Entity Name in Egypt]، [PLACEHOLDER: Registered Business Address in Egypt]، التواصل: [PLACEHOLDER: Support & Legal Email (e.g., elimirabuilds@gmail.com)].',
+  },
+];
+
 export default function TermsScreen() {
   const store = useVetlyStore();
+  const sections = store.lang === 'ar' ? TERMS_SECTIONS_AR : TERMS_SECTIONS;
 
   return (
     <ScreenShell noPadding rtl={store.isRTL}>
@@ -46,7 +70,7 @@ export default function TermsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {TERMS_SECTIONS.map((sec) => (
+        {sections.map((sec) => (
           <View key={sec.title} style={styles.card}>
             <AppText style={typography.cardTitle}>{sec.title}</AppText>
             <AppText style={styles.body}>{sec.body}</AppText>

@@ -3,8 +3,8 @@
     "name": "VETLY",
     "slug": "vetly",
     "owner": "elimira",
-    "version": "2.4.0",
-    "runtimeVersion": "2.4.0",
+    "version": "2.5.0",
+    "runtimeVersion": "2.5.0",
     "updates": {
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
@@ -37,7 +37,7 @@
     },
     "android": {
       "package": "com.elimira.vetly",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#4C2CCF"
@@ -48,6 +48,14 @@
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS"
       ]
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#FBFAFC",
+      "barStyle": "dark-content"
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#FBFAFC",
+      "barStyle": "dark-content"
     },
     "web": {
       "bundler": "metro",

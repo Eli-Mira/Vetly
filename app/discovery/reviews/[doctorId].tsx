@@ -16,6 +16,7 @@ import {
 } from '@/components';
 import type { AnimalType } from '@/data/canonical-dataset';
 import { canReviewDoctor } from '@/domain/booking';
+import { localizeDataText } from '@/i18n/data-localizer';
 import { translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -31,6 +32,8 @@ export default function DoctorReviewsScreen() {
   const tr = (en: string, ar: string) => (isAr ? ar : en);
 
   const doctor = store.doctors.find((d) => d.id === doctorId) ?? store.doctors[0];
+  const doctorName = localizeDataText(store.lang, doctor.name);
+  const doctorClinic = localizeDataText(store.lang, doctor.clinic);
 
   const doctorReviews = useMemo(
     () => store.reviews.filter((r) => r.doctorId === doctor.id).slice().reverse(),
@@ -120,7 +123,7 @@ export default function DoctorReviewsScreen() {
           {store.t('reviewsScreenTitle')}
         </AppText>
         <AppText style={{ ...typography.chip, color: colors.text.secondary }} numberOfLines={1}>
-          {doctor.name} · {doctor.clinic}
+          {doctorName} · {doctorClinic}
         </AppText>
       </View>
     </View>
@@ -226,7 +229,7 @@ export default function DoctorReviewsScreen() {
         ) : (
           doctorReviews.map((review, index) => (
             <FadeSlideIn key={review.id} delay={Math.min(index * 40, 200)}>
-              <ReviewCard review={review} />
+              <ReviewCard review={review} lang={store.lang} />
             </FadeSlideIn>
           ))
         )}
@@ -235,7 +238,7 @@ export default function DoctorReviewsScreen() {
       <BottomSheet
         visible={sheetOpen && canReview}
         onClose={() => setSheetOpen(false)}
-        title={tr(`Review ${doctor.name}`, `تقييم ${doctor.name}`)}
+        title={tr(`Review ${doctorName}`, `تقييم ${doctorName}`)}
         footer={
           <PrimaryButton
             label={tr('Submit Review', 'نشر التقييم')}

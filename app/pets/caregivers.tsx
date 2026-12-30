@@ -14,6 +14,7 @@ import {
   SecondaryButton,
 } from '@/components';
 import { Caregiver } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { translateGuardianRole, type Language } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -205,7 +206,9 @@ export default function CaregiversScreen() {
                 <View style={styles.caregiverTop}>
                   <Avatar initials={cg.avatar} size={44} />
                   <View style={{ flex: 1, gap: 4 }}>
-                    <AppText style={typography.cardTitle}>{cg.name}</AppText>
+                    <AppText style={typography.cardTitle}>
+                      {localizeDataText(store.lang, cg.name)}
+                    </AppText>
                     <View style={styles.badgeRow}>
                       <View style={styles.roleBadge}>
                         <AppText
@@ -338,14 +341,15 @@ export default function CaregiversScreen() {
                     <View style={styles.logDot} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <AppText style={typography.supportMedium}>
-                        {entry.caregiverName} · {entry.petName}
+                        {localizeDataText(store.lang, entry.caregiverName)} ·{' '}
+                        {localizeDataText(store.lang, entry.petName)}
                       </AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {entry.action}
+                        {localizeDataText(store.lang, entry.action)}
                       </AppText>
                     </View>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      {entry.time}
+                      {localizeDateLabel(store.lang, entry.time)}
                     </AppText>
                   </View>
                 </View>

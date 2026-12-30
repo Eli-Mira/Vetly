@@ -10,6 +10,7 @@ import {
   SecondaryButton,
 } from '@/components';
 import { HELP_FAQS } from '@/data/canonical-dataset';
+import { localizeDataText } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -191,7 +192,7 @@ export default function HelpSupportScreen() {
                       style={styles.faqHeader}
                     >
                       <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
-                        {faq.question}
+                        {localizeDataText(store.lang, faq.question)}
                       </AppText>
                       <Icon
                         name="ChevronDown"
@@ -202,7 +203,7 @@ export default function HelpSupportScreen() {
                     </Pressable>
                     {expanded ? (
                       <AppText style={{ ...typography.support, color: colors.text.secondary, paddingTop: spacing.xs }}>
-                        {faq.answer}
+                        {localizeDataText(store.lang, faq.answer)}
                       </AppText>
                     ) : null}
                   </View>

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { router } from 'expo-router';
 import { AppText, Icon, InputField, MobileMapPreview, PrimaryButton, ScreenShell } from '@/components';
 import { EGYPT_GOVERNORATES } from '@/data/canonical-dataset';
+import { localizeDataText } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
@@ -27,13 +28,19 @@ export default function LocationScreen() {
   const filteredGovs = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return EGYPT_GOVERNORATES;
-    return EGYPT_GOVERNORATES.filter((g) => g.toLowerCase().includes(q));
+    return EGYPT_GOVERNORATES.filter(
+      (g) => g.toLowerCase().includes(q) || localizeDataText('ar', g).includes(query.trim()),
+    );
   }, [query]);
 
   const filteredAddresses = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return store.addresses;
-    return store.addresses.filter((a) => `${a.label} ${a.area} ${a.street}`.toLowerCase().includes(q));
+    return store.addresses.filter((a) => {
+      const enHay = `${a.label} ${a.area} ${a.street}`.toLowerCase();
+      const arHay = `${localizeDataText('ar', a.label)} ${localizeDataText('ar', a.area)} ${localizeDataText('ar', a.street)}`;
+      return enHay.includes(q) || arHay.includes(query.trim());
+    });
   }, [query, store.addresses]);
 
   const confirm = () => {
@@ -127,7 +134,7 @@ export default function LocationScreen() {
                   color: area === item ? colors.brand.primary : colors.text.primary,
                 }}
               >
-                {item}
+                {localizeDataText(store.lang, item)}
               </AppText>
             </Pressable>
           ))}
@@ -135,9 +142,12 @@ export default function LocationScreen() {
 
         <MobileMapPreview
           clinics={store.clinics}
+          lang={store.lang}
           height={210}
           onSelectClinic={(clinic) => {
-            const loc = `${clinic.location}, Giza`;
+            const loc =
+              EGYPT_GOVERNORATES.find((g) => g.toLowerCase().startsWith(clinic.location.toLowerCase())) ??
+              clinic.location;
             setLocation(loc);
             setArea(loc);
           }}
@@ -165,7 +175,7 @@ export default function LocationScreen() {
                     {isAr ? (ADDRESS_LABEL_AR[address.label] ?? address.label) : address.label}
                   </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {address.area} · {address.street}
+                    {localizeDataText(store.lang, address.area)} · {localizeDataText(store.lang, address.street)}
                   </AppText>
                 </View>
               </Pressable>

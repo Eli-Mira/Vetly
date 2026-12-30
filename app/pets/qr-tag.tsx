@@ -15,7 +15,8 @@ import {
   initialsFromName,
 } from '@/components';
 import type { PetProfile } from '@/data/canonical-dataset';
-import { translateGender, translatePetLabel } from '@/i18n/translations';
+import { localizeDataText } from '@/i18n/data-localizer';
+import { translateGender, translateLocation, translatePetLabel } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -59,14 +60,14 @@ export default function QrTagScreen() {
     if (hasAllergy && hasMeds) {
       return store
         .t('allergicToDailyMeds')
-        .replace('{allergy}', pet.allergies)
-        .replace('{med}', activeMeds[0].title);
+        .replace('{allergy}', localizeDataText(store.lang, pet.allergies))
+        .replace('{med}', localizeDataText(store.lang, activeMeds[0].title));
     }
     if (hasAllergy) {
-      return store.t('criticalAllergyNote').replace('{allergy}', pet.allergies);
+      return store.t('criticalAllergyNote').replace('{allergy}', localizeDataText(store.lang, pet.allergies));
     }
     if (pet.conditions && pet.conditions !== 'None') {
-      return `${store.t('medicalNotePrefix')} ${pet.conditions}`;
+      return `${store.t('medicalNotePrefix')} ${localizeDataText(store.lang, pet.conditions)}`;
     }
     return store.t('noKnownAllergiesNote');
   }, [pet, activeMeds, store]);
@@ -133,7 +134,7 @@ export default function QrTagScreen() {
                     color: active ? colors.brand.primary : colors.text.primary,
                   }}
                 >
-                  {`${item.name} · ${translatePetLabel(store.lang, item.type)}`}
+                  {`${localizeDataText(store.lang, item.name)} · ${translatePetLabel(store.lang, item.type)}`}
                 </AppText>
               </Pressable>
             );
@@ -191,7 +192,9 @@ export default function QrTagScreen() {
                 <Icon name="AlertTriangle" size={20} color={colors.status.error} />
                 <View style={{ flex: 1 }}>
                   <AppText style={{ ...typography.supportMedium, color: colors.status.error }}>
-                    {store.t('lostPetAlertActiveTitle').replace('{name}', pet.name.toUpperCase())}
+                    {store
+                      .t('lostPetAlertActiveTitle')
+                      .replace('{name}', store.lang === 'ar' ? localizeDataText(store.lang, pet.name) : pet.name.toUpperCase())}
                   </AppText>
                   <AppText style={{ ...typography.chip, color: colors.text.primary }}>
                     {store.t('lostPetAlertActiveSub')}
@@ -217,12 +220,14 @@ export default function QrTagScreen() {
                 <View style={styles.finderIdentity}>
                   <Avatar uri={pet.imageUrl} initials={initialsFromName(pet.name)} size={72} rounded />
                   <View style={{ flex: 1, gap: spacing.xs }}>
-                    <AppText style={typography.largeSection}>{pet.name}</AppText>
+                    <AppText style={typography.largeSection}>
+                      {localizeDataText(store.lang, pet.name)}
+                    </AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {`${translatePetLabel(store.lang, pet.type)} · ${pet.breed} · ${translateGender(store.lang, pet.gender)} · ${pet.color}`}
+                      {`${translatePetLabel(store.lang, pet.type)} · ${localizeDataText(store.lang, pet.breed)} · ${translateGender(store.lang, pet.gender)} · ${localizeDataText(store.lang, pet.color)}`}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      {`${store.t('guardianDisplayPrefix')} ${store.user.firstName} (${store.user.location})`}
+                      {`${store.t('guardianDisplayPrefix')} ${localizeDataText(store.lang, store.user.fullName)} (${translateLocation(store.lang, store.user.location)})`}
                     </AppText>
                   </View>
                 </View>
@@ -263,9 +268,11 @@ export default function QrTagScreen() {
                     </View>
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <AppText style={typography.chip}>{store.t('preferredClinicLabel')}</AppText>
-                      <AppText style={typography.bodyMedium}>{preferredClinic.name}</AppText>
+                      <AppText style={typography.bodyMedium}>
+                        {localizeDataText(store.lang, preferredClinic.name)}
+                      </AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {`${preferredClinic.address} · ${preferredClinic.phone}`}
+                        {`${localizeDataText(store.lang, preferredClinic.address)} · ${preferredClinic.phone}`}
                       </AppText>
                     </View>
                     <StatusBadge lang={store.lang} label={preferredClinic.status} />
@@ -279,7 +286,7 @@ export default function QrTagScreen() {
                     <View style={{ flex: 1 }}>
                       <AppText style={typography.cardTitle}>{store.t('printableTagTitle')}</AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {store.t('printableTagSub').replace('{name}', pet.name)}
+                        {store.t('printableTagSub').replace('{name}', localizeDataText(store.lang, pet.name))}
                       </AppText>
                     </View>
                     <View style={styles.tagIdPill}>
@@ -293,10 +300,10 @@ export default function QrTagScreen() {
                     <QrCodeSvg
                       value={tagUrl}
                       size={172}
-                      accessibilityLabel={`Smart QR Pet ID Tag for ${pet.name}`}
+                      accessibilityLabel={`Smart QR Pet ID Tag for ${localizeDataText(store.lang, pet.name)}`}
                     />
                     <AppText style={{ ...typography.cardTitle, marginTop: spacing.sm }}>
-                      {`${pet.name} · VETLY ID`}
+                      {`${localizeDataText(store.lang, pet.name)} · ${store.isRTL ? 'بطاقة VETLY' : 'VETLY ID'}`}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary, textAlign: 'center' }}>
                       {store.t('scanToReachOwner')}
@@ -342,13 +349,13 @@ export default function QrTagScreen() {
                         {store.t('walletPassLabel')}
                       </AppText>
                       <AppText style={{ ...typography.cardTitle, color: colors.text.inverse }}>
-                        {`${pet.name} · ${store.t('emergencyIdCardSuffix')}`}
+                        {`${localizeDataText(store.lang, pet.name)} · ${store.t('emergencyIdCardSuffix')}`}
                       </AppText>
                       <AppText style={{ ...typography.support, color: colors.brand.lavenderSoft }}>
                         {criticalAlertText}
                       </AppText>
                       <AppText style={{ ...typography.chip, color: colors.text.inverse }}>
-                        {`${preferredClinic?.name ?? 'PetCare Veterinary Clinic'} · ${maskedPhone}`}
+                        {`${localizeDataText(store.lang, preferredClinic?.name ?? 'PetCare Veterinary Clinic')} · ${maskedPhone}`}
                       </AppText>
                     </View>
                     <Icon name="QrCode" size={32} color={colors.text.inverse} />
@@ -382,8 +389,8 @@ export default function QrTagScreen() {
                   <SecondaryButton
                     label={
                       pet.lostAlertActive
-                        ? store.t('disableLostPetBtn').replace('{name}', pet.name)
-                        : store.t('activateLostPetBtn').replace('{name}', pet.name)
+                        ? store.t('disableLostPetBtn').replace('{name}', localizeDataText(store.lang, pet.name))
+                        : store.t('activateLostPetBtn').replace('{name}', localizeDataText(store.lang, pet.name))
                     }
                     leftIcon="ShieldAlert"
                     onPress={() => {
@@ -391,8 +398,8 @@ export default function QrTagScreen() {
                       store.toggleLostPetAlert(pet.id);
                       setActionBanner(
                         nextState
-                          ? store.t('lostPetEnabledBanner').replace('{name}', pet.name)
-                          : store.t('lostPetClearedBanner').replace('{name}', pet.name),
+                          ? store.t('lostPetEnabledBanner').replace('{name}', localizeDataText(store.lang, pet.name))
+                          : store.t('lostPetClearedBanner').replace('{name}', localizeDataText(store.lang, pet.name)),
                       );
                     }}
                     fullWidth
@@ -415,7 +422,7 @@ export default function QrTagScreen() {
           .t('relayModalMsg')
           .replace('{channel}', relayChannel === 'whatsapp' ? 'WhatsApp' : (store.lang === 'ar' ? 'المكالمات' : 'calls'))
           .replace('{phone}', maskedPhone)
-          .replace('{name}', pet?.name ?? store.t('petSingular'))}
+          .replace('{name}', pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular'))}
         confirmLabel={store.t('confirmMaskedRelayBtn')}
         cancelLabel={store.t('closeLabel')}
         onConfirm={() => {
@@ -437,7 +444,7 @@ export default function QrTagScreen() {
         message={store
           .t('downloadTagModalMsg')
           .replace('{format}', downloadFormat)
-          .replace('{name}', pet?.name ?? store.t('petSingular'))
+          .replace('{name}', pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular'))
           .replace('{url}', tagUrl)}
         confirmLabel={store.t('confirmDownloadBtn').replace('{format}', downloadFormat)}
         cancelLabel={store.t('cancelLabel')}
@@ -453,12 +460,14 @@ export default function QrTagScreen() {
         title={store.t('addToWalletModalTitle')}
         message={store
           .t('addToWalletModalMsg')
-          .replace('{name}', pet?.name ?? store.t('petSingular'))}
+          .replace('{name}', pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular'))}
         confirmLabel={store.t('addToWalletBtn')}
         cancelLabel={store.t('cancelLabel')}
         onConfirm={() => {
           setWalletConfirmOpen(false);
-          setActionBanner(`${pet?.name ?? 'Pet'} · ${store.t('emergencyIdCardSuffix')}`);
+          setActionBanner(
+            `${pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular')} · ${store.t('emergencyIdCardSuffix')}`,
+          );
         }}
         onCancel={() => setWalletConfirmOpen(false)}
       />

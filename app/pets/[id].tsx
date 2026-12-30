@@ -19,6 +19,7 @@ import {
   WeightChartSvg,
 } from '@/components';
 import type { CareReminder, MedicalRecord } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
 import {
   translateGender,
   translatePetLabel,
@@ -206,11 +207,11 @@ export default function PetProfileScreen() {
               <Icon name="ChevronLeft" size={22} flipInRTL />
             </Pressable>
             <AppText style={{ ...typography.section, flex: 1 }} numberOfLines={1}>
-              {pet.name}
+              {localizeDataText(store.lang, pet.name)}
             </AppText>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${store.t('edit')} ${pet.name}`}
+              accessibilityLabel={`${store.t('edit')} ${localizeDataText(store.lang, pet.name)}`}
               onPress={() => router.push(`/pets/add?petId=${encodeURIComponent(pet.id)}` as never)}
               style={styles.headerBtn}
             >
@@ -259,18 +260,20 @@ export default function PetProfileScreen() {
             }
           />
           <View style={{ flex: 1, gap: spacing.xs }}>
-            <AppText style={typography.largeSection}>{pet.name}</AppText>
+            <AppText style={typography.largeSection}>
+              {localizeDataText(store.lang, pet.name)}
+            </AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
-              {`${translatePetLabel(store.lang, pet.type)} · ${pet.breed}`}
+              {`${translatePetLabel(store.lang, pet.type)} · ${localizeDataText(store.lang, pet.breed)}`}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {`${pet.age || store.t('ageUnset')} · ${translateGender(store.lang, pet.gender)} · ${pet.weight}`}
+              {`${pet.age ? localizeMetric(store.lang, pet.age) : store.t('ageUnset')} · ${translateGender(store.lang, pet.gender)} · ${localizeMetric(store.lang, pet.weight)}`}
             </AppText>
             {pet.allergies && pet.allergies !== 'None' ? (
               <View style={styles.allergyPill}>
                 <Icon name="AlertTriangle" size={14} color={colors.status.warning} />
                 <AppText style={{ ...typography.chip, color: colors.text.primary }}>
-                  {`${store.t('allergyPrefix')} ${pet.allergies}`}
+                  {`${store.t('allergyPrefix')} ${localizeDataText(store.lang, pet.allergies)}`}
                 </AppText>
               </View>
             ) : null}
@@ -309,13 +312,37 @@ export default function PetProfileScreen() {
           <View style={styles.tabBody}>
             <View style={styles.card}>
               <AppText style={typography.cardTitle}>{store.t('profileDetailsTitle')}</AppText>
-              <DetailRow label={store.t('dobLabel')} value={pet.dob || store.t('notRecorded')} rtl={store.isRTL} />
+              <DetailRow
+                label={store.t('dobLabel')}
+                value={pet.dob ? localizeDateLabel(store.lang, pet.dob) : store.t('notRecorded')}
+                rtl={store.isRTL}
+              />
               <Divider />
-              <DetailRow label={store.t('coatColorLabel')} value={pet.color || store.t('notRecorded')} rtl={store.isRTL} />
+              <DetailRow
+                label={store.t('coatColorLabel')}
+                value={pet.color ? localizeDataText(store.lang, pet.color) : store.t('notRecorded')}
+                rtl={store.isRTL}
+              />
               <Divider />
-              <DetailRow label={store.t('allergiesLabel')} value={pet.allergies === 'None' ? store.t('noneLabel') : (pet.allergies || store.t('noneLabel'))} rtl={store.isRTL} />
+              <DetailRow
+                label={store.t('allergiesLabel')}
+                value={
+                  pet.allergies === 'None' || !pet.allergies
+                    ? store.t('noneLabel')
+                    : localizeDataText(store.lang, pet.allergies)
+                }
+                rtl={store.isRTL}
+              />
               <Divider />
-              <DetailRow label={store.t('conditionsLabel')} value={pet.conditions === 'None' ? store.t('noneLabel') : (pet.conditions || store.t('noneLabel'))} rtl={store.isRTL} />
+              <DetailRow
+                label={store.t('conditionsLabel')}
+                value={
+                  pet.conditions === 'None' || !pet.conditions
+                    ? store.t('noneLabel')
+                    : localizeDataText(store.lang, pet.conditions)
+                }
+                rtl={store.isRTL}
+              />
               {pet.notes ? (
                 <>
                   <Divider />
@@ -323,7 +350,9 @@ export default function PetProfileScreen() {
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
                       {store.t('notesLabel')}
                     </AppText>
-                    <AppText style={typography.body}>{pet.notes}</AppText>
+                    <AppText style={typography.body}>
+                      {localizeDataText(store.lang, pet.notes)}
+                    </AppText>
                   </View>
                 </>
               ) : null}
@@ -332,9 +361,12 @@ export default function PetProfileScreen() {
             <View style={styles.card}>
               <AppText style={typography.cardTitle}>{store.t('weightTrendTitle')}</AppText>
               <WeightChartSvg
-                entries={pet.weightHistory}
+                entries={pet.weightHistory.map((e) => ({
+                  ...e,
+                  date: localizeDateLabel(store.lang, e.date),
+                }))}
                 healthyRangeKg={pet.healthyRangeKg}
-                currentWeightLabel={pet.weight}
+                currentWeightLabel={localizeMetric(store.lang, pet.weight)}
               />
               <View style={styles.weightLogRow}>
                 <View style={{ flex: 1 }}>
@@ -405,9 +437,11 @@ export default function PetProfileScreen() {
                 <View key={rem.id} style={styles.card}>
                   <View style={styles.rowBetween}>
                     <View style={{ flex: 1, gap: spacing.xs }}>
-                      <AppText style={typography.cardTitle}>{rem.title}</AppText>
+                      <AppText style={typography.cardTitle}>
+                        {localizeDataText(store.lang, rem.title)}
+                      </AppText>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {`${translateReminderCategory(store.lang, rem.category)} · ${scheduleLabel(rem.schedule)} · ${rem.time ?? rem.dueDate ?? store.t('flexibleTime')}`}
+                        {`${translateReminderCategory(store.lang, rem.category)} · ${scheduleLabel(rem.schedule)} · ${rem.time ? localizeDateLabel(store.lang, rem.time) : rem.dueDate ? localizeDateLabel(store.lang, rem.dueDate) : store.t('flexibleTime')}`}
                       </AppText>
                     </View>
                     {rem.status === 'Skipped' ? (
@@ -421,14 +455,16 @@ export default function PetProfileScreen() {
                     )}
                   </View>
                   {rem.dose ? (
-                    <AppText style={{ ...typography.body, color: colors.text.secondary }}>{rem.dose}</AppText>
+                    <AppText style={{ ...typography.body, color: colors.text.secondary }}>
+                      {localizeDataText(store.lang, rem.dose)}
+                    </AppText>
                   ) : null}
                   {rem.status === 'Given' && rem.loggedBy ? (
                     <AppText style={{ ...typography.supportMedium, color: colors.status.success }}>
                       {store
                         .t('givenByAt')
-                        .replace('{name}', rem.loggedBy)
-                        .replace('{time}', rem.loggedAt ?? '')}
+                        .replace('{name}', localizeDataText(store.lang, rem.loggedBy))
+                        .replace('{time}', localizeDateLabel(store.lang, rem.loggedAt ?? ''))}
                     </AppText>
                   ) : null}
                   <View style={styles.remActions}>
@@ -503,14 +539,16 @@ export default function PetProfileScreen() {
               petVaccines.map((vac) => (
                 <View key={vac.id} style={styles.card}>
                   <View style={styles.rowBetween}>
-                    <AppText style={{ ...typography.cardTitle, flex: 1 }}>{vac.name}</AppText>
+                    <AppText style={{ ...typography.cardTitle, flex: 1 }}>
+                      {localizeDataText(store.lang, vac.name)}
+                    </AppText>
                     <StatusBadge lang={store.lang} label={vac.status} />
                   </View>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {`${store.t('administeredPrefix')} ${vac.dateAdministered} · ${store.t('nextDuePrefix')} ${vac.nextDueDate}`}
+                    {`${store.t('administeredPrefix')} ${localizeDateLabel(store.lang, vac.dateAdministered)} · ${store.t('nextDuePrefix')} ${localizeDateLabel(store.lang, vac.nextDueDate)}`}
                   </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {`${vac.clinic} · ${vac.vet}${vac.batchNumber ? ` · ${store.t('batchPrefix')} ${vac.batchNumber}` : ''}`}
+                    {`${localizeDataText(store.lang, vac.clinic)} · ${localizeDataText(store.lang, vac.vet)}${vac.batchNumber ? ` · ${store.t('batchPrefix')} ${vac.batchNumber}` : ''}`}
                   </AppText>
                 </View>
               ))
@@ -532,12 +570,18 @@ export default function PetProfileScreen() {
                         {translateRecordType(store.lang, rec.type)}
                       </AppText>
                     </View>
-                    <AppText style={{ ...typography.support, color: colors.text.secondary }}>{rec.date}</AppText>
+                    <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+                      {localizeDateLabel(store.lang, rec.date)}
+                    </AppText>
                   </View>
-                  <AppText style={typography.cardTitle}>{rec.title}</AppText>
-                  <AppText style={{ ...typography.body, color: colors.text.secondary }}>{rec.summary}</AppText>
+                  <AppText style={typography.cardTitle}>
+                    {localizeDataText(store.lang, rec.title)}
+                  </AppText>
+                  <AppText style={{ ...typography.body, color: colors.text.secondary }}>
+                    {localizeDataText(store.lang, rec.summary)}
+                  </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {`${rec.clinic} · ${rec.vet}${rec.batchNumber ? ` · ${store.t('batchPrefix')} ${rec.batchNumber}` : ''}${rec.ocrConfidence ? ` · OCR ${rec.ocrConfidence}` : ''}`}
+                    {`${localizeDataText(store.lang, rec.clinic)} · ${localizeDataText(store.lang, rec.vet)}${rec.dosage ? ` · ${localizeDataText(store.lang, rec.dosage)}` : ''}${rec.batchNumber ? ` · ${store.t('batchPrefix')} ${rec.batchNumber}` : ''}${rec.ocrConfidence ? ` · OCR ${rec.ocrConfidence}` : ''}`}
                   </AppText>
                 </View>
               ))
@@ -552,7 +596,7 @@ export default function PetProfileScreen() {
                 kind="first-run"
                 icon="Calendar"
                 rtl={store.isRTL}
-                headline={store.t('noVisitsForPetTitle').replace('{name}', pet.name)}
+                headline={store.t('noVisitsForPetTitle').replace('{name}', localizeDataText(store.lang, pet.name))}
                 description={store.t('noVisitsForPetDesc')}
                 primaryLabel={store.t('bookClinicVisitBtn')}
                 onPrimaryPress={() => router.push(`/booking/new?petId=${encodeURIComponent(pet.id)}` as never)}
@@ -562,6 +606,7 @@ export default function PetProfileScreen() {
                 <AppointmentCard
                   key={apt.id}
                   appointment={apt}
+                  lang={store.lang}
                   onPrimaryAction={() => router.push(`/booking/${apt.id}` as never)}
                   onSecondaryAction={
                     apt.status === 'Upcoming' || apt.status === 'Confirmed'
@@ -583,9 +628,9 @@ export default function PetProfileScreen() {
           doubleDoseTarget
             ? store
                 .t('doseAlreadyLoggedMsg')
-                .replace('{title}', doubleDoseTarget.reminder.title)
-                .replace('{name}', doubleDoseTarget.previousCaregiver)
-                .replace('{time}', doubleDoseTarget.previousTime)
+                .replace('{title}', localizeDataText(store.lang, doubleDoseTarget.reminder.title))
+                .replace('{name}', localizeDataText(store.lang, doubleDoseTarget.previousCaregiver))
+                .replace('{time}', localizeDateLabel(store.lang, doubleDoseTarget.previousTime))
             : ''
         }
         confirmLabel={store.t('confirmSecondDoseBtn')}
@@ -650,13 +695,13 @@ export default function PetProfileScreen() {
         />
         <InputField
           label={store.t('recordClinicInputLabel')}
-          placeholder="PetCare Veterinary Clinic"
+          placeholder={localizeDataText(store.lang, 'PetCare Veterinary Clinic')}
           value={recClinic}
           onChangeText={setRecClinic}
         />
         <InputField
           label={store.t('recordVetInputLabel')}
-          placeholder="Dr. Ahmed Hassan"
+          placeholder={localizeDataText(store.lang, 'Dr. Ahmed Hassan')}
           value={recVet}
           onChangeText={setRecVet}
         />

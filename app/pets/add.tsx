@@ -16,6 +16,7 @@ import {
   CANONICAL_PETS,
 } from '@/data/canonical-dataset';
 import { validatePetForm } from '@/domain/validation';
+import { localizeDataText } from '@/i18n/data-localizer';
 import { translateGender, translatePetLabel, type Language } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -337,7 +338,7 @@ export default function AddEditPetScreen() {
                         color: active ? colors.brand.primary : colors.text.primary,
                       }}
                     >
-                      {item}
+                      {localizeDataText(store.lang, item)}
                     </AppText>
                   </Pressable>
                 );

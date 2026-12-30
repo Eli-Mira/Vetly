@@ -23,6 +23,7 @@ import {
   type PetProfile,
   type ToxicSafetyItem,
 } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
 import { translatePetLabel, translateStatus, type Language } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -34,30 +35,33 @@ interface DailyCareTask {
   icon: IconName;
 }
 
-const EGYPT_PROTOCOL_STANDARDS: Record<AnimalType, { name: string; cadence: string; cadenceAr: string }[]> = {
+const EGYPT_PROTOCOL_STANDARDS: Record<
+  AnimalType,
+  { name: string; nameAr: string; cadence: string; cadenceAr: string }[]
+> = {
   Dog: [
-    { name: 'DHPPi + L4', cadence: 'Annual booster', cadenceAr: 'جرعة سنوية' },
-    { name: 'Rabies', cadence: 'Annual mandatory', cadenceAr: 'سنوي إلزامي' },
-    { name: 'Parasites (Internal & Flea/Tick)', cadence: 'Monthly / Quarterly', cadenceAr: 'شهري / ربع سنوي' },
+    { name: 'DHPPi + L4', nameAr: 'تطعيم خماسي/ثماني DHPPi + L4', cadence: 'Annual booster', cadenceAr: 'جرعة سنوية' },
+    { name: 'Rabies', nameAr: 'السعار', cadence: 'Annual mandatory', cadenceAr: 'سنوي إلزامي' },
+    { name: 'Parasites (Internal & Flea/Tick)', nameAr: 'الطفيليات (الديدان والبراغيث/القراد)', cadence: 'Monthly / Quarterly', cadenceAr: 'شهري / ربع سنوي' },
   ],
   Cat: [
-    { name: 'FVRCP (Quad Cat)', cadence: 'Annual booster', cadenceAr: 'جرعة سنوية' },
-    { name: 'Rabies', cadence: 'Annual mandatory', cadenceAr: 'سنوي إلزامي' },
-    { name: 'Parasites (Internal & Flea/Tick)', cadence: 'Monthly / Quarterly', cadenceAr: 'شهري / ربع سنوي' },
+    { name: 'FVRCP (Quad Cat)', nameAr: 'رباعي القطط (FVRCP)', cadence: 'Annual booster', cadenceAr: 'جرعة سنوية' },
+    { name: 'Rabies', nameAr: 'السعار', cadence: 'Annual mandatory', cadenceAr: 'سنوي إلزامي' },
+    { name: 'Parasites (Internal & Flea/Tick)', nameAr: 'الطفيليات (الديدان والبراغيث/القراد)', cadence: 'Monthly / Quarterly', cadenceAr: 'شهري / ربع سنوي' },
   ],
   Bird: [
-    { name: 'Avian Wellness & Parasites', cadence: 'Every 6–12 months', cadenceAr: 'كل 6–12 شهراً' },
-    { name: 'Beak & Feather Check', cadence: 'Annual clinic exam', cadenceAr: 'فحص سنوي بالعيادة' },
+    { name: 'Avian Wellness & Parasites', nameAr: 'فحص الطيور والطفيليات', cadence: 'Every 6–12 months', cadenceAr: 'كل 6–12 شهراً' },
+    { name: 'Beak & Feather Check', nameAr: 'فحص المنقار والريش', cadence: 'Annual clinic exam', cadenceAr: 'فحص سنوي بالعيادة' },
   ],
   Rabbit: [
-    { name: 'RHDV & Parasite Shield', cadence: 'Annual / Quarterly', cadenceAr: 'سنوي / ربع سنوي' },
-    { name: 'Dental & GI Check', cadence: 'Every 6 months', cadenceAr: 'كل 6 أشهر' },
+    { name: 'RHDV & Parasite Shield', nameAr: 'وقاية RHDV والطفيليات', cadence: 'Annual / Quarterly', cadenceAr: 'سنوي / ربع سنوي' },
+    { name: 'Dental & GI Check', nameAr: 'فحص الأسنان والجهاز الهضمي', cadence: 'Every 6 months', cadenceAr: 'كل 6 أشهر' },
   ],
   Hamster: [
-    { name: 'Wellness & Parasite Check', cadence: 'Every 6 months', cadenceAr: 'كل 6 أشهر' },
+    { name: 'Wellness & Parasite Check', nameAr: 'فحص العافية والطفيليات', cadence: 'Every 6 months', cadenceAr: 'كل 6 أشهر' },
   ],
   Other: [
-    { name: 'Species Preventive Exam & Parasites', cadence: 'Annual clinic exam', cadenceAr: 'فحص سنوي بالعيادة' },
+    { name: 'Species Preventive Exam & Parasites', nameAr: 'فحص وقائي وطفيليات حسب النوع', cadence: 'Annual clinic exam', cadenceAr: 'فحص سنوي بالعيادة' },
   ],
 };
 
@@ -65,7 +69,7 @@ function buildDailyTasksForPet(pet: PetProfile, lang: Language, t: (k: string) =
   const isAr = lang === 'ar';
   const allergyNote =
     pet.allergies && pet.allergies !== 'None'
-      ? (isAr ? `تجنّب ${pet.allergies}` : `Avoid ${pet.allergies}`)
+      ? (isAr ? `تجنّب ${localizeDataText(lang, pet.allergies)}` : `Avoid ${pet.allergies}`)
       : (isAr ? 'مقنّنة حسب الوزن' : 'Portioned by weight');
   switch (pet.type) {
     case 'Cat':
@@ -144,11 +148,13 @@ export default function DailyCareScreen() {
       const textMatch =
         !q ||
         item.name.toLowerCase().includes(q) ||
+        localizeDataText(store.lang, item.name).toLowerCase().includes(q) ||
         item.note.toLowerCase().includes(q) ||
+        localizeDataText(store.lang, item.note).toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q);
       return catMatch && textMatch;
     });
-  }, [toxinQuery, toxinCategory]);
+  }, [toxinQuery, toxinCategory, store.lang]);
 
   const completedCount = pet
     ? tasks.filter((task) => completedMap[`${pet.id}:${task.id}`]).length
@@ -233,7 +239,7 @@ export default function DailyCareScreen() {
                     color: active ? colors.brand.primary : colors.text.primary,
                   }}
                 >
-                  {`${item.name} · ${translatePetLabel(store.lang, item.type)}`}
+                  {`${localizeDataText(store.lang, item.name)} · ${translatePetLabel(store.lang, item.type)}`}
                 </AppText>
               </Pressable>
             );
@@ -245,13 +251,13 @@ export default function DailyCareScreen() {
             <View style={styles.sectionHeader}>
               <View style={{ flex: 1 }}>
                 <AppText style={typography.section}>
-                  {store.t('dailyChecklistTitle').replace('{name}', pet.name)}
+                  {store.t('dailyChecklistTitle').replace('{name}', localizeDataText(store.lang, pet.name))}
                 </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
                   {store
                     .t('dailyChecklistSub')
                     .replace('{type}', translatePetLabel(store.lang, pet.type))
-                    .replace('{breed}', pet.breed)
+                    .replace('{breed}', localizeDataText(store.lang, pet.breed))
                     .replace('{done}', String(completedCount))
                     .replace('{total}', String(tasks.length))}
                 </AppText>
@@ -312,7 +318,7 @@ export default function DailyCareScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.section}>{store.t('weightTrendTitle')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {`${store.t('healthyTargetPrefix')} ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} kg`}
+                  {`${store.t('healthyTargetPrefix')} ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} ${store.lang === 'ar' ? 'كجم' : 'kg'}`}
                 </AppText>
               </View>
               <SecondaryButton label={store.t('logWeightBtn')} onPress={handleOpenWeightSheet} />
@@ -320,9 +326,12 @@ export default function DailyCareScreen() {
 
             <View style={styles.card}>
               <WeightChartSvg
-                entries={pet.weightHistory}
+                entries={pet.weightHistory.map((e) => ({
+                  ...e,
+                  date: localizeDateLabel(store.lang, e.date),
+                }))}
                 healthyRangeKg={pet.healthyRangeKg}
-                currentWeightLabel={pet.weight}
+                currentWeightLabel={localizeMetric(store.lang, pet.weight)}
                 width={310}
                 height={184}
               />
@@ -346,14 +355,16 @@ export default function DailyCareScreen() {
                     </View>
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <View style={styles.vacTitleRow}>
-                        <AppText style={{ ...typography.bodyMedium, flex: 1 }}>{vac.name}</AppText>
+                        <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
+                          {localizeDataText(store.lang, vac.name)}
+                        </AppText>
                         <StatusBadge lang={store.lang} label={vac.status} />
                       </View>
                       <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                        {`${store.t('lastPrefix')} ${vac.dateAdministered} · ${store.t('nextDuePrefix')} ${vac.nextDueDate}`}
+                        {`${store.t('lastPrefix')} ${localizeDateLabel(store.lang, vac.dateAdministered)} · ${store.t('nextDuePrefix')} ${localizeDateLabel(store.lang, vac.nextDueDate)}`}
                       </AppText>
                       <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                        {`${vac.clinic} · ${vac.vet}`}
+                        {`${localizeDataText(store.lang, vac.clinic)} · ${localizeDataText(store.lang, vac.vet)}`}
                       </AppText>
                     </View>
                   </View>
@@ -370,7 +381,7 @@ export default function DailyCareScreen() {
                   {protocolItems.map((item) => (
                     <View key={item.name} style={styles.protocolPill}>
                       <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }}>
-                        {`${item.name} · ${store.lang === 'ar' ? item.cadenceAr : item.cadence}`}
+                        {`${store.lang === 'ar' ? item.nameAr : item.name} · ${store.lang === 'ar' ? item.cadenceAr : item.cadence}`}
                       </AppText>
                     </View>
                   ))}
@@ -391,7 +402,7 @@ export default function DailyCareScreen() {
           <View style={{ flex: 1 }}>
             <AppText style={typography.section}>{store.t('isItSafeTitle')}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.t('isItSafeSub').replace('{name}', pet?.name ?? store.t('petSingular'))}
+              {store.t('isItSafeSub').replace('{name}', pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular'))}
             </AppText>
           </View>
         </View>
@@ -442,7 +453,9 @@ export default function DailyCareScreen() {
                 <View key={item.id}>
                   <View style={styles.toxinRow}>
                     <View style={styles.toxinHeader}>
-                      <AppText style={{ ...typography.bodyMedium, flex: 1 }}>{item.name}</AppText>
+                      <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
+                        {localizeDataText(store.lang, item.name)}
+                      </AppText>
                       <View style={[styles.safetyPill, { backgroundColor: badge.bg }]}>
                         <AppText style={{ ...typography.chip, color: badge.fg, fontWeight: '600' }}>
                           {translateStatus(store.lang, item.safety)}
@@ -453,7 +466,7 @@ export default function DailyCareScreen() {
                       {`${toxinCatLabel(item.category)} · ${store.t('affectsPrefix')} ${item.affected.map((a) => translatePetLabel(store.lang, a)).join(', ')}`}
                     </AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {item.note}
+                      {localizeDataText(store.lang, item.note)}
                     </AppText>
                   </View>
                   {idx < filteredToxins.length - 1 ? <Divider /> : null}
@@ -479,9 +492,11 @@ export default function DailyCareScreen() {
                 <Icon name="ShieldAlert" size={20} color={colors.status.error} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText style={typography.cardTitle}>{card.title}</AppText>
+                <AppText style={typography.cardTitle}>
+                  {localizeDataText(store.lang, card.title)}
+                </AppText>
                 <AppText style={{ ...typography.chip, color: colors.status.error, fontWeight: '600' }}>
-                  {`${card.urgency} · ${store.t('inPersonErRequired')}`}
+                  {`${store.lang === 'ar' && card.urgency === 'Urgent' ? 'طارئ' : card.urgency} · ${store.t('inPersonErRequired')}`}
                 </AppText>
               </View>
             </View>
@@ -492,7 +507,7 @@ export default function DailyCareScreen() {
                     {stepIndex + 1}.
                   </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary, flex: 1 }}>
-                    {step}
+                    {localizeDataText(store.lang, step)}
                   </AppText>
                 </View>
               ))}
@@ -510,7 +525,7 @@ export default function DailyCareScreen() {
       <BottomSheet
         visible={weightSheetOpen}
         onClose={() => setWeightSheetOpen(false)}
-        title={store.t('logWeightSheetTitle').replace('{name}', pet?.name ?? store.t('petSingular'))}
+        title={store.t('logWeightSheetTitle').replace('{name}', pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular'))}
         footer={
           <PrimaryButton label={store.t('saveWeightBtn')} leftIcon="Scale" onPress={handleSaveWeight} fullWidth />
         }
@@ -527,7 +542,9 @@ export default function DailyCareScreen() {
           }}
           errorText={weightError || undefined}
           helperText={
-            pet ? `${store.t('healthyTargetPrefix')} ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} kg` : undefined
+            pet
+              ? `${store.t('healthyTargetPrefix')} ${pet.healthyRangeKg[0]}–${pet.healthyRangeKg[1]} ${store.lang === 'ar' ? 'كجم' : 'kg'}`
+              : undefined
           }
         />
         <InputField

@@ -19,6 +19,7 @@ import {
   initialsFromName,
 } from '@/components';
 import { BOOKING_DATES, TIME_SLOTS } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -181,7 +182,10 @@ export default function AppointmentDetailsScreen() {
               {appointment.ref}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {tr(`Booked on ${appointment.createdAt}`, `تاريخ الحجز: ${appointment.createdAt}`)}
+              {tr(
+                `Booked on ${appointment.createdAt}`,
+                `تاريخ الحجز: ${localizeDateLabel(store.lang, appointment.createdAt)}`,
+              )}
             </AppText>
           </View>
           <StatusBadge label={appointment.status} lang={store.lang} />
@@ -201,7 +205,9 @@ export default function AppointmentDetailsScreen() {
                 size={56}
               />
               <View style={{ flex: 1, gap: spacing.xs }}>
-                <AppText style={typography.cardTitle}>{appointment.doctor}</AppText>
+                <AppText style={typography.cardTitle}>
+                  {localizeDataText(store.lang, appointment.doctor)}
+                </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
                   {translateSpecialty(store.lang, appointment.specialty)}
                 </AppText>
@@ -217,7 +223,7 @@ export default function AppointmentDetailsScreen() {
         <View style={styles.section}>
           <AppText style={typography.section}>{tr('Pet', 'الحيوان الأليف')}</AppText>
           {pet ? (
-            <PetCard pet={pet} onPress={() => router.push(`/pets/${pet.id}`)} />
+            <PetCard pet={pet} lang={store.lang} onPress={() => router.push(`/pets/${pet.id}`)} />
           ) : (
             <View style={styles.card}>
               <View style={styles.infoRow}>
@@ -233,7 +239,8 @@ export default function AppointmentDetailsScreen() {
                   color={colors.brand.primary}
                 />
                 <AppText style={typography.cardTitle}>
-                  {appointment.pet} · {translatePetLabel(store.lang, appointment.animalType)}
+                  {localizeDataText(store.lang, appointment.pet)} ·{' '}
+                  {translatePetLabel(store.lang, appointment.animalType)}
                 </AppText>
               </View>
             </View>
@@ -252,7 +259,8 @@ export default function AppointmentDetailsScreen() {
                   {tr('Date & Time', 'التاريخ والوقت')}
                 </AppText>
                 <AppText style={typography.bodyMedium}>
-                  {appointment.date} · {appointment.time}
+                  {localizeDateLabel(store.lang, appointment.date)} ·{' '}
+                  {localizeDateLabel(store.lang, appointment.time)}
                 </AppText>
               </View>
             </View>
@@ -263,9 +271,11 @@ export default function AppointmentDetailsScreen() {
                 <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
                   {tr('Clinic', 'العيادة')}
                 </AppText>
-                <AppText style={typography.bodyMedium}>{appointment.clinic}</AppText>
+                <AppText style={typography.bodyMedium}>
+                  {localizeDataText(store.lang, appointment.clinic)}
+                </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {clinic?.address ?? appointment.location}
+                  {localizeDataText(store.lang, clinic?.address ?? appointment.location)}
                 </AppText>
               </View>
             </View>
@@ -291,7 +301,9 @@ export default function AppointmentDetailsScreen() {
                   <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
                     {index + 1}.
                   </AppText>
-                  <AppText style={{ ...typography.support, flex: 1 }}>{q}</AppText>
+                  <AppText style={{ ...typography.support, flex: 1 }}>
+                    {localizeDataText(store.lang, q)}
+                  </AppText>
                 </View>
               ))}
             </View>
@@ -335,7 +347,7 @@ export default function AppointmentDetailsScreen() {
         <AppText style={{ ...typography.body, color: colors.text.secondary }}>
           {tr(
             `Choose a new clinic date and time for ${appointment.pet} with ${appointment.doctor}.`,
-            `اختر تاريخاً ووقتاً جديداً في العيادة لـ ${appointment.pet} مع ${appointment.doctor}.`,
+            `اختر تاريخاً ووقتاً جديداً في العيادة لـ ${localizeDataText(store.lang, appointment.pet)} مع ${localizeDataText(store.lang, appointment.doctor)}.`,
           )}
         </AppText>
 
@@ -360,13 +372,13 @@ export default function AppointmentDetailsScreen() {
                 ]}
               >
                 <AppText style={{ ...typography.chip, color: active ? colors.brand.primary : colors.text.secondary }}>
-                  {d.day}
+                  {localizeDateLabel(store.lang, d.day)}
                 </AppText>
                 <AppText style={{ ...typography.cardTitle, color: active ? colors.brand.primary : colors.text.primary }}>
                   {d.num}
                 </AppText>
                 <AppText style={{ ...typography.chip, color: active ? colors.brand.primary : colors.text.secondary }}>
-                  {d.month}
+                  {localizeDateLabel(store.lang, d.month)}
                 </AppText>
               </Pressable>
             );
@@ -399,7 +411,7 @@ export default function AppointmentDetailsScreen() {
                         color: active ? colors.brand.primary : colors.text.primary,
                       }}
                     >
-                      {slot.time}
+                      {localizeDateLabel(store.lang, slot.time)}
                     </AppText>
                   </Pressable>
                 );
@@ -417,10 +429,12 @@ export default function AppointmentDetailsScreen() {
         summary={
           <View style={styles.modalSummary}>
             <AppText style={typography.bodyMedium}>
-              {appointment.ref} · {appointment.doctor}
+              {appointment.ref} · {localizeDataText(store.lang, appointment.doctor)}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {appointment.pet} · {appointment.date} · {appointment.time}
+              {localizeDataText(store.lang, appointment.pet)} ·{' '}
+              {localizeDateLabel(store.lang, appointment.date)} ·{' '}
+              {localizeDateLabel(store.lang, appointment.time)}
             </AppText>
           </View>
         }
