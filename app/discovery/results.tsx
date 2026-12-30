@@ -12,7 +12,13 @@ import {
   ScreenShell,
   SecondaryButton,
 } from '@/components';
-import { PET_CATEGORIES, SPECIALTIES, type AnimalType } from '@/data/canonical-dataset';
+import {
+  CANONICAL_LAB_PANELS,
+  CANONICAL_PHARMACY_ITEMS,
+  PET_CATEGORIES,
+  SPECIALTIES,
+  type AnimalType,
+} from '@/data/canonical-dataset';
 import {
   countActiveFilters,
   filterDoctors,
@@ -20,6 +26,7 @@ import {
   type DiscoveryFilters,
   type SortOption,
 } from '@/domain/discovery';
+import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
 import {
   translateGender,
   translatePetLabel,
@@ -27,7 +34,7 @@ import {
   translateStatus,
 } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const AVAILABILITY_AR: Record<string, string> = {
   Today: 'اليوم',
@@ -48,28 +55,52 @@ export default function ResultsScreen() {
 
   const params = useLocalSearchParams<{
     query?: string;
+    service?: string;
     specialty?: string;
     animalType?: string;
     view?: string;
     openFilters?: string;
   }>();
-  const [filters, setFilters] = useState<DiscoveryFilters>(() => ({
-    query: typeof params.query === 'string' ? params.query : undefined,
-    specialty: typeof params.specialty === 'string' ? params.specialty : undefined,
-    animalType: typeof params.animalType === 'string' ? (params.animalType as AnimalType) : undefined,
-  }));
+  const [filters, setFilters] = useState<DiscoveryFilters>(() => {
+    const initialQuery =
+      typeof params.query === 'string'
+        ? params.query
+        : params.service === 'pharmacy'
+          ? 'Pharmacy'
+          : params.service === 'labs'
+            ? 'Lab'
+            : undefined;
+    return {
+      query: initialQuery,
+      specialty: typeof params.specialty === 'string' ? params.specialty : undefined,
+      animalType: typeof params.animalType === 'string' ? (params.animalType as AnimalType) : undefined,
+    };
+  });
   const [sort, setSort] = useState<SortOption>('recommended');
   const [viewMode, setViewMode] = useState<'list' | 'map'>(params.view === 'map' ? 'map' : 'list');
   const [filtersOpen, setFiltersOpen] = useState(params.openFilters === '1');
   const [sortOpen, setSortOpen] = useState(false);
+
+  const isPharmacyQuery = /\bpharmacy\b|صيدلية/i.test(filters.query ?? '');
+  const isLabQuery = /\blab(s)?\b|معمل|معامل|تحاليل/i.test(filters.query ?? '');
+  const isVisitQuery = /\bvisit\b|زيارة/i.test(filters.query ?? '');
 
   const results = useMemo(
     () => sortDoctors(filterDoctors(store.doctors, store.clinics, filters), sort),
     [store.doctors, store.clinics, filters, sort],
   );
   const activeCount = countActiveFilters(filters);
+  const localizedQueryLabel = filters.query
+    ? isPharmacyQuery
+      ? store.t('pharmacyCatalogTitle')
+      : isLabQuery
+        ? store.t('labsCatalogTitle')
+        : isVisitQuery
+          ? store.t('doctorVisitCatalogTitle')
+          : localizeDataText(store.lang, filters.query)
+    : undefined;
   const title =
-    filters.query ||
+    localizedQueryLabel ||
     (filters.specialty ? translateSpecialty(store.lang, filters.specialty) : undefined) ||
     (filters.animalType
       ? tr(
@@ -77,6 +108,11 @@ export default function ResultsScreen() {
           `رعاية ${translatePetLabel(store.lang, filters.animalType)}`,
         )
       : store.t('discoveryResultsTitle'));
+
+  const bookingRouteForClinic = (clinicId: string) => {
+    const clinicDoctor = store.doctors.find((d) => d.clinicId === clinicId);
+    return clinicDoctor ? `/booking/new?doctorId=${encodeURIComponent(clinicDoctor.id)}` : '/booking/new';
+  };
 
   const resetFilters = () => setFilters({});
   const removeFilter = (keys: (keyof DiscoveryFilters)[]) =>
@@ -87,7 +123,9 @@ export default function ResultsScreen() {
     });
 
   const activeChips: { label: string; keys: (keyof DiscoveryFilters)[] }[] = [];
-  if (filters.query) activeChips.push({ label: `"${filters.query}"`, keys: ['query'] });
+  if (filters.query && localizedQueryLabel) {
+    activeChips.push({ label: `"${localizedQueryLabel}"`, keys: ['query'] });
+  }
   if (filters.specialty) {
     activeChips.push({
       label: translateSpecialty(store.lang, filters.specialty),
@@ -192,8 +230,18 @@ export default function ResultsScreen() {
       </View>
 
       <View style={styles.summaryRow}>
-        <AppText style={typography.supportMedium}>
-          {tr(`${results.length} veterinarians found`, `تم العثور على ${results.length} طبيب بيطري`)}
+        <AppText style={[typography.supportMedium, { flex: 1 }]} numberOfLines={1}>
+          {isPharmacyQuery
+            ? tr(
+                `${CANONICAL_PHARMACY_ITEMS.length} pharmacy items · ${results.length} vets`,
+                `${CANONICAL_PHARMACY_ITEMS.length} مستلزمات صيدلية · ${results.length} أطباء`,
+              )
+            : isLabQuery
+              ? tr(
+                  `${CANONICAL_LAB_PANELS.length} lab panels · ${results.length} vets`,
+                  `${CANONICAL_LAB_PANELS.length} باقات تحاليل · ${results.length} أطباء`,
+                )
+              : tr(`${results.length} veterinarians found`, `تم العثور على ${results.length} طبيب بيطري`)}
         </AppText>
         <View style={styles.toggle}>
           <Pressable
@@ -253,6 +301,7 @@ export default function ResultsScreen() {
         <ScrollView contentContainerStyle={styles.results}>
           <MobileMapPreview
             clinics={store.clinics}
+            lang={store.lang}
             height={300}
             onSelectClinic={(clinic) => router.push(`/discovery/clinic/${clinic.id}`)}
           />
@@ -265,17 +314,161 @@ export default function ResultsScreen() {
             >
               <Icon name="Building2" size={20} color={colors.brand.primary} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>{clinic.name}</AppText>
+                <AppText style={typography.bodyMedium}>
+                  {localizeDataText(store.lang, clinic.name)}
+                </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {clinic.location} · {clinic.distance} · {translateStatus(store.lang, clinic.status)}
+                  {localizeDataText(store.lang, clinic.location)} · {localizeMetric(store.lang, clinic.distance)} · {translateStatus(store.lang, clinic.status)}
                 </AppText>
               </View>
               <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
             </Pressable>
           ))}
         </ScrollView>
-      ) : results.length ? (
+      ) : isPharmacyQuery || isLabQuery || results.length ? (
         <ScrollView contentContainerStyle={styles.results}>
+          {isPharmacyQuery ? (
+            <View style={styles.catalogSection}>
+              <View style={styles.catalogHeader}>
+                <Icon name="Pill" size={20} color={colors.brand.primary} />
+                <AppText style={{ ...typography.section, flex: 1 }}>
+                  {store.t('pharmacyCatalogTitle')}
+                </AppText>
+                <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                  {CANONICAL_PHARMACY_ITEMS.length}
+                </AppText>
+              </View>
+              {CANONICAL_PHARMACY_ITEMS.map((item) => (
+                <View key={item.id} style={styles.catalogCard}>
+                  <View style={styles.catalogTopRow}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <AppText style={typography.cardTitle} numberOfLines={2}>
+                        {localizeDataText(store.lang, item.name)}
+                      </AppText>
+                      <AppText style={{ ...typography.chip, color: colors.text.secondary }} numberOfLines={1}>
+                        {localizeDataText(store.lang, item.category)} · {localizeDataText(store.lang, item.packSize)}
+                      </AppText>
+                    </View>
+                    <View
+                      style={[
+                        styles.catalogBadge,
+                        {
+                          backgroundColor: item.requiresRx
+                            ? colors.status.warningBg
+                            : colors.status.successBg,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        style={{
+                          ...typography.chip,
+                          fontWeight: '600',
+                          color: item.requiresRx ? colors.status.warning : colors.status.success,
+                        }}
+                      >
+                        {item.requiresRx ? store.t('rxRequiredBadge') : store.t('inStockBadge')}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <AppText style={{ ...typography.support, color: colors.text.body }}>
+                    {localizeDataText(store.lang, item.description)}
+                  </AppText>
+
+                  <View style={styles.catalogMetaRow}>
+                    <Icon name="Building2" size={15} color={colors.text.secondary} />
+                    <AppText style={{ ...typography.chip, color: colors.text.secondary, flex: 1 }} numberOfLines={1}>
+                      {localizeDataText(store.lang, item.clinic)}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.catalogFooter}>
+                    <AppText style={{ ...typography.cardTitle, color: colors.brand.primary }}>
+                      {item.price}
+                    </AppText>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${tr('Order via Clinic', 'طلب عبر العيادة')} — ${localizeDataText(store.lang, item.name)}`}
+                      onPress={() => router.push(bookingRouteForClinic(item.clinicId) as never)}
+                      style={styles.catalogCta}
+                    >
+                      <AppText style={{ ...typography.supportMedium, color: colors.text.inverse, fontWeight: '600' }}>
+                        {tr('Order via Clinic', 'طلب عبر العيادة')}
+                      </AppText>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {isLabQuery ? (
+            <View style={styles.catalogSection}>
+              <View style={styles.catalogHeader}>
+                <Icon name="Activity" size={20} color={colors.brand.primary} />
+                <AppText style={{ ...typography.section, flex: 1 }}>
+                  {store.t('labsCatalogTitle')}
+                </AppText>
+                <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                  {CANONICAL_LAB_PANELS.length}
+                </AppText>
+              </View>
+              {CANONICAL_LAB_PANELS.map((panel) => (
+                <View key={panel.id} style={styles.catalogCard}>
+                  <View style={styles.catalogTopRow}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <AppText style={typography.cardTitle} numberOfLines={2}>
+                        {localizeDataText(store.lang, panel.name)}
+                      </AppText>
+                      <AppText style={{ ...typography.chip, color: colors.text.secondary }} numberOfLines={1}>
+                        {localizeDataText(store.lang, panel.category)}
+                      </AppText>
+                    </View>
+                    <View style={[styles.catalogBadge, { backgroundColor: colors.brand.lavenderSoft }]}>
+                      <Icon name="Clock" size={12} color={colors.brand.primary} />
+                      <AppText style={{ ...typography.chip, fontWeight: '600', color: colors.brand.primary }}>
+                        {localizeDataText(store.lang, panel.turnaround)}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <AppText style={{ ...typography.support, color: colors.text.body }}>
+                    {localizeDataText(store.lang, panel.description)}
+                  </AppText>
+
+                  <View style={styles.catalogMetaRow}>
+                    <Icon name="Building2" size={15} color={colors.text.secondary} />
+                    <AppText style={{ ...typography.chip, color: colors.text.secondary, flex: 1 }} numberOfLines={1}>
+                      {localizeDataText(store.lang, panel.clinic)}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.catalogFooter}>
+                    <AppText style={{ ...typography.cardTitle, color: colors.brand.primary }}>
+                      {panel.price}
+                    </AppText>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${store.t('bookLabBtn')} — ${localizeDataText(store.lang, panel.name)}`}
+                      onPress={() => router.push(bookingRouteForClinic(panel.clinicId) as never)}
+                      style={styles.catalogCta}
+                    >
+                      <AppText style={{ ...typography.supportMedium, color: colors.text.inverse, fontWeight: '600' }}>
+                        {store.t('bookLabBtn')}
+                      </AppText>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {(isPharmacyQuery || isLabQuery) && results.length ? (
+            <AppText style={typography.section}>
+              {tr('Related Veterinarians', 'الأطباء البيطريون المختصون')}
+            </AppText>
+          ) : null}
+
           {results.map((doctor) => (
             <DoctorCard
               key={doctor.id}
@@ -416,7 +609,7 @@ export default function ResultsScreen() {
         <FilterGroup
           title={tr('Distance (km)', 'المسافة (كم)')}
           options={['5 km', '10 km', '20 km', 'Any']}
-          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : isAr ? opt.replace('km', 'كم') : opt)}
+          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : localizeMetric(store.lang, opt))}
           selected={filters.maxDistanceKm ? `${filters.maxDistanceKm} km` : undefined}
           onSelect={(value) =>
             setFilters((f) => ({
@@ -428,7 +621,7 @@ export default function ResultsScreen() {
         <FilterGroup
           title={tr('Min Experience', 'الحد الأدنى للخبرة')}
           options={['5 yrs', '8 yrs', '10 yrs', 'Any']}
-          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : isAr ? opt.replace('yrs', 'سنوات') : opt)}
+          formatLabel={(opt) => (opt === 'Any' ? tr('Any', 'الكل') : localizeMetric(store.lang, opt))}
           selected={filters.minExperience ? `${filters.minExperience} yrs` : undefined}
           onSelect={(value) =>
             setFilters((f) => ({
@@ -559,6 +752,51 @@ const styles = StyleSheet.create({
   },
   chipClose: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   results: { gap: spacing.md, padding: spacing.lg, paddingBottom: spacing.xxxl },
+  catalogSection: { gap: spacing.md },
+  catalogHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  catalogCard: {
+    backgroundColor: colors.surface.card,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    borderRadius: radii.card,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  catalogTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  catalogBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  catalogMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  catalogFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingTop: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border.subtle,
+  },
+  catalogCta: {
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.brand.primary,
+    borderRadius: radii.input,
+    paddingHorizontal: spacing.md,
+  },
   mapClinicRow: {
     minHeight: 68,
     flexDirection: 'row',

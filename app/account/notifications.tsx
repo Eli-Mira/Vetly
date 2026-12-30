@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText, EmptyErrorState, Icon, type IconName, ScreenShell } from '@/components';
 import type { AppNotification } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -131,15 +132,15 @@ export default function NotificationsScreen() {
                         <View style={{ flex: 1, gap: spacing.xs }}>
                           <View style={styles.titleRow}>
                             <AppText style={{ ...typography.cardTitle, flex: 1 }}>
-                              {item.title}
+                              {localizeDataText(store.lang, item.title)}
                             </AppText>
                             {!item.read ? <View style={styles.unreadDot} /> : null}
                           </View>
                           <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                            {item.description}
+                            {localizeDataText(store.lang, item.description)}
                           </AppText>
                           <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                            {item.time}
+                            {localizeDateLabel(store.lang, item.time)}
                           </AppText>
                         </View>
                       </Pressable>

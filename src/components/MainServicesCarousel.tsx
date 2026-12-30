@@ -75,7 +75,6 @@ export function MainServicesCarousel({
             accessibilityRole="button"
             accessibilityLabel={`${title}, ${subtitle}`}
             accessibilityState={{ selected: active }}
-            haptic
             scaleTo={0.96}
             onPress={() => onSelect(service.id)}
             style={[

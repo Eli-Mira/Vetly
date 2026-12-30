@@ -54,12 +54,11 @@ export default function MyPetsDashboardScreen() {
             containerStyle={styles.addPetWrap}
             style={styles.addPetPill}
             scaleTo={0.96}
-            haptic
           >
-            <Icon name="Plus" size={16} color="#FFFFFF" />
+            <Icon name="Plus" size={16} color={colors.brand.primary} />
             <AppText
               numberOfLines={1}
-              style={{ ...typography.supportMedium, color: '#FFFFFF', fontWeight: '700' }}
+              style={{ ...typography.supportMedium, color: colors.brand.primary, fontWeight: '700' }}
             >
               {store.t('addPet')}
             </AppText>
@@ -171,7 +170,9 @@ const styles = StyleSheet.create({
   addPetPill: {
     minHeight: 44,
     borderRadius: radii.full,
-    backgroundColor: colors.brand.primary,
+    backgroundColor: colors.brand.lavenderSoft,
+    borderWidth: 1,
+    borderColor: colors.brand.lavender,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',

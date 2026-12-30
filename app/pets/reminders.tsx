@@ -10,6 +10,7 @@ import {
   StatusBadge,
 } from '@/components';
 import { CareReminder } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { translateReminderCategory } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -147,7 +148,7 @@ export default function RemindersHubScreen() {
           <View style={styles.undoToast}>
             <Icon name="CheckCircle2" size={18} color={colors.status.success} />
             <AppText style={{ ...typography.supportMedium, color: colors.text.inverse, flex: 1 }}>
-              {`${store.t('loggedToastPrefix')} ${undoState.title}`}
+              {`${store.t('loggedToastPrefix')} ${localizeDataText(store.lang, undoState.title)}`}
             </AppText>
             <Pressable
               accessibilityRole="button"
@@ -201,7 +202,7 @@ export default function RemindersHubScreen() {
                     color: active ? colors.brand.primary : colors.text.primary,
                   }}
                 >
-                  {pet.name}
+                  {localizeDataText(store.lang, pet.name)}
                 </AppText>
               </Pressable>
             );
@@ -250,13 +251,15 @@ export default function RemindersHubScreen() {
                       <View key={rem.id} style={styles.reminderCard}>
                         <View style={styles.cardTop}>
                           <View style={{ flex: 1, gap: 4 }}>
-                            <AppText style={typography.cardTitle}>{rem.title}</AppText>
+                            <AppText style={typography.cardTitle}>
+                              {localizeDataText(store.lang, rem.title)}
+                            </AppText>
                             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                              {`${pet?.name ?? store.t('petSingular')} · ${rem.dose ?? translateReminderCategory(store.lang, rem.category)}`}
+                              {`${pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular')} · ${rem.dose ? localizeDataText(store.lang, rem.dose) : translateReminderCategory(store.lang, rem.category)}`}
                             </AppText>
                             <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                              {rem.time ? `${rem.time} · ` : ''}
-                              {rem.dueDate ? `${store.t('duePrefix')} ${rem.dueDate} · ` : ''}
+                              {rem.time ? `${localizeDateLabel(store.lang, rem.time)} · ` : ''}
+                              {rem.dueDate ? `${store.t('duePrefix')} ${localizeDateLabel(store.lang, rem.dueDate)} · ` : ''}
                               {scheduleLabel(rem.schedule)}
                             </AppText>
                           </View>
@@ -276,7 +279,7 @@ export default function RemindersHubScreen() {
                                 flex: 1,
                               }}
                             >
-                              {`${store.t('alreadyGiven')} ${rem.loggedBy} · ${rem.loggedAt}`}
+                              {`${store.t('alreadyGiven')} ${localizeDataText(store.lang, rem.loggedBy)} · ${localizeDateLabel(store.lang, rem.loggedAt ?? '')}`}
                             </AppText>
                           </View>
                         ) : isSkipped ? (
@@ -358,8 +361,8 @@ export default function RemindersHubScreen() {
           doubleDoseGuard
             ? store
                 .t('doubleDoseGuardMsg')
-                .replace('{name}', doubleDoseGuard.previousCaregiver)
-                .replace('{time}', doubleDoseGuard.previousTime)
+                .replace('{name}', localizeDataText(store.lang, doubleDoseGuard.previousCaregiver))
+                .replace('{time}', localizeDateLabel(store.lang, doubleDoseGuard.previousTime))
             : ''
         }
         confirmLabel={store.t('logSecondDoseBtn')}

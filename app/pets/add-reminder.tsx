@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AppText, Icon, InputField, PrimaryButton, ScreenShell, type IconName } from '@/components';
 import { CareReminder, ReminderCategory } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { translateReminderCategory } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -185,7 +186,7 @@ export default function AddReminderScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {pet.name}
+                    {localizeDataText(store.lang, pet.name)}
                   </AppText>
                 </Pressable>
               );
@@ -244,7 +245,7 @@ export default function AddReminderScreen() {
         <View style={styles.section}>
           <InputField
             label={store.t('exactTimeLabel')}
-            placeholder="08:00 AM"
+            placeholder={localizeDateLabel(store.lang, '08:00 AM')}
             value={exactTime}
             onChangeText={setExactTime}
             leadingIcon="Clock"
@@ -267,7 +268,7 @@ export default function AddReminderScreen() {
                       fontWeight: '600',
                     }}
                   >
-                    {preset}
+                    {localizeDateLabel(store.lang, preset)}
                   </AppText>
                 </Pressable>
               );

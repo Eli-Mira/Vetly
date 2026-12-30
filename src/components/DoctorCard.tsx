@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Doctor } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
 import { t, translateSpecialty, type Language } from '@/i18n/translations';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { PrimaryButton, SecondaryButton } from './Buttons';
@@ -31,15 +32,19 @@ export function DoctorCard({
         <Avatar uri={doctor.avatarUrl} initials={initialsFromName(doctor.name)} size={64} />
         <View style={styles.identity}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
-            {doctor.name}
+            {localizeDataText(lang, doctor.name)}
           </AppText>
           {doctor.syndicateVerified ? <StatusBadge label="Syndicate Verified" lang={lang} /> : null}
           <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-            {translateSpecialty(lang, doctor.specialty)} · {doctor.exp} {t(lang, 'experienceSuffix')}
+            {translateSpecialty(lang, doctor.specialty)} · {localizeMetric(lang, doctor.exp)} {t(lang, 'experienceSuffix')}
           </AppText>
         </View>
         {onToggleFavorite ? (
-          <AnimatedHeartButton active={favorite} onPress={onToggleFavorite} />
+          <AnimatedHeartButton
+            active={favorite}
+            onPress={onToggleFavorite}
+            accessibilityLabel={favorite ? t(lang, 'favoriteRemoveLabel') : t(lang, 'favoriteAddLabel')}
+          />
         ) : null}
       </View>
 
@@ -54,11 +59,11 @@ export function DoctorCard({
       <View style={styles.detail}>
         <Icon name="Building2" size={17} color={colors.text.secondary} />
         <AppText style={{ ...typography.support, flex: 1 }} numberOfLines={1}>
-          {doctor.clinic}
+          {localizeDataText(lang, doctor.clinic)}
         </AppText>
         <Icon name="MapPin" size={16} color={colors.text.secondary} />
         <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-          {doctor.distance}
+          {localizeMetric(lang, doctor.distance)}
         </AppText>
       </View>
 
@@ -71,7 +76,7 @@ export function DoctorCard({
           {t(lang, 'nextAvailable')}
         </AppText>
         <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
-          {doctor.nextSlot}
+          {localizeDateLabel(lang, doctor.nextSlot)}
         </AppText>
       </View>
 

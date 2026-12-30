@@ -14,6 +14,8 @@ import {
   SecondaryButton,
 } from '@/components';
 import { VetTransferPack } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
+import { translateStatus } from '@/i18n/translations';
 import {
   generateOpaqueToken,
   hashTransferPin,
@@ -211,7 +213,7 @@ export default function VetTransferScreen() {
                       color: active ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {`${pet.name} (${pet.breed})`}
+                    {`${localizeDataText(store.lang, pet.name)} (${localizeDataText(store.lang, pet.breed)})`}
                   </AppText>
                 </Pressable>
               );
@@ -327,7 +329,9 @@ export default function VetTransferScreen() {
 
         <View style={styles.qrCard}>
           <AppText style={typography.cardTitle}>
-            {store.t('liveHandoffQrTitle').replace('{name}', selectedPet?.name ?? store.t('petSingular'))}
+            {store
+              .t('liveHandoffQrTitle')
+              .replace('{name}', selectedPet ? localizeDataText(store.lang, selectedPet.name) : store.t('petSingular'))}
           </AppText>
           <QrCodeSvg
             value={activePack.shareUrl}
@@ -374,13 +378,13 @@ export default function VetTransferScreen() {
                 <View style={styles.linkHeader}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText style={typography.supportMedium}>
-                      {`${pet?.name ?? store.t('petSingular')} · ${expiryLabel(pack.expiresIn)}`}
+                      {`${pet ? localizeDataText(store.lang, pet.name) : store.t('petSingular')} · ${expiryLabel(pack.expiresIn)}`}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.brand.primary }} numberOfLines={1}>
                       {pack.shareUrl}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                      {`${pack.includedSections.length} ${store.t('sectionsSuffix')} · ${store.t('createdPrefix')} ${pack.createdAt}${pack.pinProtected ? ` · ${store.t('pinLockedShort')}` : ''}`}
+                      {`${pack.includedSections.length} ${store.t('sectionsSuffix')} · ${store.t('createdPrefix')} ${localizeDateLabel(store.lang, pack.createdAt)}${pack.pinProtected ? ` · ${store.t('pinLockedShort')}` : ''}`}
                     </AppText>
                   </View>
                   <View
@@ -446,10 +450,15 @@ export default function VetTransferScreen() {
 
         <View style={styles.pdfBlock}>
           <AppText style={typography.supportMedium}>
-            Patient / الحيوان: {selectedPet?.name} · {selectedPet?.breed} ({selectedPet?.weight})
+            Patient / الحيوان: {selectedPet ? localizeDataText(store.lang, selectedPet.name) : ''} ·{' '}
+            {selectedPet ? localizeDataText(store.lang, selectedPet.breed) : ''} (
+            {selectedPet ? localizeMetric(store.lang, selectedPet.weight) : ''})
           </AppText>
           <AppText style={{ ...typography.support, color: colors.status.error }}>
-            Allergies / الحساسية: {selectedPet?.allergies || store.t('noneLabel')}
+            Allergies / الحساسية:{' '}
+            {selectedPet?.allergies
+              ? localizeDataText(store.lang, selectedPet.allergies)
+              : store.t('noneLabel')}
           </AppText>
         </View>
 
@@ -461,7 +470,7 @@ export default function VetTransferScreen() {
             {petMeds.length ? (
               petMeds.map((med) => (
                 <AppText key={med.id} style={{ ...typography.support, color: colors.text.secondary }}>
-                  {`• ${med.title} (${med.dose ?? med.schedule})`}
+                  {`• ${localizeDataText(store.lang, med.title)} (${med.dose ? localizeDataText(store.lang, med.dose) : med.schedule})`}
                 </AppText>
               ))
             ) : (
@@ -479,7 +488,7 @@ export default function VetTransferScreen() {
             </AppText>
             {petVaccines.map((vac) => (
               <AppText key={vac.id} style={{ ...typography.support, color: colors.text.secondary }}>
-                {`• ${vac.name} (${vac.dateAdministered}) — ${vac.status}`}
+                {`• ${localizeDataText(store.lang, vac.name)} (${localizeDateLabel(store.lang, vac.dateAdministered)}) — ${translateStatus(store.lang, vac.status)}`}
               </AppText>
             ))}
           </View>
@@ -492,7 +501,7 @@ export default function VetTransferScreen() {
             </AppText>
             {petRecords.map((rec) => (
               <AppText key={rec.id} style={{ ...typography.support, color: colors.text.secondary }}>
-                {`• ${rec.title} · ${rec.clinic} (${rec.date})`}
+                {`• ${localizeDataText(store.lang, rec.title)} · ${localizeDataText(store.lang, rec.clinic)} (${localizeDateLabel(store.lang, rec.date)})`}
               </AppText>
             ))}
           </View>
@@ -504,7 +513,9 @@ export default function VetTransferScreen() {
               Weight Trend · منحنى الوزن
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {selectedPet.weightHistory.map((w) => `${w.date}: ${w.kg} kg`).join(' · ')}
+              {selectedPet.weightHistory
+                .map((w) => `${localizeDateLabel(store.lang, w.date)}: ${localizeMetric(store.lang, `${w.kg} kg`)}`)
+                .join(' · ')}
             </AppText>
           </View>
         ) : null}

@@ -13,6 +13,8 @@ import {
   SecondaryButton,
   initialsFromName,
 } from '@/components';
+import { localizeDataText } from '@/i18n/data-localizer';
+import { translateLocation } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -30,7 +32,12 @@ export default function UserProfileScreen() {
   const unreadCount = store.notifications.filter((n) => !n.read).length;
 
   const sectionA: ProfileRow[] = [
-    { label: store.t('tabPets'), icon: 'PawPrint', route: '/(tabs)/pets', meta: `${store.pets.length}` },
+    {
+      label: store.t('tabPets'),
+      icon: 'PawPrint',
+      route: '/(tabs)/pets',
+      meta: `${store.pets.length} ${store.pets.length === 1 ? store.t('petSingular') : store.t('petPlural')}`,
+    },
     { label: store.t('familyAndGuestPass'), icon: 'Users', route: '/pets/caregivers' },
     { label: store.t('savedFavorites'), icon: 'Heart', route: '/discovery/favorites' },
     { label: store.t('savedAddresses'), icon: 'MapPin', route: '/account/addresses' },
@@ -127,14 +134,16 @@ export default function UserProfileScreen() {
             size={64}
           />
           <View style={{ flex: 1, gap: spacing.xs }}>
-            <AppText style={typography.cardTitle}>{store.user.fullName}</AppText>
+            <AppText style={typography.cardTitle}>
+              {localizeDataText(store.lang, store.user.fullName)}
+            </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
               {store.user.phone} · {store.user.email}
             </AppText>
             <View style={styles.metaRow}>
               <Icon name="MapPin" size={14} color={colors.brand.primary} />
               <AppText style={{ ...typography.chip, color: colors.brand.primary }}>
-                {store.user.location}
+                {translateLocation(store.lang, store.user.location)}
               </AppText>
             </View>
           </View>

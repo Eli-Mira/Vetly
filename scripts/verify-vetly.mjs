@@ -136,7 +136,11 @@ for (const file of allFiles) {
   if (EMOJI_RE.test(content)) {
     errors.push(`Raw emoji found in ${rel} (use lucide-react-native icons only)`);
   }
-  if (NON_EGP_PRICE_RE.test(content)) {
+  const contentWithoutReplaceBackrefs = content.replace(
+    /\.replace\([^;\n]+,\s*['"`][^'"`\n]*\$\d[^'"`\n]*['"`]\)/g,
+    '',
+  );
+  if (NON_EGP_PRICE_RE.test(contentWithoutReplaceBackrefs)) {
     errors.push(`Non-EGP currency pattern found in ${rel} (strictly EGP only)`);
   }
   if (
@@ -243,6 +247,27 @@ if (enBlockMatch && arBlockMatch) {
   }
 }
 
+// 11. 0 Red Favorite Hearts across src/components/ and app/
+const ICON_TAG_RE = /<Icon\b[\s\S]*?\/>/g;
+const RED_HEART_COLOR_RE = /(?:colors\.status\.error|#EF4444|#FF5A5F|\bCORAL\b)/i;
+for (const file of uiFiles) {
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  const content = fs.readFileSync(file, 'utf8');
+  let match;
+  ICON_TAG_RE.lastIndex = 0;
+  while ((match = ICON_TAG_RE.exec(content)) !== null) {
+    if (/name\s*=\s*["']Heart["']/.test(match[0]) && RED_HEART_COLOR_RE.test(match[0])) {
+      errors.push(`Red favorite Heart icon found in ${rel} (use unified Paw Purple colors.brand.primary)`);
+    }
+  }
+}
+
+// 12. 0 Explore Specialties on Home (removed for Egypt focus)
+const homeSource = read('app/(tabs)/home.tsx') ?? '';
+if (/\bexploreSpecialties\b|\bSpecialtyCard\b/.test(homeSource)) {
+  errors.push('Forbidden exploreSpecialties or SpecialtyCard reference found in app/(tabs)/home.tsx');
+}
+
 if (errors.length > 0) {
   console.error(`VETLY CONSTRAINT CHECK FAILED (${errors.length} issues):`);
   for (const e of errors) console.error(` - ${e}`);
@@ -250,5 +275,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `VETLY CONSTRAINT CHECK PASSED: ${REQUIRED_ROUTES.length} routes, ${REQUIRED_HEX.length} official v2.1.0 hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks, 0 Math.random, 0 generic errors, ${checkedViewCount} security_invoker views, ${i18nKeyCount} EN/AR parity keys.`,
+  `VETLY CONSTRAINT CHECK PASSED: ${REQUIRED_ROUTES.length} routes, ${REQUIRED_HEX.length} official v2.1.0 hex tokens, 5 tabs, 0 emojis, 0 telemedicine, 0 token leaks, 0 Math.random, 0 generic errors, ${checkedViewCount} security_invoker views, ${i18nKeyCount} EN/AR parity keys, 0 red hearts, 0 home specialties.`,
 );

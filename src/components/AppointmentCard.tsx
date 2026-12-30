@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { t, translatePetLabel, translateSpecialty, type Language } from '@/i18n/translations';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { PrimaryButton, SecondaryButton } from './Buttons';
@@ -51,7 +52,7 @@ export function AppointmentCard({
       <View style={styles.top}>
         <View style={styles.headerCopy}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
-            {appointment.doctor}
+            {localizeDataText(lang, appointment.doctor)}
           </AppText>
           <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
             {translateSpecialty(lang, appointment.specialty)}
@@ -63,7 +64,7 @@ export function AppointmentCard({
       <View style={styles.detail}>
         <Icon name="Building2" size={16} color={colors.text.secondary} />
         <AppText style={{ ...typography.support, flex: 1 }} numberOfLines={1}>
-          {appointment.clinic}
+          {localizeDataText(lang, appointment.clinic)}
         </AppText>
       </View>
 
@@ -80,14 +81,14 @@ export function AppointmentCard({
           color={colors.text.secondary}
         />
         <AppText style={{ ...typography.support, flex: 1 }} numberOfLines={1}>
-          {appointment.pet} · {translatePetLabel(lang, appointment.animalType)}
+          {localizeDataText(lang, appointment.pet)} · {translatePetLabel(lang, appointment.animalType)}
         </AppText>
       </View>
 
       <View style={styles.detail}>
         <Icon name="Calendar" size={16} color={colors.text.secondary} />
         <AppText style={{ ...typography.support, flex: 1 }} numberOfLines={1}>
-          {appointment.date} · {appointment.time}
+          {localizeDateLabel(lang, appointment.date)} · {localizeDateLabel(lang, appointment.time)}
         </AppText>
       </View>
 

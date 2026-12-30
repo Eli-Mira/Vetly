@@ -2,6 +2,7 @@ const {
   withGradleProperties,
   withAppBuildGradle,
   withAndroidManifest,
+  withAndroidStyles,
   AndroidConfig,
 } = require('@expo/config-plugins');
 
@@ -41,6 +42,26 @@ module.exports = function withAndroidApkFix(config) {
     mainApplication.$['android:allowBackup'] = 'false';
     mainApplication.$['android:fullBackupContent'] = 'false';
     mainApplication.$['android:usesCleartextTraffic'] = 'false';
+    return cfg;
+  });
+
+  // Match Android system navigation bar and status bar seamlessly to VETLY's light surface (#FFFFFF)
+  // so no stark black bar appears beneath the bottom tab bar.
+  config = withAndroidStyles(config, (cfg) => {
+    const appTheme = cfg.modResults.resources.style?.find((s) => s.$?.name === 'AppTheme');
+    if (appTheme) {
+      appTheme.item = appTheme.item ?? [];
+      const setStyleItem = (name, value) => {
+        const existing = appTheme.item.find((item) => item.$?.name === name);
+        if (existing) existing._ = value;
+        else appTheme.item.push({ $: { name }, _: value });
+      };
+      setStyleItem('android:navigationBarColor', '#FBFAFC');
+      setStyleItem('android:windowLightNavigationBar', 'true');
+      setStyleItem('android:enforceNavigationBarContrast', 'false');
+      setStyleItem('android:statusBarColor', '#FBFAFC');
+      setStyleItem('android:windowLightStatusBar', 'true');
+    }
     return cfg;
   });
 

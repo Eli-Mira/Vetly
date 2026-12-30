@@ -695,6 +695,43 @@ const DICTIONARY: Record<Language, Record<string, string>> = {
     deleteAccountMsg: 'This permanently clears your local VETLY account, pet wallet records, addresses, and active session on this device.',
     deleteAccountConfirm: 'Delete Account Permanently',
     cancelLabel: 'Cancel',
+
+    // Floating AI Chat FAB
+    aiFabLabel: 'Ask VETLY AI',
+
+    // OCR Scanner Redesign
+    ocrStepCapture: 'Capture',
+    ocrStepExtract: 'Extract',
+    ocrStepSave: 'Save',
+    ocrScanningNow: 'Reading document details...',
+    ocrReadyHint: 'Hold steady in bright lighting for best accuracy',
+    ocrModeHintVaccine: 'Focus on the vaccine sticker name, lot code, and clinic stamp',
+    ocrModeHintLab: 'Frame the lab header, panel values, and test date clearly',
+    ocrModeHintReceipt: 'Include the clinic name, visit date, and itemized EGP total',
+    ocrModeHintRx: 'Capture the handwritten drug name, dosage, and vet signature',
+    ocrOfflineShort: 'Offline Queue',
+
+    // Pharmacy, Labs & Doctor Visit Services
+    pharmacyCatalogTitle: 'Veterinary Pharmacy',
+    labsCatalogTitle: 'Diagnostic Lab Panels',
+    doctorVisitCatalogTitle: 'Clinic & Home Visits',
+    rxRequiredBadge: 'Vet Rx Required',
+    inStockBadge: 'In Stock',
+    turnaroundLabel: 'Results',
+    orderAtClinicBtn: 'Reserve at Clinic',
+    bookLabBtn: 'Book Lab Test',
+    bookHomeVisitBtn: 'Book Visit',
+
+    // Legal, Help & Favorites Polish
+    favoriteRemoveLabel: 'Remove Favorite',
+    favoriteAddLabel: 'Add to Favorites',
+    favoritesExploreBtn: 'Explore Vets',
+    legalPdplTitle: 'Egyptian PDPL (Law No. 151 of 2020)',
+    legalPdplSub: 'Codebase-verified disclosure · Last updated 26 December 2026',
+    legalTermsEffective: 'Effective across Egypt · In-person clinic visits only',
+    helpLiveChatBtn: 'Chat with VETLY Support',
+    helpEmailSupportBtn: 'Email Support',
+    helpEmergencyNote: 'For urgent pet emergencies, go directly to a 24/7 physical veterinary clinic.',
   },
   ar: {
     brandTagline: 'رعاية بيطرية أفضل، بكل بساطة.',
@@ -1388,6 +1425,43 @@ const DICTIONARY: Record<Language, Record<string, string>> = {
     deleteAccountMsg: 'سيؤدي هذا إلى مسح حسابك المحلي وسجلات الحيوانات والعناوين والجلسة النشطة من هذا الجهاز.',
     deleteAccountConfirm: 'حذف الحساب نهائياً',
     cancelLabel: 'إلغاء',
+
+    // Floating AI Chat FAB
+    aiFabLabel: 'اسأل مساعد VETLY',
+
+    // OCR Scanner Redesign
+    ocrStepCapture: 'التقاط',
+    ocrStepExtract: 'استخراج',
+    ocrStepSave: 'حفظ',
+    ocrScanningNow: 'جاري قراءة بيانات المستند...',
+    ocrReadyHint: 'ثبّت الكاميرا في إضاءة واضحة لأفضل دقة',
+    ocrModeHintVaccine: 'وجّه الكاميرا نحو اسم التطعيم ورقم التشغيلة وختم العيادة',
+    ocrModeHintLab: 'ضع عنوان التحليل والقيم وتاريخ الفحص بوضوح داخل الإطار',
+    ocrModeHintReceipt: 'تأكد من ظهور اسم العيادة وتاريخ الزيارة والإجمالي بالجنيه',
+    ocrModeHintRx: 'التقط اسم الدواء المكتوب والجرعة وتوقيع الطبيب بوضوح',
+    ocrOfflineShort: 'حفظ بدون إنترنت',
+
+    // Pharmacy, Labs & Doctor Visit Services
+    pharmacyCatalogTitle: 'الصيدلية البيطرية',
+    labsCatalogTitle: 'معامل التحاليل البيطرية',
+    doctorVisitCatalogTitle: 'زيارات العيادة والمنزل',
+    rxRequiredBadge: 'يتطلب روشتة بيطرية',
+    inStockBadge: 'متوفر الآن',
+    turnaroundLabel: 'مدة النتيجة',
+    orderAtClinicBtn: 'احجز للاستلام من العيادة',
+    bookLabBtn: 'احجز التحليل',
+    bookHomeVisitBtn: 'احجز الزيارة',
+
+    // Legal, Help & Favorites Polish
+    favoriteRemoveLabel: 'إزالة من المفضلة',
+    favoriteAddLabel: 'إضافة للمفضلة',
+    favoritesExploreBtn: 'تصفح الأطباء',
+    legalPdplTitle: 'قانون حماية البيانات المصري (رقم 151 لسنة 2020)',
+    legalPdplSub: 'إفصاح موثق من الكود · آخر تحديث 26 ديسمبر 2026',
+    legalTermsEffective: 'ساري في مصر · للزيارات الفعلية بالعيادات فقط',
+    helpLiveChatBtn: 'تحدث مع دعم VETLY',
+    helpEmailSupportBtn: 'مراسلة الدعم بالبريد',
+    helpEmergencyNote: 'للحالات الطارئة للحيوانات الأليفة، توجّه فوراً لأقرب عيادة طوارئ 24/7.',
   },
 };
 
@@ -1413,6 +1487,10 @@ const AR_SPECIALTIES: Record<string, string> = {
   Surgery: 'الجراحة البيطرية',
   Ophthalmology: 'طب العيون',
   'Internal Medicine': 'الباطنة',
+  Orthopedics: 'جراحة العظام',
+  Cardiology: 'أمراض القلب',
+  Neurology: 'الأمراض العصبية',
+  'Exotic & Avian Medicine': 'طب الطيور والحيوانات الغريبة',
   'Nutrition & Wellness': 'التغذية والعافية',
   'Behavioral Care': 'الرعاية السلوكية',
   'Emergency Care': 'الطوارئ البيطرية',
@@ -1489,6 +1567,8 @@ const AR_LOCATIONS: Record<string, string> = {
   Dokki: 'الدقي',
   'New Cairo, Cairo': 'القاهرة الجديدة، القاهرة',
   'New Cairo': 'القاهرة الجديدة',
+  '5th Settlement, New Cairo': 'التجمع الخامس، القاهرة الجديدة',
+  '5th Settlement': 'التجمع الخامس',
   'Maadi, Cairo': 'المعادي، القاهرة',
   Maadi: 'المعادي',
   'Zamalek, Cairo': 'الزمالك، القاهرة',

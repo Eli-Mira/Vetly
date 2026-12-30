@@ -4,7 +4,9 @@ import { router } from 'expo-router';
 import { AppText, Icon, ScreenShell } from '@/components';
 import { PET_CATEGORIES, SPECIALTIES } from '@/data/canonical-dataset';
 import { mapPetCategoryToAnimalType } from '@/domain/discovery';
+import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
 import {
+  translateLocation,
   translatePetLabel,
   translateSpecialty,
   translateStatus,
@@ -48,17 +50,29 @@ export default function SearchScreen() {
     const q = query.trim().toLowerCase();
     if (!q && scope !== 'Doctor') return [];
     return store.doctors
-      .filter((d) => !q || `${d.name} ${d.specialty} ${d.clinic} ${d.location}`.toLowerCase().includes(q))
+      .filter(
+        (d) =>
+          !q ||
+          `${d.name} ${localizeDataText(store.lang, d.name)} ${d.specialty} ${translateSpecialty(store.lang, d.specialty)} ${d.clinic} ${localizeDataText(store.lang, d.clinic)} ${d.location} ${translateLocation(store.lang, d.location)}`
+            .toLowerCase()
+            .includes(q),
+      )
       .slice(0, 5);
-  }, [query, scope, store.doctors]);
+  }, [query, scope, store.doctors, store.lang]);
 
   const clinicSuggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q && scope !== 'Clinic' && scope !== 'Location') return [];
     return store.clinics
-      .filter((c) => !q || `${c.name} ${c.location} ${c.address}`.toLowerCase().includes(q))
+      .filter(
+        (c) =>
+          !q ||
+          `${c.name} ${localizeDataText(store.lang, c.name)} ${c.location} ${translateLocation(store.lang, c.location)} ${c.address} ${localizeDataText(store.lang, c.address)}`
+            .toLowerCase()
+            .includes(q),
+      )
       .slice(0, 4);
-  }, [query, scope, store.clinics]);
+  }, [query, scope, store.clinics, store.lang]);
 
   const specialtySuggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -175,9 +189,12 @@ export default function SearchScreen() {
                 >
                   <Icon name="Stethoscope" size={20} color={colors.brand.primary} />
                   <View style={{ flex: 1 }}>
-                    <AppText style={typography.bodyMedium}>{doctor.name}</AppText>
+                    <AppText style={typography.bodyMedium}>
+                      {localizeDataText(store.lang, doctor.name)}
+                    </AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {translateSpecialty(store.lang, doctor.specialty)} · {doctor.clinic} · {doctor.fee}
+                      {translateSpecialty(store.lang, doctor.specialty)} ·{' '}
+                      {localizeDataText(store.lang, doctor.clinic)} · {doctor.fee}
                     </AppText>
                   </View>
                   <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -196,9 +213,13 @@ export default function SearchScreen() {
                 >
                   <Icon name="Building2" size={20} color={colors.brand.primary} />
                   <View style={{ flex: 1 }}>
-                    <AppText style={typography.bodyMedium}>{clinic.name}</AppText>
+                    <AppText style={typography.bodyMedium}>
+                      {localizeDataText(store.lang, clinic.name)}
+                    </AppText>
                     <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                      {clinic.location} · {clinic.distance} · {translateStatus(store.lang, clinic.status)}
+                      {translateLocation(store.lang, clinic.location)} ·{' '}
+                      {localizeMetric(store.lang, clinic.distance)} ·{' '}
+                      {translateStatus(store.lang, clinic.status)}
                     </AppText>
                   </View>
                   <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
@@ -246,11 +267,13 @@ export default function SearchScreen() {
                   <View key={search} style={styles.recentRow}>
                     <Pressable style={styles.recentText} onPress={() => submit(search)} accessibilityRole="button">
                       <Icon name="Clock" size={18} color={colors.text.secondary} />
-                      <AppText style={typography.body}>{search}</AppText>
+                      <AppText style={typography.body}>
+                        {localizeDataText(store.lang, search)}
+                      </AppText>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`${store.t('delete')} ${search}`}
+                      accessibilityLabel={`${store.t('delete')} ${localizeDataText(store.lang, search)}`}
                       onPress={() => store.removeRecentSearch(search)}
                       style={styles.remove}
                     >
@@ -272,7 +295,7 @@ export default function SearchScreen() {
                     ? store.t(item.i18nKey)
                     : item.specialtyKey
                       ? translateSpecialty(store.lang, item.specialtyKey)
-                      : item.queryLabel;
+                      : localizeDataText(store.lang, item.queryLabel);
                   return (
                     <Pressable
                       key={item.id}

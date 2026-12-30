@@ -13,6 +13,8 @@ import {
 } from '@/components';
 import { CANONICAL_USER, type UserProfile } from '@/data/canonical-dataset';
 import { validateEgyptPhone, validateEmail } from '@/domain/validation';
+import { localizeDataText } from '@/i18n/data-localizer';
+import { translateLocation } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -133,6 +135,10 @@ export default function EditProfileScreen() {
             />
             <View style={{ flex: 1, gap: spacing.sm }}>
               <AppText style={typography.cardTitle}>{tr('Profile Photo', 'صورة الحساب')}</AppText>
+              <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
+                {localizeDataText(store.lang, fullName || store.user.fullName)} ·{' '}
+                {translateLocation(store.lang, store.user.location)}
+              </AppText>
               <View style={styles.avatarActions}>
                 <Pressable
                   accessibilityRole="button"

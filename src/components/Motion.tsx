@@ -73,9 +73,6 @@ export function AnimatedPressable({
   const reduceMotion = useReduceMotion();
 
   const handlePressIn: NonNullable<PressableProps['onPressIn']> = (event) => {
-    if (haptic && !disabled) {
-      triggerLightHaptic();
-    }
     if (reduceMotion) {
       Animated.timing(opacity, {
         toValue: 0.84,
@@ -113,11 +110,20 @@ export function AnimatedPressable({
     onPressOut?.(event);
   };
 
+  const handlePress: PressableProps['onPress'] = onPress
+    ? (event) => {
+        if (haptic && !disabled) {
+          triggerLightHaptic();
+        }
+        onPress(event);
+      }
+    : undefined;
+
   return (
     <Pressable
       {...rest}
       disabled={disabled}
-      onPress={onPress}
+      onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={containerStyle}

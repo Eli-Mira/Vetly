@@ -13,12 +13,19 @@ import {
   SecondaryButton,
 } from '@/components';
 import { getPasswordStrength } from '@/domain/validation';
+import { localizeDateLabel } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
-function formatBackupDate(iso: string | null, emptyLabel: string): string {
+const PASSWORD_STRENGTH_AR: Record<string, string> = {
+  Weak: 'ضعيفة',
+  Medium: 'متوسطة',
+  Strong: 'قوية',
+};
+
+function formatBackupDate(iso: string | null, emptyLabel: string, lang: 'en' | 'ar'): string {
   if (!iso) return emptyLabel;
-  const datePart = iso.slice(0, 10);
+  const datePart = localizeDateLabel(lang, iso.slice(0, 10));
   const timePart = iso.slice(11, 16);
   return timePart ? `${datePart} · ${timePart} UTC` : datePart;
 }
@@ -97,6 +104,8 @@ export default function SettingsScreen() {
   };
 
   const strength = getPasswordStrength(newPassword);
+  const localizedStrength =
+    store.lang === 'ar' ? (PASSWORD_STRENGTH_AR[strength] ?? strength) : strength;
   const updateBusy =
     store.updateStatus === 'checking' || store.updateStatus === 'downloading';
   const updateSubtitle =
@@ -253,7 +262,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <AppText style={typography.bodyMedium}>{store.t('dailyDataBackup')}</AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {formatBackupDate(store.lastLocalBackupAt, store.t('notBackedUpToday'))} ·{' '}
+                  {formatBackupDate(store.lastLocalBackupAt, store.t('notBackedUpToday'), store.lang)} ·{' '}
                   {store.localBackupCount}/7 {store.t('snapshotsSuffix')}
                 </AppText>
               </View>
@@ -426,7 +435,10 @@ export default function SettingsScreen() {
             label={store.t('shareJsonExport')}
             leftIcon="Share2"
             onPress={() => {
-              void Share.share({ message: exportedJson, title: 'VETLY Data Export' });
+              void Share.share({
+                message: exportedJson,
+                title: store.isRTL ? 'تصدير بيانات VETLY' : 'VETLY Data Export',
+              });
             }}
             fullWidth
           />
@@ -478,7 +490,7 @@ export default function SettingsScreen() {
           onChangeText={setNewPassword}
           helperText={
             newPassword
-              ? `${store.t('passwordStrengthPrefix')} ${strength}`
+              ? `${store.t('passwordStrengthPrefix')} ${localizedStrength}`
               : store.t('passwordMinHelper')
           }
         />

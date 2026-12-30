@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Review } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { translatePetLabel, type Language } from '@/i18n/translations';
 import { useAppRtl } from '@/theme/rtl-context';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
@@ -21,7 +22,9 @@ export function ReviewCard({ review, lang }: ReviewCardProps) {
       <View style={styles.header}>
         <Avatar initials={initialsFromName(review.userName)} size={44} />
         <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-          <AppText style={typography.bodyMedium} numberOfLines={1}>{review.userName}</AppText>
+          <AppText style={typography.bodyMedium} numberOfLines={1}>
+            {localizeDataText(effectiveLang, review.userName)}
+          </AppText>
           <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
             {isAr
               ? `ولي أمر حيوان · ${translatePetLabel(effectiveLang, review.petType)}`
@@ -31,8 +34,12 @@ export function ReviewCard({ review, lang }: ReviewCardProps) {
         {review.visitVerified ? <StatusBadge label="Visit-Verified" lang={effectiveLang} /> : null}
       </View>
       <AnimatedStarRating rating={review.rating} size={16} />
-      <AppText style={{ ...typography.body, color: colors.text.body }}>{review.comment}</AppText>
-      <AppText style={{ ...typography.support, color: colors.text.secondary }}>{review.date}</AppText>
+      <AppText style={{ ...typography.body, color: colors.text.body }}>
+        {localizeDataText(effectiveLang, review.comment)}
+      </AppText>
+      <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+        {localizeDateLabel(effectiveLang, review.date)}
+      </AppText>
     </View>
   );
 }

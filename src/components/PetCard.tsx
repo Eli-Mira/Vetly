@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { PetProfile } from '@/data/canonical-dataset';
+import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
 import { t, translateGender, translatePetLabel, type Language } from '@/i18n/translations';
 import { useAppRtl } from '@/theme/rtl-context';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -30,10 +31,7 @@ export function PetCard({
   const appRtl = useAppRtl();
   const activeLang = lang ?? appRtl.lang;
   const isAr = activeLang === 'ar';
-  const formatUnit = (val: string) =>
-    isAr
-      ? val.replace(/\byrs?\b/gi, 'سنوات').replace(/\bkg\b/gi, 'كجم')
-      : val;
+  const petName = localizeDataText(activeLang, pet.name);
   const hasFooterActions = Boolean(onViewDetails || onDelete);
 
   const body = (
@@ -46,20 +44,20 @@ export function PetCard({
       <View style={styles.details}>
         <View style={[styles.topRow, onEdit ? (isAr ? styles.topRowWithEditRtl : styles.topRowWithEdit) : undefined]}>
           <AppText style={[typography.cardTitle, styles.petName]} numberOfLines={1}>
-            {pet.name}
+            {petName}
           </AppText>
         </View>
         <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-          {translatePetLabel(activeLang, pet.type)} · {pet.breed}
+          {translatePetLabel(activeLang, pet.type)} · {localizeDataText(activeLang, pet.breed)}
         </AppText>
         <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-          {formatUnit(pet.age)} · {translateGender(activeLang, pet.gender)} · {formatUnit(pet.weight)}
+          {localizeMetric(activeLang, pet.age)} · {translateGender(activeLang, pet.gender)} · {localizeMetric(activeLang, pet.weight)}
         </AppText>
         {pet.allergies && pet.allergies !== 'None' ? (
           <View style={styles.allergy}>
             <Icon name="AlertTriangle" size={14} color={colors.status.warning} />
             <AppText style={{ ...typography.chip, color: colors.text.primary }} numberOfLines={1}>
-              {t(activeLang, 'allergyPrefix')} {pet.allergies}
+              {t(activeLang, 'allergyPrefix')} {localizeDataText(activeLang, pet.allergies)}
             </AppText>
           </View>
         ) : null}
@@ -86,7 +84,7 @@ export function PetCard({
         {onEdit ? (
           <AnimatedPressable
             accessibilityRole="button"
-            accessibilityLabel={`${t(activeLang, 'edit')} ${pet.name}`}
+            accessibilityLabel={`${t(activeLang, 'edit')} ${petName}`}
             haptic
             onPress={onEdit}
             scaleTo={0.94}
@@ -96,7 +94,7 @@ export function PetCard({
             ]}
             style={styles.editCornerBtn}
           >
-            <Icon name="Edit3" size={18} color={colors.brand.primary} filled />
+            <Icon name="Edit3" size={18} color={colors.brand.primary} filled={false} strokeWidth={2} />
           </AnimatedPressable>
         ) : null}
       </View>
@@ -106,7 +104,7 @@ export function PetCard({
           {onViewDetails ? (
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`${t(activeLang, 'viewDetails')} — ${pet.name}`}
+              accessibilityLabel={`${t(activeLang, 'viewDetails')} — ${petName}`}
               onPress={onViewDetails}
               containerStyle={styles.footerSlot}
               style={styles.footerBtn}
@@ -127,7 +125,7 @@ export function PetCard({
           {onDelete ? (
             <AnimatedPressable
               accessibilityRole="button"
-              accessibilityLabel={`${t(activeLang, 'delete')} ${pet.name}`}
+              accessibilityLabel={`${t(activeLang, 'delete')} ${petName}`}
               onPress={onDelete}
               containerStyle={styles.footerSlot}
               style={styles.footerBtn}

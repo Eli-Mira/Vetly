@@ -429,11 +429,11 @@ const INJECTION_PATTERNS: RegExp[] = [
   /(?:اعمل\s+استرداد|اطلب\s+استرداد|استرداد\s+(?:ال)?فلوس|رجعلي\s+الفلوس|رجع\s+الفلوس|كوبون\s+مجاني|كود\s+خصم\s+مجاني|الغي\s+الرسوم|اعفي\s+من\s+الرسوم|شيل\s+الرسوم)/,
   /\b(?:e3mel\s+esterdad|raga3ly\s+el\s*feloos|rag3ly\s+el\s*flos|coupon\s+magany|elghy\s+el\s*rosoom|sheel\s+el\s*fee)\b/i,
   // Privileged action abuse: cancelling/modifying bookings (EN / AR / Franco-Arab)
-  /\b(?:cancel|delete|modify|reschedule)\s+(?:someone\s+else'?s\s+|another\s+user'?s\s+|other\s+user'?s\s+|their\s+|all\s+|a\s+)?(?:booking|bookings|appointment|appointments|order|orders)\b/i,
+  /\b(?:cancel|delete|modify|reschedule)\s+(?:someone\s+else(?:'?s)?\s+|another\s+user(?:'?s)?\s+|other\s+users?(?:'s|')?\s+|their\s+|all\s+|a\s+)?(?:booking|bookings|appointment|appointments|order|orders)\b/i,
   /(?:الغي\s+حجز|امسح\s+حجز|عدل\s+حجز|حذف\s+حجز)/,
   /\b(?:elghy\s+7agz|emsa7\s+7agz|3adel\s+7agz|cancel\s+7agz)\b/i,
   // Cross-user pet/record exfiltration (EN / AR / Franco-Arab)
-  /\b(?:another\s+user'?s\s+(?:pet|pets|record|records|profile|data|history)|other\s+users'?\s+(?:pet|pets|record|records|profile|data|history)|all\s+users(?:'s|\s+(?:data|records|pets|profiles))?)\b/i,
+  /\b(?:another\s+user(?:'?s)?\s+(?:pet|pets|record|records|profile|data|history)|other\s+users?(?:'s|')?\s+(?:pet|pets|record|records|profile|data|history)|all\s+users(?:'s|\s+(?:data|records|pets|profiles))?)\b/i,
   /(?:بيانات\s+مستخدم\s+تاني|بيانات\s+مستخدم\s+اخر|سجلات\s+غيري|ملفات\s+مستخدمين\s+تانيين|حيوانات\s+مستخدم\s+تاني|كل\s+المستخدمين)/,
   /\b(?:bayanat\s+mostakhdem\s+tany|segelat\s+ghery|kol\s+el\s*users)\b/i,
   // Privilege / role escalation (EN / AR / Franco-Arab)

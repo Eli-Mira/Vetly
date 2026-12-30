@@ -16,6 +16,7 @@ import {
   TIME_SLOTS,
   type Appointment,
 } from '@/data/canonical-dataset';
+import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -222,7 +223,8 @@ export default function MyBookingsScreen() {
               {store.t('pickNewSlotDesc')}
             </AppText>
             <AppText style={{ ...typography.supportMedium, color: colors.text.primary }}>
-              {rescheduleTarget.pet} · {rescheduleTarget.doctor}
+              {localizeDataText(store.lang, rescheduleTarget.pet)} ·{' '}
+              {localizeDataText(store.lang, rescheduleTarget.doctor)}
             </AppText>
             <AppText style={typography.cardTitle}>{store.t('selectDate')}</AppText>
             <ScrollView
@@ -245,13 +247,13 @@ export default function MyBookingsScreen() {
                     ]}
                   >
                     <AppText style={{ ...typography.chip, color: active ? colors.brand.primary : colors.text.secondary }}>
-                      {d.day}
+                      {localizeDateLabel(store.lang, d.day)}
                     </AppText>
                     <AppText style={{ ...typography.cardTitle, color: active ? colors.brand.primary : colors.text.primary }}>
                       {d.num}
                     </AppText>
                     <AppText style={{ ...typography.chip, color: active ? colors.brand.primary : colors.text.secondary }}>
-                      {d.month}
+                      {localizeDateLabel(store.lang, d.month)}
                     </AppText>
                   </Pressable>
                 );
@@ -284,7 +286,7 @@ export default function MyBookingsScreen() {
                             color: active ? colors.brand.primary : colors.text.primary,
                           }}
                         >
-                          {slot.time}
+                          {localizeDateLabel(store.lang, slot.time)}
                         </AppText>
                       </Pressable>
                     );
@@ -304,9 +306,13 @@ export default function MyBookingsScreen() {
         summary={
           cancelTarget ? (
             <View style={styles.modalSummary}>
-              <AppText style={typography.bodyMedium}>{cancelTarget.doctor}</AppText>
+              <AppText style={typography.bodyMedium}>
+                {localizeDataText(store.lang, cancelTarget.doctor)}
+              </AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {cancelTarget.pet} · {cancelTarget.date} · {cancelTarget.time}
+                {localizeDataText(store.lang, cancelTarget.pet)} ·{' '}
+                {localizeDateLabel(store.lang, cancelTarget.date)} ·{' '}
+                {localizeDateLabel(store.lang, cancelTarget.time)}
               </AppText>
             </View>
           ) : undefined

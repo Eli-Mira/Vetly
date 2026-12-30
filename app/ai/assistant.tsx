@@ -21,6 +21,8 @@ import {
   type TriageSeverity,
 } from '@/domain/ai-assistant';
 import { isSafeInternalRoute, MAX_USER_PROMPT_LENGTH } from '@/domain/ai-guardrails';
+import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
+import { translatePetLabel, translateRecordType } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -71,7 +73,7 @@ export default function AiAssistantScreen() {
   }, [pet, store.medicalRecords]);
 
   const starterChips = useMemo(() => {
-    const name = pet?.name ?? store.t('petFallbackName');
+    const name = pet ? localizeDataText(store.lang, pet.name) : store.t('petFallbackName');
     if (isAr) {
       return [
         { id: 'symptom', label: `فحص عرض سريع لـ ${name}`, prompt: `أشعر بقلق على ${name}: قيء خفيف أو خمول` },
@@ -86,7 +88,7 @@ export default function AiAssistantScreen() {
       { id: 'food', label: `Is This Food Safe for ${name}?`, prompt: `Is this food safe for ${name}? (grapes, chocolate, or chicken)` },
       { id: 'plan', label: 'Build a Daily Care & Vaccine Plan', prompt: `Build a daily care & vaccine plan for ${name}` },
     ];
-  }, [pet?.name, isAr]);
+  }, [pet, isAr, store.lang, store.t]);
 
   const handleSafeNavigate = (route: string) => {
     const target = isSafeInternalRoute(route) ? route : '/booking/new?doctorId=doc-1';
@@ -102,7 +104,11 @@ export default function AiAssistantScreen() {
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: clean || `Explain attached record: ${recordToUse?.title}`,
+      text:
+        clean ||
+        (isAr
+          ? `اشرح السجل المرفق: ${localizeDataText(store.lang, recordToUse?.title ?? '')}`
+          : `Explain attached record: ${recordToUse?.title}`),
       attachedRecordTitle: recordToUse?.title,
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
@@ -184,13 +190,17 @@ export default function AiAssistantScreen() {
             <Icon name="FileText" size={18} color={colors.brand.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText style={typography.cardTitle}>{card.recordTitle}</AppText>
-            <AppText style={{ ...typography.chip, color: colors.text.secondary }}>{card.clinic}</AppText>
+            <AppText style={typography.cardTitle}>
+              {localizeDataText(store.lang, card.recordTitle)}
+            </AppText>
+            <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+              {localizeDataText(store.lang, card.clinic)}
+            </AppText>
           </View>
         </View>
 
         <AppText style={{ ...typography.support, color: colors.text.primary }}>
-          {card.plainSummary}
+          {localizeDataText(store.lang, card.plainSummary)}
         </AppText>
 
         <Divider />
@@ -245,7 +255,9 @@ export default function AiAssistantScreen() {
             <View style={styles.attachedPill}>
               <Icon name="FileText" size={15} color={colors.brand.primary} />
               <AppText style={{ ...typography.chip, color: colors.brand.primary, flex: 1 }} numberOfLines={1}>
-                {isAr ? `مرفق: ${attachedRecord.title}` : `Attached: ${attachedRecord.title}`}
+                {isAr
+                  ? `مرفق: ${localizeDataText(store.lang, attachedRecord.title)}`
+                  : `Attached: ${attachedRecord.title}`}
               </AppText>
               <Pressable
                 accessibilityRole="button"
@@ -272,7 +284,7 @@ export default function AiAssistantScreen() {
               maxLength={MAX_USER_PROMPT_LENGTH}
               placeholder={
                 isAr
-                  ? `اسأل عن رعاية ${pet?.name ?? 'حيوانك الأليف'}...`
+                  ? `اسأل عن رعاية ${pet ? localizeDataText(store.lang, pet.name) : 'حيوانك الأليف'}...`
                   : `Ask about ${pet?.name ?? 'your pet'}...`
               }
               placeholderTextColor={colors.text.secondary}
@@ -335,7 +347,9 @@ export default function AiAssistantScreen() {
             >
               <Icon name={pet.type === 'Cat' ? 'Cat' : 'Dog'} size={13} color={colors.brand.primary} />
               <AppText style={{ ...typography.chip, color: colors.brand.primary, fontWeight: '600' }} numberOfLines={1}>
-                {pet.name} · {pet.type}, {compactAgeLabel(pet.age)}
+                {localizeDataText(store.lang, pet.name)} · {translatePetLabel(store.lang, pet.type)}
+                {isAr ? '، ' : ', '}
+                {isAr ? localizeMetric(store.lang, pet.age) : compactAgeLabel(pet.age)}
               </AppText>
               <Icon name="ChevronDown" size={13} color={colors.brand.primary} />
             </Pressable>
@@ -379,7 +393,7 @@ export default function AiAssistantScreen() {
             <View style={{ flex: 1, gap: 4 }}>
               <AppText style={typography.cardTitle}>
                 {isAr
-                  ? `أهلاً بك! برافو على اهتمامك بـ ${pet?.name ?? 'حيوانك الأليف'}`
+                  ? `أهلاً بك! برافو على اهتمامك بـ ${pet ? localizeDataText(store.lang, pet.name) : 'حيوانك الأليف'}`
                   : `You're doing great looking out for ${pet?.name ?? 'your pet'}!`}
               </AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
@@ -425,7 +439,7 @@ export default function AiAssistantScreen() {
                     <View style={styles.userAttachment}>
                       <Icon name="FileText" size={13} color={colors.brand.lavenderSoft} />
                       <AppText style={{ ...typography.chip, color: colors.brand.lavenderSoft }}>
-                        {msg.attachedRecordTitle}
+                        {localizeDataText(store.lang, msg.attachedRecordTitle)}
                       </AppText>
                     </View>
                   ) : null}
@@ -474,9 +488,12 @@ export default function AiAssistantScreen() {
             >
               <Avatar uri={item.imageUrl} initials={initialsFromName(item.name)} size={40} />
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>{item.name}</AppText>
+                <AppText style={typography.bodyMedium}>
+                  {localizeDataText(store.lang, item.name)}
+                </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {item.type} · {item.breed} · {item.age}
+                  {translatePetLabel(store.lang, item.type)} · {localizeDataText(store.lang, item.breed)} ·{' '}
+                  {localizeMetric(store.lang, item.age)}
                 </AppText>
               </View>
               {active ? <Icon name="Check" size={18} color={colors.brand.primary} /> : null}
@@ -512,9 +529,12 @@ export default function AiAssistantScreen() {
                 <Icon name="FileText" size={18} color={colors.brand.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText style={typography.bodyMedium}>{rec.title}</AppText>
+                <AppText style={typography.bodyMedium}>
+                  {localizeDataText(store.lang, rec.title)}
+                </AppText>
                 <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                  {rec.type} · {rec.date} · {rec.clinic}
+                  {translateRecordType(store.lang, rec.type)} · {localizeDateLabel(store.lang, rec.date)} ·{' '}
+                  {localizeDataText(store.lang, rec.clinic)}
                 </AppText>
               </View>
               <Icon name="Plus" size={18} color={colors.brand.primary} />

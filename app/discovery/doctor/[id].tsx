@@ -13,7 +13,8 @@ import {
   initialsFromName,
 } from '@/components';
 import { BOOKING_DATES, TIME_SLOTS } from '@/data/canonical-dataset';
-import { translatePetLabel, translateStatus } from '@/i18n/translations';
+import { localizeDataText, localizeDateLabel, localizeList, localizeMetric } from '@/i18n/data-localizer';
+import { translatePetLabel, translateSpecialty, translateStatus } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 
@@ -45,17 +46,24 @@ export default function DoctorProfileScreen() {
   const [time, setTime] = useState<string>(DEFAULT_TIME);
   const selectedDate = useMemo(() => BOOKING_DATES.find((date) => date.id === dateId) ?? BOOKING_DATES[0], [dateId]);
   const favorite = store.favoriteDoctorIds.includes(doctor.id);
+  const doctorName = localizeDataText(store.lang, doctor.name);
+  const doctorClinic = localizeDataText(store.lang, doctor.clinic);
+  const localizedEducation = localizeList(store.lang, doctor.education);
+  const localizedServices = localizeList(store.lang, doctor.services);
 
   const handleShare = async () => {
-    const message = `${doctor.name} (${doctor.specialty}) at ${doctor.clinic} — ${doctor.fee} · 0 EGP booking fee on VETLY`;
+    const message = tr(
+      `${doctor.name} (${doctor.specialty}) at ${doctor.clinic} — ${doctor.fee} · 0 EGP booking fee on VETLY`,
+      `${doctorName} (${translateSpecialty(store.lang, doctor.specialty)}) في ${doctorClinic} — ${doctor.fee} · 0 EGP رسوم حجز على VETLY`,
+    );
     if (Platform.OS === 'web') {
-      setShareNote(tr(`Profile link ready: ${doctor.name} · ${doctor.clinic}`, `رابط الملف جاهز: ${doctor.name} · ${doctor.clinic}`));
+      setShareNote(tr(`Profile link ready: ${doctorName} · ${doctorClinic}`, `رابط الملف جاهز: ${doctorName} · ${doctorClinic}`));
       return;
     }
     try {
       await Share.share({ message });
     } catch {
-      setShareNote(tr(`Profile link ready: ${doctor.name}`, `رابط الملف جاهز: ${doctor.name}`));
+      setShareNote(tr(`Profile link ready: ${doctorName}`, `رابط الملف جاهز: ${doctorName}`));
     }
   };
 
@@ -98,7 +106,7 @@ export default function DoctorProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel={tr('Favorite doctor', 'إضافة الطبيب للمفضلة')}
         >
-          <Icon name="Heart" size={22} color={favorite ? colors.status.error : colors.text.primary} filled={favorite} />
+          <Icon name="Heart" size={22} color={favorite ? colors.brand.primary : colors.text.primary} filled={favorite} />
         </Pressable>
         <Pressable
           onPress={() => void handleShare()}
@@ -121,13 +129,15 @@ export default function DoctorProfileScreen() {
         <View style={styles.hero}>
           <Avatar uri={doctor.avatarUrl} initials={initialsFromName(doctor.name)} size={88} rounded />
           <View style={{ flex: 1, gap: spacing.xs }}>
-            <AppText style={typography.largeSection}>{doctor.name}</AppText>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }}>{doctor.title}</AppText>
+            <AppText style={typography.largeSection}>{doctorName}</AppText>
+            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
+              {localizeDataText(store.lang, doctor.title)}
+            </AppText>
             <View style={styles.ratingRow}>
               <Icon name="Star" size={17} color={colors.status.warning} />
               <AppText style={typography.supportMedium}>{doctor.rating.toFixed(1)}</AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                ({doctor.reviews} {store.t('reviewsWord')}) · {doctor.exp}
+                ({doctor.reviews} {store.t('reviewsWord')}) · {localizeMetric(store.lang, doctor.exp)}
               </AppText>
             </View>
             <Pressable
@@ -143,12 +153,14 @@ export default function DoctorProfileScreen() {
 
         <View style={styles.section}>
           <AppText style={typography.section}>{store.t('doctorAboutTitle')}</AppText>
-          <AppText style={{ ...typography.body, color: colors.text.secondary }}>{doctor.about}</AppText>
+          <AppText style={{ ...typography.body, color: colors.text.secondary }}>
+            {localizeDataText(store.lang, doctor.about)}
+          </AppText>
         </View>
 
         <View style={styles.section}>
           <AppText style={typography.section}>{store.t('doctorEducationTitle')}</AppText>
-          {doctor.education.map((item) => (
+          {localizedEducation.map((item) => (
             <View key={item} style={styles.bulletRow}>
               <Icon name="CheckCircle2" size={18} color={colors.status.success} />
               <AppText style={{ ...typography.support, flex: 1 }}>{item}</AppText>
@@ -172,7 +184,7 @@ export default function DoctorProfileScreen() {
         <View style={styles.section}>
           <AppText style={typography.section}>{store.t('doctorServicesTitle')}</AppText>
           <View style={styles.chips}>
-            {doctor.services.map((item) => (
+            {localizedServices.map((item) => (
               <View key={item} style={styles.serviceChip}>
                 <AppText style={typography.supportMedium}>{item}</AppText>
               </View>
@@ -188,12 +200,12 @@ export default function DoctorProfileScreen() {
           >
             <Icon name="Building2" size={24} color={colors.brand.primary} />
             <View style={{ flex: 1, gap: 2 }}>
-              <AppText style={typography.cardTitle}>{clinic.name}</AppText>
+              <AppText style={typography.cardTitle}>{localizeDataText(store.lang, clinic.name)}</AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {clinic.address} · {clinic.distance}
+                {localizeDataText(store.lang, clinic.address)} · {localizeMetric(store.lang, clinic.distance)}
               </AppText>
               <AppText style={{ ...typography.chip, color: colors.status.success }}>
-                {translateStatus(store.lang, clinic.status)} · {clinic.hours}
+                {translateStatus(store.lang, clinic.status)} · {localizeDataText(store.lang, clinic.hours)}
               </AppText>
             </View>
             <Icon name="ChevronRight" size={20} flipInRTL />
@@ -227,7 +239,7 @@ export default function DoctorProfileScreen() {
           </View>
         </View>
         {reviews.map((review) => (
-          <ReviewCard key={review.id} review={review} />
+          <ReviewCard key={review.id} review={review} lang={store.lang} />
         ))}
 
         <View style={styles.section}>
@@ -249,7 +261,7 @@ export default function DoctorProfileScreen() {
                     color: dateId === date.id ? colors.brand.primary : colors.text.secondary,
                   }}
                 >
-                  {date.day}
+                  {localizeDateLabel(store.lang, date.day)}
                 </AppText>
                 <AppText
                   style={{
@@ -284,7 +296,7 @@ export default function DoctorProfileScreen() {
                       color: time === slot.time ? colors.brand.primary : colors.text.primary,
                     }}
                   >
-                    {slot.time}
+                    {localizeDateLabel(store.lang, slot.time)}
                   </AppText>
                 </Pressable>
               ))}

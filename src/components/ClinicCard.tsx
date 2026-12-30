@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Clinic } from '@/data/canonical-dataset';
+import { localizeDataText, localizeList, localizeMetric } from '@/i18n/data-localizer';
 import type { Language } from '@/i18n/translations';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 import { Icon } from './Icon';
@@ -14,19 +15,21 @@ export interface ClinicCardProps {
 }
 
 export function ClinicCard({ clinic, compact = false, onPress, lang = 'en' }: ClinicCardProps) {
+  const clinicName = localizeDataText(lang, clinic.name);
+  const clinicDistance = localizeMetric(lang, clinic.distance);
   if (compact) {
     return (
       <View style={[styles.card, styles.compact]}>
         <ImageFrame uri={clinic.imageUrl} style={styles.compactImage} />
         <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
-            {clinic.name}
+            {clinicName}
           </AppText>
           <View style={styles.row}>
             <Icon name="Star" size={15} color={colors.accent.amber} filled />
             <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              · {clinic.distance}
+              · {clinicDistance}
             </AppText>
           </View>
           <StatusBadge label={clinic.status} onPress={onPress} lang={lang} />
@@ -34,6 +37,7 @@ export function ClinicCard({ clinic, compact = false, onPress, lang = 'en' }: Cl
       </View>
     );
   }
+  const localizedServices = localizeList(lang, clinic.services.slice(0, 3));
   return (
     <View style={styles.card}>
       <View style={styles.coverWrap}>
@@ -45,7 +49,7 @@ export function ClinicCard({ clinic, compact = false, onPress, lang = 'en' }: Cl
         ) : null}
       </View>
       <View style={styles.content}>
-        <AppText style={typography.cardTitle}>{clinic.name}</AppText>
+        <AppText style={typography.cardTitle}>{clinicName}</AppText>
         <View style={styles.row}>
           <Icon name="Star" size={15} color={colors.accent.amber} filled />
           <AppText style={typography.supportMedium}>{clinic.rating.toFixed(1)}</AppText>
@@ -55,11 +59,11 @@ export function ClinicCard({ clinic, compact = false, onPress, lang = 'en' }: Cl
           <View style={{ flex: 1 }} />
           <Icon name="MapPin" size={15} color={colors.text.secondary} />
           <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-            {clinic.distance}
+            {clinicDistance}
           </AppText>
         </View>
         <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-          {clinic.address}
+          {localizeDataText(lang, clinic.address)}
         </AppText>
         <View style={styles.row}>
           <StatusBadge label={clinic.status} onPress={onPress} lang={lang} />
@@ -67,11 +71,11 @@ export function ClinicCard({ clinic, compact = false, onPress, lang = 'en' }: Cl
             style={{ ...typography.support, color: colors.text.secondary, flex: 1 }}
             numberOfLines={1}
           >
-            {clinic.hours}
+            {localizeDataText(lang, clinic.hours)}
           </AppText>
         </View>
         <View style={styles.services}>
-          {clinic.services.slice(0, 3).map((service) => (
+          {localizedServices.map((service) => (
             <AppText key={service} style={styles.service} numberOfLines={1}>
               {service}
             </AppText>

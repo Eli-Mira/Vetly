@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
+  AnimatedPressable,
   AppText,
   Avatar,
   BottomSheet,
@@ -24,6 +25,7 @@ import {
 } from '@/data/canonical-dataset';
 import { createIdempotencyKey, hasDuplicateBooking } from '@/domain/booking';
 import { validateEgyptPhone, validateEmail } from '@/domain/validation';
+import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
 import { translateLocation, translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -35,52 +37,6 @@ const PERIOD_AR: Record<string, string> = {
   Afternoon: 'ظهراً',
   Evening: 'مساءً',
 };
-
-const DAY_AR: Record<string, string> = {
-  Sun: 'الأحد',
-  Mon: 'الإثنين',
-  Tue: 'الثلاثاء',
-  Wed: 'الأربعاء',
-  Thu: 'الخميس',
-  Fri: 'الجمعة',
-  Sat: 'السبت',
-};
-
-const MONTH_AR: Record<string, string> = {
-  Jan: 'يناير',
-  January: 'يناير',
-  Feb: 'فبراير',
-  February: 'فبراير',
-  Mar: 'مارس',
-  March: 'مارس',
-  Apr: 'أبريل',
-  April: 'أبريل',
-  May: 'مايو',
-  Jun: 'يونيو',
-  June: 'يونيو',
-  Jul: 'يوليو',
-  July: 'يوليو',
-  Aug: 'أغسطس',
-  August: 'أغسطس',
-  Sep: 'سبتمبر',
-  September: 'سبتمبر',
-  Oct: 'أكتوبر',
-  October: 'أكتوبر',
-  Nov: 'نوفمبر',
-  November: 'نوفمبر',
-  Dec: 'ديسمبر',
-  December: 'ديسمبر',
-};
-
-function formatDisplayDate(fullDate: string, isAr: boolean): string {
-  if (!isAr) return fullDate;
-  return fullDate.replace(/\b([A-Za-z]+)\b/g, (m) => MONTH_AR[m] ?? m);
-}
-
-function formatDisplayTime(time: string, isAr: boolean): string {
-  if (!isAr) return time;
-  return time.replace(/\bAM\b/i, 'ص').replace(/\bPM\b/i, 'م');
-}
 
 function firstParam(val: string | string[] | undefined): string | undefined {
   return typeof val === 'string' ? val : val?.[0];
@@ -531,12 +487,21 @@ export default function NewBookingScreen() {
                     }}
                   />
                 ))}
-                <SecondaryButton
-                  label={store.t('addPet')}
-                  leftIcon="Plus"
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={store.t('addPet')}
                   onPress={() => router.push('/pets/add')}
-                  fullWidth
-                />
+                  style={styles.addPetButton}
+                  scaleTo={0.97}
+                >
+                  <Icon name="Plus" size={18} color={colors.brand.primary} />
+                  <AppText
+                    numberOfLines={1}
+                    style={{ ...typography.bodyMedium, color: colors.brand.primary, fontWeight: '700' }}
+                  >
+                    {store.t('addPet')}
+                  </AppText>
+                </AnimatedPressable>
               </View>
             )}
           </View>
@@ -560,9 +525,12 @@ export default function NewBookingScreen() {
                   size={64}
                 />
                 <View style={styles.docInfo}>
-                  <AppText style={typography.cardTitle}>{selectedDoctor.name}</AppText>
+                  <AppText style={typography.cardTitle}>
+                    {localizeDataText(store.lang, selectedDoctor.name)}
+                  </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {translateSpecialty(store.lang, selectedDoctor.specialty)} · {selectedDoctor.exp}
+                    {translateSpecialty(store.lang, selectedDoctor.specialty)} ·{' '}
+                    {localizeMetric(store.lang, selectedDoctor.exp)}
                   </AppText>
                   {selectedDoctor.syndicateVerified ? (
                     <TrustBadge label="Syndicate Verified" lang={store.lang} />
@@ -576,11 +544,12 @@ export default function NewBookingScreen() {
                 <Icon name="Building2" size={18} color={colors.brand.primary} />
                 <View style={{ flex: 1, gap: spacing.xs }}>
                   <AppText style={typography.bodyMedium}>
-                    {selectedClinic?.name ?? selectedDoctor.clinic}
+                    {localizeDataText(store.lang, selectedClinic?.name ?? selectedDoctor.clinic)}
                   </AppText>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {selectedClinic?.address ??
-                      `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`}
+                    {selectedClinic?.address
+                      ? localizeDataText(store.lang, selectedClinic.address)
+                      : `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`}
                   </AppText>
                 </View>
               </View>
@@ -622,7 +591,7 @@ export default function NewBookingScreen() {
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
               {tr(
                 `Choose an available clinic day for ${selectedPet?.name ?? 'your pet'}.`,
-                `اختر يوماً متاحاً بالعيادة لـ ${selectedPet?.name ?? 'حيوانك الأليف'}.`,
+                `اختر يوماً متاحاً بالعيادة لـ ${selectedPet ? localizeDataText(store.lang, selectedPet.name) : 'حيوانك الأليف'}.`,
               )}
             </AppText>
 
@@ -655,7 +624,7 @@ export default function NewBookingScreen() {
                         color: active ? colors.brand.primary : colors.text.secondary,
                       }}
                     >
-                      {isAr ? (DAY_AR[d.day] ?? d.day) : d.day}
+                      {localizeDateLabel(store.lang, d.day)}
                     </AppText>
                     <AppText
                       style={{
@@ -671,7 +640,7 @@ export default function NewBookingScreen() {
                         color: active ? colors.brand.primary : colors.text.secondary,
                       }}
                     >
-                      {isAr ? (MONTH_AR[d.month] ?? d.month) : d.month}
+                      {localizeDateLabel(store.lang, d.month)}
                     </AppText>
                   </Pressable>
                 );
@@ -684,7 +653,7 @@ export default function NewBookingScreen() {
                 <AppText style={typography.bodyMedium}>
                   {tr(
                     `Selected Date: ${selectedDate}`,
-                    `التاريخ المحدد: ${formatDisplayDate(selectedDate, true)}`,
+                    `التاريخ المحدد: ${localizeDateLabel(store.lang, selectedDate)}`,
                   )}
                 </AppText>
               </View>
@@ -698,7 +667,7 @@ export default function NewBookingScreen() {
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
               {tr(
                 `Available clinic slots on ${selectedDate}.`,
-                `المواعيد المتاحة في العيادة يوم ${formatDisplayDate(selectedDate, true)}.`,
+                `المواعيد المتاحة في العيادة يوم ${localizeDateLabel(store.lang, selectedDate)}.`,
               )}
             </AppText>
 
@@ -737,7 +706,7 @@ export default function NewBookingScreen() {
                             color: active ? colors.brand.primary : colors.text.primary,
                           }}
                         >
-                          {formatDisplayTime(slot.time, isAr)}
+                          {localizeDateLabel(store.lang, slot.time)}
                         </AppText>
                       </Pressable>
                     );
@@ -772,39 +741,40 @@ export default function NewBookingScreen() {
             <View style={styles.card}>
               <SummaryRow
                 label={tr('Pet', 'الحيوان الأليف')}
-                value={`${selectedPet.name} (${translatePetLabel(store.lang, selectedPet.type)} · ${selectedPet.breed})`}
+                value={`${localizeDataText(store.lang, selectedPet.name)} (${translatePetLabel(store.lang, selectedPet.type)} · ${localizeDataText(store.lang, selectedPet.breed)})`}
                 editLabel={store.t('edit')}
                 onEdit={() => setStep(1)}
               />
               <Divider />
               <SummaryRow
                 label={tr('Veterinarian', 'الطبيب البيطري')}
-                value={`${selectedDoctor.name} · ${translateSpecialty(store.lang, selectedDoctor.specialty)}`}
+                value={`${localizeDataText(store.lang, selectedDoctor.name)} · ${translateSpecialty(store.lang, selectedDoctor.specialty)}`}
                 editLabel={store.t('edit')}
                 onEdit={() => setStep(2)}
               />
               <Divider />
               <SummaryRow
                 label={tr('Clinic', 'العيادة')}
-                value={selectedClinic?.name ?? selectedDoctor.clinic}
+                value={localizeDataText(store.lang, selectedClinic?.name ?? selectedDoctor.clinic)}
               />
               <SummaryRow
                 label={tr('Address', 'العنوان')}
                 value={
-                  selectedClinic?.address ??
-                  `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`
+                  selectedClinic?.address
+                    ? localizeDataText(store.lang, selectedClinic.address)
+                    : `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`
                 }
               />
               <Divider />
               <SummaryRow
                 label={tr('Date', 'التاريخ')}
-                value={formatDisplayDate(selectedDate, isAr)}
+                value={localizeDateLabel(store.lang, selectedDate)}
                 editLabel={store.t('edit')}
                 onEdit={() => setStep(3)}
               />
               <SummaryRow
                 label={tr('Time', 'الوقت')}
-                value={formatDisplayTime(selectedTime, isAr)}
+                value={localizeDateLabel(store.lang, selectedTime)}
                 editLabel={store.t('edit')}
                 onEdit={() => setStep(4)}
               />
@@ -824,7 +794,9 @@ export default function NewBookingScreen() {
                     <AppText style={{ ...typography.supportMedium, color: colors.brand.primary }}>
                       {idx + 1}.
                     </AppText>
-                    <AppText style={{ ...typography.support, flex: 1 }}>{question}</AppText>
+                    <AppText style={{ ...typography.support, flex: 1 }}>
+                      {localizeDataText(store.lang, question)}
+                    </AppText>
                   </View>
                 ))}
               </View>
@@ -838,7 +810,7 @@ export default function NewBookingScreen() {
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
               {tr(
                 `Confirm your physical appointment at ${selectedClinic?.name ?? selectedDoctor.clinic}.`,
-                `أكد موعدك الفعلي في ${selectedClinic?.name ?? selectedDoctor.clinic}.`,
+                `أكد موعدك الفعلي في ${localizeDataText(store.lang, selectedClinic?.name ?? selectedDoctor.clinic)}.`,
               )}
             </AppText>
 
@@ -848,21 +820,22 @@ export default function NewBookingScreen() {
                 <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
                   {tr(
                     `${selectedPet.name} with ${selectedDoctor.name}`,
-                    `${selectedPet.name} مع ${selectedDoctor.name}`,
+                    `${localizeDataText(store.lang, selectedPet.name)} مع ${localizeDataText(store.lang, selectedDoctor.name)}`,
                   )}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
                 <Icon name="Calendar" size={18} color={colors.text.secondary} />
                 <AppText style={typography.support}>
-                  {formatDisplayDate(selectedDate, isAr)} · {formatDisplayTime(selectedTime, isAr)}
+                  {localizeDateLabel(store.lang, selectedDate)} · {localizeDateLabel(store.lang, selectedTime)}
                 </AppText>
               </View>
               <View style={styles.infoRow}>
                 <Icon name="MapPin" size={18} color={colors.text.secondary} />
                 <AppText style={{ ...typography.support, flex: 1 }}>
-                  {selectedClinic?.address ??
-                    `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`}
+                  {selectedClinic?.address
+                    ? localizeDataText(store.lang, selectedClinic.address)
+                    : `${translateLocation(store.lang, selectedDoctor.location)}${isAr ? '، ' : ', '}${store.t('areaGiza')}`}
                 </AppText>
               </View>
               <Divider />
@@ -928,13 +901,19 @@ export default function NewBookingScreen() {
             <View style={[styles.card, { width: '100%' }]}>
               <SummaryRow
                 label={tr('Pet', 'الحيوان الأليف')}
-                value={`${confirmedAppointment.pet} (${translatePetLabel(store.lang, confirmedAppointment.animalType)})`}
+                value={`${localizeDataText(store.lang, confirmedAppointment.pet)} (${translatePetLabel(store.lang, confirmedAppointment.animalType)})`}
               />
-              <SummaryRow label={tr('Doctor', 'الطبيب')} value={confirmedAppointment.doctor} />
-              <SummaryRow label={tr('Clinic', 'العيادة')} value={confirmedAppointment.clinic} />
+              <SummaryRow
+                label={tr('Doctor', 'الطبيب')}
+                value={localizeDataText(store.lang, confirmedAppointment.doctor)}
+              />
+              <SummaryRow
+                label={tr('Clinic', 'العيادة')}
+                value={localizeDataText(store.lang, confirmedAppointment.clinic)}
+              />
               <SummaryRow
                 label={tr('Date & Time', 'التاريخ والوقت')}
-                value={`${formatDisplayDate(confirmedAppointment.date, isAr)} · ${formatDisplayTime(confirmedAppointment.time, isAr)}`}
+                value={`${localizeDateLabel(store.lang, confirmedAppointment.date)} · ${localizeDateLabel(store.lang, confirmedAppointment.time)}`}
               />
               <SummaryRow
                 label={tr('Fee', 'الرسوم')}
@@ -1142,6 +1121,18 @@ const styles = StyleSheet.create({
   },
   listGap: {
     gap: spacing.md,
+  },
+  addPetButton: {
+    minHeight: 48,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.lavenderSoft,
+    borderWidth: 1,
+    borderColor: colors.brand.lavender,
+    paddingHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
   card: {
     backgroundColor: colors.surface.card,
