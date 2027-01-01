@@ -40,6 +40,61 @@ function Button({
   const foreground = solid ? colors.text.inverse : colors.brand.primary;
   const borderColor = variant === 'secondary' ? colors.border.subtle : 'transparent';
   const busy = loading || success;
+  // Short-circuit when no custom style is passed (zero StyleSheet.flatten/object allocations).
+  let outerLayoutStyle: StyleProp<ViewStyle> = fullWidth ? styles.fullWidth : undefined;
+  let innerVisualStyle: ViewStyle | undefined;
+  let fillContainer = fullWidth;
+
+  if (style) {
+    // Hoist layout flex/sizing/margin props to AnimatedPressable's outer Pressable so `style={{ flex: 1 }}`
+    // inside flex-row footers never collapses button height in native Yoga (Android/iOS) and margins never
+    // overflow `width: '100%'` or expand the Pressable touch hit-box into dead margin.
+    const flatStyle = StyleSheet.flatten(style) ?? {};
+    const {
+      flex,
+      flexGrow,
+      flexShrink,
+      flexBasis,
+      width,
+      minWidth,
+      maxWidth,
+      alignSelf,
+      margin,
+      marginTop,
+      marginBottom,
+      marginLeft,
+      marginRight,
+      marginHorizontal,
+      marginVertical,
+      marginStart,
+      marginEnd,
+      ...restVisual
+    } = flatStyle;
+    const hasFlexLayout =
+      flex !== undefined || flexGrow !== undefined || flexShrink !== undefined || flexBasis !== undefined;
+    const hoisted: ViewStyle = {};
+    if (fullWidth) hoisted.width = '100%';
+    if (flex !== undefined) hoisted.flex = flex;
+    if (flexGrow !== undefined) hoisted.flexGrow = flexGrow;
+    if (flexShrink !== undefined) hoisted.flexShrink = flexShrink;
+    if (flexBasis !== undefined) hoisted.flexBasis = flexBasis;
+    if (width !== undefined) hoisted.width = width;
+    if (minWidth !== undefined) hoisted.minWidth = minWidth;
+    if (maxWidth !== undefined) hoisted.maxWidth = maxWidth;
+    if (alignSelf !== undefined) hoisted.alignSelf = alignSelf;
+    if (margin !== undefined) hoisted.margin = margin;
+    if (marginTop !== undefined) hoisted.marginTop = marginTop;
+    if (marginBottom !== undefined) hoisted.marginBottom = marginBottom;
+    if (marginLeft !== undefined) hoisted.marginLeft = marginLeft;
+    if (marginRight !== undefined) hoisted.marginRight = marginRight;
+    if (marginHorizontal !== undefined) hoisted.marginHorizontal = marginHorizontal;
+    if (marginVertical !== undefined) hoisted.marginVertical = marginVertical;
+    if (marginStart !== undefined) hoisted.marginStart = marginStart;
+    if (marginEnd !== undefined) hoisted.marginEnd = marginEnd;
+    outerLayoutStyle = Object.keys(hoisted).length > 0 ? hoisted : undefined;
+    innerVisualStyle = restVisual;
+    fillContainer = fullWidth || hasFlexLayout || width !== undefined;
+  }
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -49,16 +104,16 @@ function Button({
       onPress={onPress}
       haptic={variant === 'primary'}
       scaleTo={0.96}
-      containerStyle={fullWidth ? styles.fullWidth : undefined}
+      containerStyle={outerLayoutStyle}
       style={[
         styles.button,
         {
           backgroundColor,
           borderColor,
           borderWidth: variant === 'secondary' ? 1 : 0,
-          width: fullWidth ? '100%' : undefined,
+          width: fillContainer ? '100%' : undefined,
         },
-        style,
+        innerVisualStyle,
       ]}
     >
       {loading ? (

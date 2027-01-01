@@ -19,24 +19,36 @@ import { Icon } from './Icon';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const EASE_OUT_UI = Easing.bezier(0.23, 1, 0.32, 1);
 
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
+// Module-level singleton subscription so dozens of AnimatedPressable/FadeSlideIn instances
+// share one native AccessibilityInfo listener instead of mounting one per button/card.
+let reduceMotionCached = false;
+let reduceMotionInitialized = false;
+const reduceMotionListeners = new Set<(enabled: boolean) => void>();
+
+function ensureReduceMotionSubscription() {
+  if (reduceMotionInitialized) return;
+  reduceMotionInitialized = true;
+  AccessibilityInfo.isReduceMotionEnabled()
+    .then((enabled) => {
+      reduceMotionCached = Boolean(enabled);
+      reduceMotionListeners.forEach((cb) => cb(reduceMotionCached));
+    })
+    .catch(() => {});
+  AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+    reduceMotionCached = Boolean(enabled);
+    reduceMotionListeners.forEach((cb) => cb(reduceMotionCached));
+  });
+}
+
+export function useReduceMotion() {
+  const [reduce, setReduce] = useState(reduceMotionCached);
 
   useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (active) setReduce(Boolean(enabled));
-      })
-      .catch(() => {});
-
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
-      if (active) setReduce(Boolean(enabled));
-    });
-
+    ensureReduceMotionSubscription();
+    setReduce(reduceMotionCached);
+    reduceMotionListeners.add(setReduce);
     return () => {
-      active = false;
-      sub.remove();
+      reduceMotionListeners.delete(setReduce);
     };
   }, []);
 

@@ -6,7 +6,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { colors, layout, spacing } from '@/theme/tokens';
 
 export interface ScreenShellProps {
@@ -17,7 +17,13 @@ export interface ScreenShellProps {
   header?: ReactNode;
   footer?: ReactNode;
   scroll?: boolean;
+  /** Paints the status-bar safe area with a brand colour (e.g. purple hero screens). */
+  topInsetColor?: string;
+  /** Optional SafeAreaView edges override (e.g. omit 'bottom' on tab screens). */
+  edges?: readonly Edge[];
 }
+
+const DEFAULT_EDGES: readonly Edge[] = ['top', 'bottom', 'left', 'right'];
 
 export function ScreenShell({
   children,
@@ -27,7 +33,11 @@ export function ScreenShell({
   header,
   footer,
   scroll = false,
+  topInsetColor,
+  edges = DEFAULT_EDGES,
 }: ScreenShellProps) {
+  const insets = useSafeAreaInsets();
+  const effectiveEdges = topInsetColor ? edges.filter((edge) => edge !== 'top') : edges;
   const pageStyle: ViewStyle = {
     flex: 1,
     width: '100%',
@@ -42,7 +52,13 @@ export function ScreenShell({
   };
   return (
     <View style={{ flex: 1, backgroundColor }}>
-      <SafeAreaView style={pageStyle}>
+      <SafeAreaView edges={effectiveEdges} style={pageStyle}>
+        {topInsetColor && insets.top > 0 ? (
+          <View
+            pointerEvents="none"
+            style={[styles.topInset, { height: insets.top, backgroundColor: topInsetColor }]}
+          />
+        ) : null}
         {header ? <View style={styles.headerContainer}>{header}</View> : null}
         {scroll ? (
           <View style={styles.scrollContainer}>
@@ -68,6 +84,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.card,
     zIndex: 20,
     elevation: 6,
+  },
+  topInset: {
+    width: '100%',
+    zIndex: 30,
   },
   scrollContainer: {
     flex: 1,

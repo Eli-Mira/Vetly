@@ -12,12 +12,14 @@ import { Icon, type IconName } from './Icon';
 import { AppText } from './shared';
 
 export interface InputFieldProps extends Omit<TextInputProps, 'style'> {
-  label: string;
+  label?: string;
   leadingIcon?: IconName;
   trailingIcon?: IconName;
+  trailingAccessibilityLabel?: string;
   onTrailingPress?: () => void;
   helperText?: string;
   errorText?: string;
+  invalid?: boolean;
   valid?: boolean;
 }
 
@@ -25,27 +27,36 @@ export function InputField({
   label,
   leadingIcon,
   trailingIcon,
+  trailingAccessibilityLabel,
   onTrailingPress,
   helperText,
   errorText,
+  invalid = false,
   valid = false,
   editable = true,
   ...inputProps
 }: InputFieldProps) {
   const { isRTL } = useAppRtl();
   const [focused, setFocused] = useState(false);
-  const borderColor = errorText
-    ? colors.status.error
-    : valid
-      ? colors.status.success
-      : focused
-        ? colors.brand.primary
-        : colors.border.subtle;
+  const forceLtr =
+    inputProps.keyboardType === 'phone-pad' ||
+    inputProps.keyboardType === 'email-address' ||
+    inputProps.keyboardType === 'url';
+  const borderColor =
+    errorText || invalid
+      ? colors.status.error
+      : valid
+        ? colors.status.success
+        : focused
+          ? colors.brand.primary
+          : colors.border.subtle;
   return (
     <View style={styles.container}>
-      <AppText style={{ ...typography.supportMedium, marginBottom: spacing.sm }}>
-        {label}
-      </AppText>
+      {label ? (
+        <AppText style={{ ...typography.supportMedium, marginBottom: spacing.sm }}>
+          {label}
+        </AppText>
+      ) : null}
       <View
         style={[
           styles.field,
@@ -55,6 +66,7 @@ export function InputField({
         {leadingIcon ? <Icon name={leadingIcon} color={colors.text.secondary} /> : null}
         <TextInput
           {...inputProps}
+          accessibilityLabel={inputProps.accessibilityLabel ?? label}
           editable={editable}
           onBlur={(event) => {
             setFocused(false);
@@ -68,15 +80,15 @@ export function InputField({
           style={[
             styles.input,
             {
-              textAlign: isRTL ? 'right' : 'left',
-              writingDirection: isRTL ? 'rtl' : 'ltr',
+              textAlign: forceLtr ? 'left' : isRTL ? 'right' : 'left',
+              writingDirection: forceLtr ? 'ltr' : isRTL ? 'rtl' : 'ltr',
             },
           ]}
         />
         {trailingIcon && onTrailingPress ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isRTL ? 'إجراء الحقل' : 'Input action'}
+            accessibilityLabel={trailingAccessibilityLabel ?? (isRTL ? 'إجراء الحقل' : 'Input action')}
             onPress={onTrailingPress}
             style={styles.trailing}
           >
@@ -87,7 +99,9 @@ export function InputField({
         ) : null}
       </View>
       {errorText ? (
-        <AppText style={styles.error}>{errorText}</AppText>
+        <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+          {errorText}
+        </AppText>
       ) : helperText ? (
         <AppText style={styles.helper}>{helperText}</AppText>
       ) : null}
@@ -121,5 +135,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   helper: { ...typography.support, color: colors.text.secondary },
-  error: { ...typography.support, color: colors.status.error },
+  error: { ...typography.support, color: colors.status.errorText },
 });

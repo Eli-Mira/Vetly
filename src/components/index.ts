@@ -7,6 +7,7 @@ export {
   AnimatedStarRating,
   FadeSlideIn,
   SkeletonFade,
+  useReduceMotion,
   type AnimatedPressableProps,
   type AnimatedHeartButtonProps,
   type AnimatedStarRatingProps,

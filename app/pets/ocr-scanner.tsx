@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Platform,
@@ -18,6 +17,7 @@ import {
   AppText,
   Icon,
   PetAnimalIcon,
+  useReduceMotion,
   type IconName,
 } from '@/components';
 import { localizeDataText } from '@/i18n/data-localizer';
@@ -90,30 +90,6 @@ const MODE_GUIDE: Record<ScanMode, ModeGuideSpec> = {
     ghostLines: 3,
   },
 };
-
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (active) setReduce(Boolean(enabled));
-      })
-      .catch(() => {});
-
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
-      if (active) setReduce(Boolean(enabled));
-    });
-
-    return () => {
-      active = false;
-      sub.remove();
-    };
-  }, []);
-
-  return reduce;
-}
 
 function triggerHaptic(kind: 'light' | 'medium' = 'light') {
   if (Platform.OS === 'web') return;
@@ -230,10 +206,10 @@ export default function OcrScannerScreen() {
     }, 220);
   };
 
-  const laserTravel = Math.max(viewportHeight - 48, 120);
+  const laserTravel = Math.max(viewportHeight - 56, 140);
   const laserTranslateY = scanProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [24, laserTravel],
+    outputRange: [56, laserTravel],
   });
 
   const steps = [
@@ -254,7 +230,7 @@ export default function OcrScannerScreen() {
             haptic
             style={styles.glassCircleBtn}
           >
-            <Icon name="ChevronLeft" size={20} color={colors.text.inverse} flipInRTL />
+            <Icon name="ChevronLeft" size={20} color={colors.text.primary} flipInRTL />
           </AnimatedPressable>
 
           <ScrollView
@@ -281,13 +257,13 @@ export default function OcrScannerScreen() {
                   <PetAnimalIcon
                     category={pet.type}
                     size={16}
-                    color={active ? colors.text.inverse : colors.brand.lavender}
+                    color={active ? colors.text.inverse : colors.brand.primary}
                   />
                   <AppText
                     numberOfLines={1}
                     style={{
                       ...typography.supportMedium,
-                      color: active ? colors.text.inverse : 'rgba(255,255,255,0.84)',
+                      color: active ? colors.text.inverse : colors.text.body,
                       fontWeight: active ? '600' : '500',
                     }}
                   >
@@ -311,14 +287,19 @@ export default function OcrScannerScreen() {
             <Zap
               size={18}
               strokeWidth={1.85}
-              color={flashOn ? colors.accent.amber : colors.text.inverse}
+              color={flashOn ? FLASH_ICON : colors.text.primary}
               fill={flashOn ? colors.accent.amber : 'none'}
             />
           </AnimatedPressable>
         </View>
 
         {/* Compact 3-Step Workflow Progress Header */}
-        <View style={styles.stepperRow} accessibilityRole="summary">
+        <View
+          style={styles.stepperRow}
+          accessible
+          accessibilityRole="summary"
+          accessibilityLabel={tr('Step 1 of 3: Capture', 'الخطوة 1 من 3: التقاط')}
+        >
           {steps.map((step, idx) => (
             <View key={step.num} style={styles.stepItemWrap}>
               <View style={[styles.stepPill, step.active && styles.stepPillActive]}>
@@ -328,7 +309,7 @@ export default function OcrScannerScreen() {
                       fontSize: 10,
                       lineHeight: 12,
                       fontWeight: '700',
-                      color: step.active ? colors.brand.primary : 'rgba(255,255,255,0.6)',
+                      color: step.active ? colors.brand.primary : colors.text.body,
                     }}
                   >
                     {step.num}
@@ -339,7 +320,7 @@ export default function OcrScannerScreen() {
                   style={{
                     ...typography.chip,
                     fontWeight: step.active ? '700' : '500',
-                    color: step.active ? colors.text.inverse : 'rgba(255,255,255,0.58)',
+                    color: step.active ? colors.text.inverse : colors.text.secondary,
                   }}
                 >
                   {step.label}
@@ -386,7 +367,7 @@ export default function OcrScannerScreen() {
               </View>
 
               <View style={styles.hudModePill}>
-                <Icon name={activeGuide.icon} size={13} color={colors.brand.lavender} />
+                <Icon name={activeGuide.icon} size={13} color={colors.brand.primary} />
                 <AppText style={styles.hudModeText} numberOfLines={1}>
                   {tr(activeGuide.badgeEn, activeGuide.badgeAr)}
                 </AppText>
@@ -411,7 +392,7 @@ export default function OcrScannerScreen() {
                 ]}
               >
                 <View style={styles.ghostBadgeIcon}>
-                  <Icon name={activeGuide.icon} size={22} color={colors.brand.lavender} />
+                  <Icon name={activeGuide.icon} size={22} color={colors.brand.primary} />
                 </View>
 
                 <View style={styles.ghostLinesGroup}>
@@ -458,34 +439,33 @@ export default function OcrScannerScreen() {
               pointerEvents="none"
               style={[styles.capturePulseOverlay, { opacity: flashOpacity }]}
             />
-
-            {/* Floating Offline Queue Toast Pill */}
-            {queuedCount > 0 ? (
-              <View style={styles.queueToast}>
-                <View style={styles.queueToastDot} />
-                <View style={{ flex: 1 }}>
-                  <AppText style={styles.queueToastTitle} numberOfLines={1}>
-                    {store.t('queuedOfflineTitle').replace('{count}', String(queuedCount))}
-                  </AppText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={store.t('reviewBtn')}
-                  onPress={() => {
-                    triggerHaptic('light');
-                    navigateToReview('offline');
-                  }}
-                  style={styles.queueReviewPill}
-                >
-                  <AppText style={styles.queueReviewText}>{store.t('reviewBtn')}</AppText>
-                </Pressable>
-              </View>
-            ) : null}
           </View>
         </View>
 
         {/* Bottom Studio Camera Deck */}
         <View style={styles.deck}>
+          {/* Offline Queue Toast Pill (placed above mode strip so viewfinder corners & tips stay unobstructed) */}
+          {queuedCount > 0 ? (
+            <View style={styles.queueToast}>
+              <View style={styles.queueToastDot} />
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.queueToastTitle} numberOfLines={1}>
+                  {store.t('queuedOfflineTitle').replace('{count}', String(queuedCount))}
+                </AppText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={store.t('reviewBtn')}
+                onPress={() => {
+                  triggerHaptic('light');
+                  navigateToReview('offline');
+                }}
+                style={styles.queueReviewPill}
+              >
+                <AppText style={styles.queueReviewText}>{store.t('reviewBtn')}</AppText>
+              </Pressable>
+            </View>
+          ) : null}
           {/* Single Horizontal Scrollable Segmented Mode Pill Strip */}
           <ScrollView
             horizontal
@@ -510,14 +490,14 @@ export default function OcrScannerScreen() {
                   <Icon
                     name={spec.icon}
                     size={15}
-                    color={active ? colors.text.inverse : colors.brand.lavender}
+                    color={active ? colors.text.inverse : colors.brand.primary}
                   />
                   <AppText
                     numberOfLines={1}
                     style={{
                       ...typography.chip,
                       fontWeight: active ? '700' : '500',
-                      color: active ? colors.text.inverse : 'rgba(255,255,255,0.82)',
+                      color: active ? colors.text.inverse : colors.text.body,
                     }}
                   >
                     {translateRecordType(store.lang, item)}
@@ -543,7 +523,7 @@ export default function OcrScannerScreen() {
               <Icon
                 name="Clock"
                 size={14}
-                color={offlineQueue ? colors.accent.amber : colors.brand.lavender}
+                color={offlineQueue ? FLASH_ICON : colors.brand.primary}
               />
               <AppText style={styles.offlinePillLabel}>
                 {tr('Offline Queue', 'الحفظ بدون إنترنت')}
@@ -554,7 +534,7 @@ export default function OcrScannerScreen() {
                     fontSize: 10,
                     lineHeight: 13,
                     fontWeight: '700',
-                    color: offlineQueue ? '#0B0816' : 'rgba(255,255,255,0.72)',
+                    color: offlineQueue ? colors.text.primary : colors.text.body,
                   }}
                 >
                   {offlineQueue ? tr('ON', 'مفعّل') : tr('OFF', 'إيقاف')}
@@ -572,7 +552,7 @@ export default function OcrScannerScreen() {
               scaleTo={0.94}
               style={styles.sideGlassBtn}
             >
-              <GalleryIcon size={20} strokeWidth={1.75} color={colors.text.inverse} />
+              <GalleryIcon size={20} strokeWidth={1.75} color={colors.text.primary} />
               <AppText style={styles.sideGlassLabel} numberOfLines={1}>
                 {store.t('galleryBtn')}
               </AppText>
@@ -604,7 +584,7 @@ export default function OcrScannerScreen() {
               scaleTo={0.94}
               style={styles.sideGlassBtn}
             >
-              <Icon name="Paperclip" size={20} color={colors.text.inverse} />
+              <Icon name="Paperclip" size={20} color={colors.text.primary} />
               <AppText style={styles.sideGlassLabel} numberOfLines={1}>
                 {tr('PDF', 'PDF')}
               </AppText>
@@ -616,21 +596,22 @@ export default function OcrScannerScreen() {
   );
 }
 
-const DARKROOM_BG = '#0B0816';
-const GLASS_FILL = 'rgba(255, 255, 255, 0.08)';
-const GLASS_BORDER = 'rgba(255, 255, 255, 0.14)';
+const PAGE_BG = colors.surface.bg;
+const PILL_FILL = colors.surface.card;
+const PILL_BORDER = colors.border.subtle;
+const FLASH_ICON = '#B45309';
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: DARKROOM_BG,
+    backgroundColor: PAGE_BG,
   },
   frame: {
     flex: 1,
     width: '100%',
     maxWidth: Platform.OS === 'web' ? layout.mobileFrameMaxWidth : undefined,
     alignSelf: Platform.OS === 'web' ? 'center' : undefined,
-    backgroundColor: DARKROOM_BG,
+    backgroundColor: PAGE_BG,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
     paddingBottom: spacing.md,
@@ -646,15 +627,15 @@ const styles = StyleSheet.create({
     width: layout.minTouchTarget,
     height: layout.minTouchTarget,
     borderRadius: radii.full,
-    backgroundColor: GLASS_FILL,
+    backgroundColor: PILL_FILL,
     borderWidth: 1,
-    borderColor: GLASS_BORDER,
+    borderColor: PILL_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
   },
   flashActiveBtn: {
-    backgroundColor: 'rgba(255, 159, 28, 0.16)',
-    borderColor: 'rgba(255, 159, 28, 0.55)',
+    backgroundColor: colors.accent.amberBg,
+    borderColor: colors.status.warningBorder,
   },
   petScroll: {
     flex: 1,
@@ -665,19 +646,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   petPill: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.full,
-    backgroundColor: GLASS_FILL,
+    backgroundColor: PILL_FILL,
     borderWidth: 1,
-    borderColor: GLASS_BORDER,
+    borderColor: PILL_BORDER,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   petPillActive: {
     backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.scale[300],
+    borderColor: colors.brand.primary,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -696,19 +677,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: colors.surface.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: colors.border.subtle,
   },
   stepPillActive: {
     backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.scale[300],
+    borderColor: colors.brand.primary,
   },
   stepDot: {
     width: 16,
     height: 16,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: colors.surface.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -718,7 +699,7 @@ const styles = StyleSheet.create({
   stepConnector: {
     width: 14,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: colors.border.strong,
     marginHorizontal: 4,
   },
   stageWrap: {
@@ -729,9 +710,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 260,
     borderRadius: 24,
-    backgroundColor: '#130E24',
+    backgroundColor: colors.brand.lavenderSoft,
     borderWidth: 1,
-    borderColor: 'rgba(197, 178, 255, 0.18)',
+    borderColor: colors.brand.lavender,
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'space-between',
@@ -751,9 +732,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(11, 8, 22, 0.72)',
+    backgroundColor: colors.surface.card,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: colors.border.subtle,
     flexShrink: 1,
   },
   statusDot: {
@@ -763,7 +744,7 @@ const styles = StyleSheet.create({
   },
   hudPillText: {
     ...typography.chip,
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: colors.text.primary,
     fontWeight: '600',
   },
   hudModePill: {
@@ -773,20 +754,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(77, 38, 224, 0.28)',
+    backgroundColor: colors.brand.scale[100],
     borderWidth: 1,
-    borderColor: 'rgba(197, 178, 255, 0.34)',
+    borderColor: colors.brand.lavender,
   },
   hudModeText: {
     ...typography.chip,
-    color: colors.brand.lavender,
+    color: colors.brand.primary,
     fontWeight: '600',
   },
   corner: {
     position: 'absolute',
     width: 28,
     height: 28,
-    borderColor: colors.brand.scale[400],
+    borderColor: colors.brand.primary,
     zIndex: 2,
   },
   cornerTL: {
@@ -827,8 +808,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: 'rgba(197, 178, 255, 0.42)',
-    backgroundColor: 'rgba(77, 38, 224, 0.08)',
+    borderColor: colors.brand.scale[400],
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
@@ -839,9 +820,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: 'rgba(126, 89, 255, 0.22)',
+    backgroundColor: colors.brand.scale[100],
     borderWidth: 1,
-    borderColor: 'rgba(197, 178, 255, 0.35)',
+    borderColor: colors.brand.lavender,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -853,11 +834,11 @@ const styles = StyleSheet.create({
   ghostBar: {
     height: 5,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(197, 178, 255, 0.2)',
+    backgroundColor: colors.brand.lavender,
   },
   guideHeadline: {
     ...typography.supportMedium,
-    color: colors.text.inverse,
+    color: colors.text.primary,
     textAlign: 'center',
   },
   hudBottomHint: {
@@ -867,7 +848,7 @@ const styles = StyleSheet.create({
   },
   hudHintText: {
     ...typography.chip,
-    color: 'rgba(197, 178, 255, 0.88)',
+    color: colors.text.body,
     textAlign: 'center',
   },
   laserTrack: {
@@ -885,12 +866,12 @@ const styles = StyleSheet.create({
     right: 0,
     height: 18,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(126, 89, 255, 0.22)',
+    backgroundColor: 'rgba(77, 38, 224, 0.16)',
   },
   laserCore: {
     height: 2,
     borderRadius: radii.full,
-    backgroundColor: colors.brand.lavender,
+    backgroundColor: colors.brand.primary,
   },
   capturePulseOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -898,10 +879,6 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   queueToast: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    bottom: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -909,10 +886,9 @@ const styles = StyleSheet.create({
     paddingEnd: spacing.xs,
     paddingVertical: spacing.xs,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(19, 14, 36, 0.94)',
+    backgroundColor: colors.surface.card,
     borderWidth: 1,
-    borderColor: 'rgba(197, 178, 255, 0.42)',
-    zIndex: 6,
+    borderColor: colors.brand.scale[400],
   },
   queueToastDot: {
     width: 8,
@@ -922,11 +898,11 @@ const styles = StyleSheet.create({
   },
   queueToastTitle: {
     ...typography.chip,
-    color: colors.text.inverse,
+    color: colors.text.primary,
     fontWeight: '600',
   },
   queueReviewPill: {
-    minHeight: 34,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.full,
     backgroundColor: colors.brand.primary,
@@ -947,50 +923,50 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   modePill: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radii.full,
-    backgroundColor: GLASS_FILL,
+    backgroundColor: PILL_FILL,
     borderWidth: 1,
-    borderColor: GLASS_BORDER,
+    borderColor: PILL_BORDER,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   modePillActive: {
     backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.scale[300],
+    borderColor: colors.brand.primary,
   },
   offlineToggleWrap: {
     alignItems: 'center',
   },
   offlinePill: {
-    minHeight: 36,
+    minHeight: 44,
     paddingStart: 12,
     paddingEnd: 8,
     paddingVertical: 5,
     borderRadius: radii.full,
-    backgroundColor: GLASS_FILL,
+    backgroundColor: PILL_FILL,
     borderWidth: 1,
-    borderColor: GLASS_BORDER,
+    borderColor: PILL_BORDER,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
   },
   offlinePillActive: {
-    backgroundColor: 'rgba(255, 159, 28, 0.14)',
-    borderColor: 'rgba(255, 159, 28, 0.45)',
+    backgroundColor: colors.accent.amberBg,
+    borderColor: colors.status.warningBorder,
   },
   offlinePillLabel: {
     ...typography.chip,
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: colors.text.primary,
     fontWeight: '600',
   },
   offlineStateTag: {
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: colors.surface.soft,
   },
   offlineStateTagOn: {
     backgroundColor: colors.accent.amber,
@@ -1008,16 +984,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radii.full,
-    backgroundColor: GLASS_FILL,
+    backgroundColor: PILL_FILL,
     borderWidth: 1,
-    borderColor: GLASS_BORDER,
+    borderColor: PILL_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
   sideGlassLabel: {
     ...typography.chip,
-    color: 'rgba(255, 255, 255, 0.92)',
+    color: colors.text.primary,
     fontWeight: '600',
   },
   shutterRing: {
@@ -1025,13 +1001,13 @@ const styles = StyleSheet.create({
     height: 76,
     borderRadius: radii.full,
     borderWidth: 3,
-    borderColor: colors.text.inverse,
+    borderColor: colors.brand.scale[400],
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(77, 38, 224, 0.18)',
+    backgroundColor: colors.brand.lavenderSoft,
   },
   shutterRingCapturing: {
-    borderColor: colors.brand.lavender,
+    borderColor: colors.brand.primary,
   },
   shutterCore: {
     width: 60,
