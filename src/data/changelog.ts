@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.5.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -10,6 +10,24 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.5.1',
+    date: 'January 2027',
+    title: 'Purple Home & SignUp Heroes, Light OCR Studio & Edit Profile Fix',
+    titleAr: 'واجهة بنفسجية للرئيسية وإنشاء الحساب، ماسح نهاري وإصلاح أزرار الملف الشخصي',
+    highlights: [
+      'New Paw Purple curved hero header on Home with straddling search bar and seamless light status bar',
+      'Smart Document Scanner (OCR) switched to crisp Light Mode with 44px touch targets and unobstructed scan guides',
+      'Fixed Edit Profile Cancel & Save Changes buttons in a pinned bottom bar across all Android screen sizes',
+      'Redesigned Create Account upper hero with aligned Egyptian +20 phone field, Mail icons, WCAG AA contrast & live in-app updates',
+    ],
+    highlightsAr: [
+      'ترويسة بنفسجية منحنية جديدة في الرئيسية مع شريط بحث متداخل وشريط حالة متناسق',
+      'تحويل ماسح المستندات الذكي (OCR) إلى الوضع النهاري الواضح بأزرار مريحة ودليل مسح غير محجوب',
+      'إصلاح ظهور زري إلغاء وحفظ التغييرات في شريط سفلي ثابت داخل تعديل الملف الشخصي على كل مقاسات أندرويد',
+      'تطوير الجزء العلوي لإنشاء الحساب ومحاذاة رقم الهاتف المصري (+20) وأيقونات البريد وتباين أفضل وتحديثات فورية داخل التطبيق',
+    ],
+  },
   {
     version: '2.5.0',
     date: 'December 2026',
