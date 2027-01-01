@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useIsFocused } from '@react-navigation/native';
 import {
   AnimatedPressable,
   AppText,
@@ -27,6 +29,7 @@ import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tok
 
 const PAW_PURPLE = '#4D26E0';
 const AMBER = '#FF9F1C';
+const HERO_TEXT_SOFT = 'rgba(255, 255, 255, 0.86)';
 const EMERALD = '#10B981';
 
 const SERVICE_ROUTES: Record<MainServiceId, Href> = {
@@ -58,13 +61,23 @@ export default function HomeScreen() {
   const isDueSoon = reminder?.status === 'Due Soon';
   const isGiven = reminder?.status === 'Given';
 
+  const isFocused = useIsFocused();
+
   const handleSelectService = (serviceId: MainServiceId) => {
     setActiveService(serviceId);
     router.push(SERVICE_ROUTES[serviceId]);
   };
 
   return (
-    <ScreenShell noPadding rtl={store.isRTL}>
+    <ScreenShell
+      noPadding
+      rtl={store.isRTL}
+      edges={['left', 'right']}
+      topInsetColor={contentReady ? PAW_PURPLE : undefined}
+    >
+      {isFocused && contentReady ? (
+        <StatusBar style="light" backgroundColor={PAW_PURPLE} translucent={false} />
+      ) : null}
       {!contentReady ? (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <HomeSkeleton />
@@ -76,130 +89,144 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
-        {/* 1. Header */}
-        <FadeSlideIn delay={0}>
-          <View style={styles.header}>
-            <VetlyLogo size={36} />
-            <AnimatedPressable
-              containerStyle={{ flex: 1, minWidth: 0 }}
-              style={styles.locationPill}
-              scaleTo={0.98}
-              onPress={() => router.push('/discovery/location')}
-              accessibilityRole="button"
-              accessibilityLabel={store.t('selectGovernorate')}
-            >
-              <Icon name="MapPin" size={16} color={PAW_PURPLE} />
-              <AppText style={styles.locationText} numberOfLines={1}>
-                {translateLocation(store.lang, store.user.location)}
-              </AppText>
-              <Icon name="ChevronDown" size={16} color={colors.text.secondary} />
-            </AnimatedPressable>
-            <AnimatedPressable
-              style={styles.iconButton}
-              scaleTo={0.92}
-              onPress={() => router.push('/account/notifications')}
-              accessibilityRole="button"
-              accessibilityLabel={store.t('notificationsCenter')}
-            >
-              <Icon name="Bell" size={22} color={colors.text.primary} />
-              {unread ? <View style={styles.unread} /> : null}
-            </AnimatedPressable>
-            <AnimatedPressable
-              scaleTo={0.94}
-              onPress={() => router.push('/(tabs)/profile')}
-              accessibilityRole="button"
-              accessibilityLabel={store.t('tabProfile')}
-            >
-              <Avatar
-                uri={store.user.avatarUrl}
-                initials={initialsFromName(store.user.fullName)}
-                size={44}
-              />
-            </AnimatedPressable>
+        {/* 1. Purple hero: header + greeting + straddling search (no negative-margin touch clipping) */}
+        <View style={styles.heroWrap}>
+          <View style={styles.heroBg} pointerEvents="none">
+            <View style={styles.heroBlobA} />
+            <View style={styles.heroBlobB} />
           </View>
-        </FadeSlideIn>
+          <View style={styles.heroContent}>
+            <FadeSlideIn delay={0}>
+              <View style={styles.header}>
+                <VetlyLogo size={36} variant="white" />
+                <AnimatedPressable
+                  containerStyle={{ flex: 1, minWidth: 0 }}
+                  style={styles.locationPill}
+                  scaleTo={0.98}
+                  onPress={() => router.push('/discovery/location')}
+                  accessibilityRole="button"
+                  accessibilityLabel={store.t('selectGovernorate')}
+                >
+                  <Icon name="MapPin" size={16} color={PAW_PURPLE} />
+                  <AppText style={styles.locationText} numberOfLines={1}>
+                    {translateLocation(store.lang, store.user.location)}
+                  </AppText>
+                  <Icon name="ChevronDown" size={16} color={colors.text.secondary} />
+                </AnimatedPressable>
+                <AnimatedPressable
+                  style={styles.iconButton}
+                  scaleTo={0.92}
+                  onPress={() => router.push('/account/notifications')}
+                  accessibilityRole="button"
+                  accessibilityLabel={store.t('notificationsCenter')}
+                >
+                  <Icon name="Bell" size={22} color={colors.text.inverse} />
+                  {unread ? <View style={styles.unread} /> : null}
+                </AnimatedPressable>
+                <AnimatedPressable
+                  scaleTo={0.94}
+                  onPress={() => router.push('/(tabs)/profile')}
+                  accessibilityRole="button"
+                  accessibilityLabel={store.t('tabProfile')}
+                >
+                  <View style={styles.avatarRing}>
+                    <Avatar
+                      uri={store.user.avatarUrl}
+                      initials={initialsFromName(store.user.fullName)}
+                      size={40}
+                    />
+                  </View>
+                </AnimatedPressable>
+              </View>
+            </FadeSlideIn>
 
-        {/* 2. Greeting + Hero Title + Search Bar */}
-        <FadeSlideIn delay={35}>
-          <View style={styles.heroBlock}>
-            <View style={styles.welcome}>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {store.t('helloPrefix')} {localizeDataText(store.lang, store.user.firstName)}!
-              </AppText>
-              <AppText style={typography.largeSection}>{store.t('heroTitle')}</AppText>
-              <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {store.t('heroSubtitle')}
-              </AppText>
-            </View>
+            <FadeSlideIn delay={35}>
+              <View style={styles.welcome}>
+                <AppText style={{ ...typography.support, color: HERO_TEXT_SOFT }}>
+                  {store.t('helloPrefix')} {localizeDataText(store.lang, store.user.firstName)}!
+                </AppText>
+                <AppText style={{ ...typography.largeSection, color: colors.text.inverse }}>
+                  {store.t('heroTitle')}
+                </AppText>
+                <AppText style={{ ...typography.support, color: HERO_TEXT_SOFT }}>
+                  {store.t('heroSubtitle')}
+                </AppText>
+              </View>
 
-            <AnimatedPressable
-              style={styles.searchBar}
-              scaleTo={0.985}
-              onPress={() => router.push('/(tabs)/search')}
-              accessibilityRole="button"
-              accessibilityLabel={store.t('searchPlaceholder')}
-            >
-              <Icon name="Search" size={20} color={PAW_PURPLE} />
-              <AppText style={{ ...typography.body, color: colors.text.secondary, flex: 1 }} numberOfLines={1}>
-                {store.t('searchPlaceholder')}
-              </AppText>
-            </AnimatedPressable>
+              <AnimatedPressable
+                style={styles.searchBar}
+                scaleTo={0.985}
+                onPress={() => router.push('/(tabs)/search')}
+                accessibilityRole="button"
+                accessibilityLabel={store.t('searchPlaceholder')}
+              >
+                <Icon name="Search" size={20} color={PAW_PURPLE} />
+                <AppText style={{ ...typography.body, color: colors.text.secondary, flex: 1 }} numberOfLines={1}>
+                  {store.t('searchPlaceholder')}
+                </AppText>
+              </AnimatedPressable>
+            </FadeSlideIn>
           </View>
-        </FadeSlideIn>
+        </View>
 
-        {/* 3. Today's Care Card (Standalone) */}
+        <View style={styles.body}>
+
+        {/* 3. Today's Care Card (Standalone — non-nested sibling controls for a11y + web hydration) */}
         <FadeSlideIn delay={70}>
-          <AnimatedPressable
-            style={styles.careCard}
-            scaleTo={0.985}
-            onPress={() => router.push('/pets/reminders')}
-            accessibilityRole="button"
-            accessibilityLabel={store.t('todaysCare')}
-          >
-            <View
-              style={[
-                styles.careIconWrap,
-                isGiven && { backgroundColor: '#ECFDF5' },
-                isDueSoon && { backgroundColor: '#FFF7ED' },
-              ]}
+          <View style={styles.careCard}>
+            <AnimatedPressable
+              containerStyle={styles.careMainHit}
+              style={styles.careMain}
+              scaleTo={0.985}
+              onPress={() => router.push('/pets/reminders')}
+              accessibilityRole="button"
+              accessibilityLabel={store.t('todaysCare')}
             >
-              <Icon
-                name={isGiven ? 'CheckCircle2' : 'Pill'}
-                size={18}
-                color={isGiven ? EMERALD : isDueSoon ? AMBER : PAW_PURPLE}
-              />
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
-                {store.t('todaysCare')}
-              </AppText>
-              {reminder ? (
-                <AppText style={typography.supportMedium} numberOfLines={1}>
-                  {reminderPet ? `${localizeDataText(store.lang, reminderPet.name)} · ` : ''}
-                  {localizeDataText(store.lang, reminder.title)}
+              <View
+                style={[
+                  styles.careIconWrap,
+                  isGiven && { backgroundColor: '#ECFDF5' },
+                  isDueSoon && { backgroundColor: '#FFF7ED' },
+                ]}
+              >
+                <Icon
+                  name={isGiven ? 'CheckCircle2' : 'Pill'}
+                  size={18}
+                  color={isGiven ? EMERALD : isDueSoon ? AMBER : PAW_PURPLE}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                  {store.t('todaysCare')}
                 </AppText>
-              ) : (
-                <AppText style={typography.supportMedium}>{store.t('allCaughtUpToday')}</AppText>
-              )}
-              {isGiven && reminder ? (
-                <AppText style={{ ...typography.chip, color: EMERALD }} numberOfLines={1}>
-                  {store.t('alreadyGiven')} {localizeDataText(store.lang, reminder.loggedBy ?? store.user.firstName)}
-                  {reminder.loggedAt ? ` · ${localizeDateLabel(store.lang, reminder.loggedAt)}` : ''}
-                </AppText>
+                {reminder ? (
+                  <AppText style={typography.supportMedium} numberOfLines={1}>
+                    {reminderPet ? `${localizeDataText(store.lang, reminderPet.name)} · ` : ''}
+                    {localizeDataText(store.lang, reminder.title)}
+                  </AppText>
+                ) : (
+                  <AppText style={typography.supportMedium}>{store.t('allCaughtUpToday')}</AppText>
+                )}
+                {isGiven && reminder ? (
+                  <AppText style={{ ...typography.chip, color: colors.status.successText }} numberOfLines={1}>
+                    {store.t('alreadyGiven')} {localizeDataText(store.lang, reminder.loggedBy ?? store.user.firstName)}
+                    {reminder.loggedAt ? ` · ${localizeDateLabel(store.lang, reminder.loggedAt)}` : ''}
+                  </AppText>
+                ) : null}
+                {isDueSoon && reminder?.dueDate ? (
+                  <AppText style={{ ...typography.chip, color: colors.status.warningText }} numberOfLines={1}>
+                    {store.t('duePrefix')} {localizeDateLabel(store.lang, reminder.dueDate)}
+                  </AppText>
+                ) : null}
+              </View>
+              {!reminder || isGiven ? (
+                <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
               ) : null}
-              {isDueSoon && reminder?.dueDate ? (
-                <AppText style={{ ...typography.chip, color: AMBER }} numberOfLines={1}>
-                  {store.t('duePrefix')} {localizeDateLabel(store.lang, reminder.dueDate)}
-                </AppText>
-              ) : null}
-            </View>
+            </AnimatedPressable>
             {reminder && !isGiven ? (
               <Pressable
                 style={styles.markGivenPill}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  store.logDose(reminder.id);
-                }}
+                onPress={() => store.logDose(reminder.id)}
                 accessibilityRole="button"
                 accessibilityLabel={store.t('markGiven')}
               >
@@ -208,10 +235,8 @@ export default function HomeScreen() {
                   {store.t('markGiven')}
                 </AppText>
               </Pressable>
-            ) : (
-              <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
-            )}
-          </AnimatedPressable>
+            ) : null}
+          </View>
         </FadeSlideIn>
 
         {/* 4. Main Services Horizontal Scroll */}
@@ -390,6 +415,7 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         ) : null}
+        </View>
       </ScrollView>
       </SkeletonFade>
       )}
@@ -413,7 +439,50 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl + 64 },
+  content: { paddingBottom: spacing.xxxl + 64 },
+  body: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  heroWrap: {
+    position: 'relative',
+  },
+  heroBg: {
+    position: 'absolute',
+    top: -360,
+    left: 0,
+    right: 0,
+    bottom: 26,
+    backgroundColor: PAW_PURPLE,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    overflow: 'hidden',
+  },
+  heroContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: spacing.md,
+  },
+  heroBlobA: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    top: 270,
+    end: -70,
+    backgroundColor: 'rgba(197, 178, 255, 0.18)',
+  },
+  heroBlobB: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    bottom: -60,
+    start: -50,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  avatarRing: {
+    padding: 2,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   locationPill: {
     height: layout.minTouchTarget,
@@ -436,15 +505,16 @@ const styles = StyleSheet.create({
   },
   unread: {
     position: 'absolute',
-    right: 9,
+    end: 9,
     top: 9,
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.status.error,
+    backgroundColor: AMBER,
+    borderWidth: 1.5,
+    borderColor: PAW_PURPLE,
   },
-  heroBlock: { gap: spacing.md },
-  welcome: { gap: spacing.xs },
+  welcome: { gap: spacing.xs, marginBottom: spacing.md },
   searchBar: {
     height: 52,
     flexDirection: 'row',
@@ -461,7 +531,7 @@ const styles = StyleSheet.create({
     minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: colors.surface.card,
     borderWidth: 1,
     borderColor: colors.border.subtle,
@@ -469,6 +539,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     ...shadows.card,
+  },
+  careMainHit: {
+    flex: 1,
+    minWidth: 0,
+  },
+  careMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   careIconWrap: {
     width: 40,

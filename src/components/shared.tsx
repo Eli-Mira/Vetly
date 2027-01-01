@@ -6,6 +6,7 @@ import {
   View,
   type ImageStyle,
   type StyleProp,
+  type TextProps,
   type TextStyle,
 } from 'react-native';
 import { colors, fonts, radii } from '@/theme/tokens';
@@ -35,11 +36,21 @@ export interface AppTextProps {
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
   accessibilityLabel?: string;
+  accessibilityRole?: TextProps['accessibilityRole'];
+  accessibilityLiveRegion?: TextProps['accessibilityLiveRegion'];
 }
 
-export function AppText({ children, style, numberOfLines, accessibilityLabel }: AppTextProps) {
-  const flattened = StyleSheet.flatten(style);
-  const useArabicFont = containsArabic(children) && !flattened?.fontFamily;
+export function AppText({
+  children,
+  style,
+  numberOfLines,
+  accessibilityLabel,
+  accessibilityRole,
+  accessibilityLiveRegion,
+}: AppTextProps) {
+  const hasArabic = containsArabic(children);
+  const flattened = hasArabic ? StyleSheet.flatten(style) : undefined;
+  const useArabicFont = hasArabic && !flattened?.fontFamily;
   const arabicStyle: TextStyle | undefined = useArabicFont
     ? { fontFamily: cairoFontForWeight(flattened?.fontWeight), fontWeight: 'normal' }
     : undefined;
@@ -47,6 +58,8 @@ export function AppText({ children, style, numberOfLines, accessibilityLabel }: 
   return (
     <Text
       accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityRole}
+      accessibilityLiveRegion={accessibilityLiveRegion}
       numberOfLines={numberOfLines}
       style={[{ color: colors.text.primary }, style, arabicStyle]}
     >

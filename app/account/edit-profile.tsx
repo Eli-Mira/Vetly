@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppText,
   Avatar,
@@ -28,6 +29,8 @@ const GENDER_AR: Record<NonNullable<UserProfile['gender']>, string> = {
 
 export default function EditProfileScreen() {
   const store = useVetlyStore();
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView>(null);
   const isAr = store.lang === 'ar';
   const tr = (en: string, ar: string) => (isAr ? ar : en);
 
@@ -76,6 +79,7 @@ export default function EditProfileScreen() {
     });
     setErrors({});
     setSavedBanner(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
   return (
@@ -97,31 +101,26 @@ export default function EditProfileScreen() {
           </AppText>
         </View>
       }
-      footer={
-        <View style={styles.footer}>
-          <SecondaryButton label={store.t('cancelLabel')} onPress={() => router.back()} style={{ flex: 1 }} />
-          <PrimaryButton
-            label={store.t('saveChanges')}
-            success={savedBanner}
-            onPress={handleSave}
-            style={{ flex: 1 }}
-          />
-        </View>
-      }
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 68 : 0}
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={scrollRef}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
         >
           {savedBanner ? (
-            <View style={styles.feedbackBanner}>
-              <Icon name="CheckCircle2" size={18} color={colors.status.success} />
-              <AppText style={{ ...typography.supportMedium, color: colors.status.success, flex: 1 }}>
+            <View
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={styles.feedbackBanner}
+            >
+              <Icon name="CheckCircle2" size={18} color={colors.status.successText} />
+              <AppText style={{ ...typography.supportMedium, color: colors.status.successText, flex: 1 }}>
                 {store.t('profileSavedMsg')}
               </AppText>
             </View>
@@ -162,8 +161,8 @@ export default function EditProfileScreen() {
                     }}
                     style={styles.removeBtn}
                   >
-                    <Icon name="Trash2" size={16} color={colors.status.error} />
-                    <AppText style={{ ...typography.supportMedium, color: colors.status.error }}>
+                    <Icon name="Trash2" size={16} color={colors.status.errorText} />
+                    <AppText style={{ ...typography.supportMedium, color: colors.status.errorText }}>
                       {store.t('removeBtn')}
                     </AppText>
                   </Pressable>
@@ -201,6 +200,7 @@ export default function EditProfileScreen() {
 
           <InputField
             label={`${store.t('emailLabel')} *`}
+            leadingIcon="Mail"
             placeholder="sarah.mahmoud@example.com"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -244,7 +244,17 @@ export default function EditProfileScreen() {
               })}
             </View>
           </View>
+
         </ScrollView>
+
+        <View style={styles.footerBar}>
+          <View style={styles.actionCell}>
+            <SecondaryButton label={store.t('cancelLabel')} onPress={() => router.back()} fullWidth />
+          </View>
+          <View style={styles.actionCell}>
+            <PrimaryButton label={store.t('saveChanges')} success={savedBanner} onPress={handleSave} fullWidth />
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </ScreenShell>
   );
@@ -330,10 +340,12 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.primary,
     backgroundColor: colors.brand.lavenderSoft,
   },
-  footer: {
+  actionCell: { flex: 1 },
+  footerBar: {
     flexDirection: 'row',
     gap: spacing.md,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border.subtle,
     backgroundColor: colors.surface.card,

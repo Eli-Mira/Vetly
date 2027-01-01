@@ -14,25 +14,30 @@ import { WhatsNewModal } from '@/components/WhatsNewModal';
 import { VetlyStoreProvider, useVetlyStore } from '@/store/vetly-store';
 import { colors, layout } from '@/theme/tokens';
 
-function RootNavigator() {
+function WhatsNewModalHost() {
   const store = useVetlyStore();
+  return (
+    <WhatsNewModal
+      visible={store.whatsNewVisible}
+      onClose={store.dismissWhatsNew}
+      lastSeenVersion={store.lastSeenVersion}
+      lang={store.lang}
+      updateStatus={store.updateStatus}
+      updateError={store.updateErrorMessage}
+      onApplyUpdate={() => {
+        void store.applyInAppUpdateNow();
+      }}
+    />
+  );
+}
 
+function RootNavigator() {
   return (
     <>
       <StatusBar style="dark" backgroundColor={colors.surface.bg} />
       <Stack screenOptions={{ headerShown: false }} />
       <UpdateNotificationBanner />
-      <WhatsNewModal
-        visible={store.whatsNewVisible}
-        onClose={store.dismissWhatsNew}
-        lastSeenVersion={store.lastSeenVersion}
-        lang={store.lang}
-        updateStatus={store.updateStatus}
-        updateError={store.updateErrorMessage}
-        onApplyUpdate={() => {
-          void store.applyInAppUpdateNow();
-        }}
-      />
+      <WhatsNewModalHost />
     </>
   );
 }

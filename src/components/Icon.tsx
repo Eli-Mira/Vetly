@@ -10,7 +10,7 @@ export type IconName =
   | 'ShieldCheck' | 'CheckCircle2' | 'AlertTriangle' | 'XCircle'
   | 'ChevronLeft' | 'ChevronRight' | 'ChevronDown' | 'Plus' | 'X'
   | 'Camera' | 'QrCode' | 'Share2' | 'Sparkles' | 'Paperclip' | 'Send'
-  | 'Globe' | 'Phone' | 'Lock' | 'Eye' | 'EyeOff' | 'Trash2' | 'Edit3'
+  | 'Globe' | 'Phone' | 'Mail' | 'Lock' | 'Eye' | 'EyeOff' | 'Trash2' | 'Edit3'
   | 'Check' | 'HelpCircle' | 'LogOut' | 'RotateCcw' | 'ArrowUpDown'
   | 'Map' | 'List' | 'Download' | 'Copy' | 'Users' | 'Activity' | 'Scale'
   | 'Syringe' | 'Pill' | 'Utensils' | 'ShieldAlert' | 'ExternalLink'
@@ -53,6 +53,7 @@ const iconMap: Record<IconName, Lucide.LucideIcon> = {
   Send: Lucide.Send,
   Globe: Lucide.Globe,
   Phone: Lucide.Phone,
+  Mail: Lucide.Mail,
   Lock: Lucide.Lock,
   Eye: Lucide.Eye,
   EyeOff: Lucide.EyeOff,
