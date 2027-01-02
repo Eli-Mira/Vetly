@@ -19,7 +19,17 @@ import {
   initialsFromName,
 } from '@/components';
 import { BOOKING_DATES, TIME_SLOTS } from '@/data/canonical-dataset';
-import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
+import {
+  buildBookAgainRoute,
+  getAppointmentPetIds,
+  getAppointmentSpeciesIcon,
+  hasRescheduleConflict,
+} from '@/domain/booking';
+import {
+  localizeAppointmentPetNames,
+  localizeDataText,
+  localizeDateLabel,
+} from '@/i18n/data-localizer';
 import { translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -94,7 +104,12 @@ export default function AppointmentDetailsScreen() {
 
   const doctor = store.doctors.find((d) => d.id === appointment.doctorId);
   const clinic = store.clinics.find((c) => c.id === appointment.clinicId);
-  const pet = store.pets.find((p) => p.id === appointment.petId);
+  const appointmentPetIds = getAppointmentPetIds(appointment);
+  const localizedPetNames = localizeAppointmentPetNames(store.lang, appointment);
+  const bookAgainRoute = buildBookAgainRoute(appointment);
+  const rescheduleConflict =
+    Boolean(newDate && newTime) &&
+    hasRescheduleConflict(store.appointments, appointment.id, newDate, newTime);
   const isUpcoming = appointment.status === 'Upcoming' || appointment.status === 'Confirmed';
 
   const openReschedule = () => {
@@ -109,7 +124,7 @@ export default function AppointmentDetailsScreen() {
   };
 
   const handleSaveReschedule = () => {
-    if (!newDate || !newTime) return;
+    if (!newDate || !newTime || rescheduleConflict) return;
     store.rescheduleAppointment(appointment.id, newDate, newTime);
     setRescheduleOpen(false);
   };
@@ -147,11 +162,7 @@ export default function AppointmentDetailsScreen() {
           <SecondaryButton
             label={store.t('bookAgain')}
             leftIcon="RotateCcw"
-            onPress={() =>
-              router.push(
-                `/booking/new?doctorId=${encodeURIComponent(appointment.doctorId)}&petId=${encodeURIComponent(appointment.petId)}`,
-              )
-            }
+            onPress={() => router.push(bookAgainRoute)}
             fullWidth
           />
         </>
@@ -159,11 +170,7 @@ export default function AppointmentDetailsScreen() {
         <PrimaryButton
           label={store.t('bookAgain')}
           leftIcon="RotateCcw"
-          onPress={() =>
-            router.push(
-              `/booking/new?doctorId=${encodeURIComponent(appointment.doctorId)}&petId=${encodeURIComponent(appointment.petId)}`,
-            )
-          }
+          onPress={() => router.push(bookAgainRoute)}
           fullWidth
         />
       )}
@@ -221,30 +228,43 @@ export default function AppointmentDetailsScreen() {
         </View>
 
         <View style={styles.section}>
-          <AppText style={typography.section}>{tr('Pet', 'الحيوان الأليف')}</AppText>
-          {pet ? (
-            <PetCard pet={pet} lang={store.lang} onPress={() => router.push(`/pets/${pet.id}`)} />
-          ) : (
-            <View style={styles.card}>
-              <View style={styles.infoRow}>
-                <Icon
-                  name={
-                    appointment.animalType === 'Cat'
-                      ? 'Cat'
-                      : appointment.animalType === 'Dog'
-                        ? 'Dog'
-                        : 'PawPrint'
-                  }
-                  size={20}
-                  color={colors.brand.primary}
-                />
-                <AppText style={typography.cardTitle}>
-                  {localizeDataText(store.lang, appointment.pet)} ·{' '}
-                  {translatePetLabel(store.lang, appointment.animalType)}
-                </AppText>
-              </View>
-            </View>
-          )}
+          <AppText style={typography.section}>
+            {appointmentPetIds.length > 1
+              ? tr(`Pets (${appointmentPetIds.length})`, `الحيوانات الأليفة (${appointmentPetIds.length})`)
+              : tr('Pet', 'الحيوان الأليف')}
+          </AppText>
+          <View style={{ gap: spacing.sm }}>
+            {appointmentPetIds.map((pid, idx) => {
+              const livePet = store.pets.find((p) => p.id === pid);
+              if (livePet) {
+                return (
+                  <PetCard
+                    key={livePet.id}
+                    pet={livePet}
+                    lang={store.lang}
+                    onPress={() => router.push(`/pets/${livePet.id}`)}
+                  />
+                );
+              }
+              const fallbackName = appointment.petNames?.[idx] ?? appointment.pet;
+              const fallbackType = appointment.animalTypes?.[idx] ?? appointment.animalType;
+              return (
+                <View key={`${pid}-${idx}`} style={styles.card}>
+                  <View style={styles.infoRow}>
+                    <Icon
+                      name={getAppointmentSpeciesIcon({ animalType: fallbackType })}
+                      size={20}
+                      color={colors.brand.primary}
+                    />
+                    <AppText style={typography.cardTitle}>
+                      {localizeDataText(store.lang, fallbackName)} ·{' '}
+                      {translatePetLabel(store.lang, fallbackType)}
+                    </AppText>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
         </View>
 
         <View style={styles.section}>
@@ -339,15 +359,15 @@ export default function AppointmentDetailsScreen() {
           <PrimaryButton
             label={store.t('saveNewSlot')}
             onPress={handleSaveReschedule}
-            disabled={!newDate || !newTime}
+            disabled={!newDate || !newTime || rescheduleConflict}
             fullWidth
           />
         }
       >
         <AppText style={{ ...typography.body, color: colors.text.secondary }}>
           {tr(
-            `Choose a new clinic date and time for ${appointment.pet} with ${appointment.doctor}.`,
-            `اختر تاريخاً ووقتاً جديداً في العيادة لـ ${localizeDataText(store.lang, appointment.pet)} مع ${localizeDataText(store.lang, appointment.doctor)}.`,
+            `Choose a new clinic date and time for ${localizedPetNames} with ${appointment.doctor}.`,
+            `اختر تاريخاً ووقتاً جديداً في العيادة لـ ${localizedPetNames} مع ${localizeDataText(store.lang, appointment.doctor)}.`,
           )}
         </AppText>
 
@@ -419,6 +439,19 @@ export default function AppointmentDetailsScreen() {
             </View>
           </View>
         ))}
+
+        {rescheduleConflict ? (
+          <View
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.warningBanner}
+          >
+            <Icon name="AlertTriangle" size={18} color={colors.status.warning} />
+            <AppText style={{ ...typography.support, flex: 1 }}>
+              {store.t('errDuplicateBooking')}
+            </AppText>
+          </View>
+        ) : null}
       </BottomSheet>
 
       <ConfirmationModal
@@ -432,7 +465,7 @@ export default function AppointmentDetailsScreen() {
               {appointment.ref} · {localizeDataText(store.lang, appointment.doctor)}
             </AppText>
             <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {localizeDataText(store.lang, appointment.pet)} ·{' '}
+              {localizedPetNames} ·{' '}
               {localizeDateLabel(store.lang, appointment.date)} ·{' '}
               {localizeDateLabel(store.lang, appointment.time)}
             </AppText>
@@ -571,5 +604,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.bg,
     gap: spacing.xs,
     alignItems: 'center',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.card,
+    backgroundColor: colors.status.warningBg,
   },
 });

@@ -123,8 +123,10 @@ export type ReminderInput = Partial<Omit<CareReminder, 'id'>> &
 export interface BookAppointmentInput {
   doctorId?: string;
   petId?: string;
+  petIds?: string[];
   doctor?: Doctor;
   pet?: PetProfile;
+  pets?: PetProfile[];
   date: string;
   time: string;
   vetQuestions?: string[];
@@ -724,15 +726,37 @@ export function VetlyStoreProvider({ children }: { children: React.ReactNode }) 
       pets: s.pets.map((pet) => pet.id === petId ? { ...pet, lostAlertActive: !pet.lostAlertActive } : pet),
     })),
     bookAppointment: (input) => {
-      const doctor = input.doctor ?? state.doctors.find((d) => d.id === input.doctorId);
-      const pet = input.pet ?? state.pets.find((p) => p.id === input.petId);
-      if (!doctor || !pet) {
+      const doctorId = input.doctorId ?? input.doctor?.id;
+      const doctor = state.doctors.find((d) => d.id === doctorId) ?? input.doctor;
+      const resolveStorePet = (candidate: PetProfile | undefined) =>
+        candidate ? state.pets.find((p) => p.id === candidate.id) ?? candidate : undefined;
+
+      const resolvedPets: PetProfile[] = [];
+      if (Array.isArray(input.pets) && input.pets.length > 0) {
+        for (const p of input.pets) {
+          const matched = resolveStorePet(p);
+          if (matched) resolvedPets.push(matched);
+        }
+      } else if (Array.isArray(input.petIds) && input.petIds.length > 0) {
+        for (const id of input.petIds) {
+          const matched = state.pets.find((p) => p.id === id);
+          if (matched) resolvedPets.push(matched);
+        }
+      } else {
+        const single =
+          (input.petId ? state.pets.find((p) => p.id === input.petId) : undefined) ??
+          resolveStorePet(input.pet);
+        if (single) resolvedPets.push(single);
+      }
+
+      if (!doctor || resolvedPets.length === 0) {
         return { ok: false, error: translate(langRef.current, 'errDoctorPetRequired') };
       }
       const result = createAppointmentRecord(state.appointments, {
         ...input,
         doctor,
-        pet,
+        pet: resolvedPets[0],
+        pets: resolvedPets,
         idempotencyKey: input.idempotencyKey,
       });
       if (result.ok && !result.deduplicated) {

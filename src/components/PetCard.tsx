@@ -12,6 +12,7 @@ import { AppText, ImageFrame } from './shared';
 export interface PetCardProps {
   pet: PetProfile;
   selected?: boolean;
+  selectionMode?: 'single' | 'multiple';
   onPress?: () => void;
   onViewDetails?: () => void;
   onEdit?: () => void;
@@ -22,6 +23,7 @@ export interface PetCardProps {
 export function PetCard({
   pet,
   selected = false,
+  selectionMode = 'single',
   onPress,
   onViewDetails,
   onEdit,
@@ -33,6 +35,7 @@ export function PetCard({
   const isAr = activeLang === 'ar';
   const petName = localizeDataText(activeLang, pet.name);
   const hasFooterActions = Boolean(onViewDetails || onDelete);
+  const isMultiSelect = selectionMode === 'multiple';
 
   const body = (
     <View style={styles.body}>
@@ -62,6 +65,18 @@ export function PetCard({
           </View>
         ) : null}
       </View>
+      {isMultiSelect ? (
+        <View
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.checkbox, selected ? styles.checkboxSelected : undefined]}
+        >
+          {selected ? (
+            <Icon name="Check" size={15} color={colors.text.inverse} strokeWidth={2.8} />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -70,8 +85,9 @@ export function PetCard({
       <View style={styles.mainArea}>
         {onPress ? (
           <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
+            accessibilityRole={isMultiSelect ? 'checkbox' : 'button'}
+            accessibilityState={isMultiSelect ? { checked: selected } : { selected }}
+            aria-checked={isMultiSelect ? selected : undefined}
             onPress={onPress}
             scaleTo={0.985}
           >
@@ -249,5 +265,19 @@ const styles = StyleSheet.create({
     width: 1,
     height: 24,
     backgroundColor: colors.border.subtle,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxSelected: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.primary,
   },
 });

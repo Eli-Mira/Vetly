@@ -137,6 +137,9 @@ export interface Appointment {
   petId: string;
   pet: string;
   animalType: AnimalType;
+  petIds?: string[];
+  petNames?: string[];
+  animalTypes?: AnimalType[];
   clinicId: string;
   clinic: string;
   location: string;

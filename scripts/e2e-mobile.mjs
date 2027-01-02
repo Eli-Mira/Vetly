@@ -227,7 +227,30 @@ async function run() {
       failures.push('Interactive: AI Assistant did not route to physical clinic booking/ER');
     }
 
-    // 4. Localization switch to Arabic RTL flips direction
+    // 4. Multi-pet appointment booking allows selecting 2 pets simultaneously and totals clinic fee
+    await send('Page.navigate', { url: `${baseUrl}/booking/new?doctorId=doc-1` });
+    await sleep(750);
+    const clickCheckboxByText = async (needle) => {
+      const res = await send('Runtime.evaluate', {
+        expression: `(() => {
+          const all = Array.from(document.querySelectorAll('[role="checkbox"], [role="button"], button, [tabindex]'));
+          const hit = all.find(el => (el.innerText || '').includes(${JSON.stringify(needle)}));
+          if (!hit) return false;
+          hit.click();
+          return true;
+        })()`,
+        returnByValue: true,
+      });
+      return Boolean(res?.result?.value);
+    };
+    if (!(await clickCheckboxByText('Luna'))) failures.push('Interactive: could not select 2nd pet "Luna" on /booking/new');
+    await sleep(300);
+    const multiPetBody = await getBody();
+    if (!multiPetBody.includes('2 pets selected') || !multiPetBody.includes('700 EGP')) {
+      failures.push('Interactive: multi-pet selection did not update count ("2 pets selected") and clinic fee ("700 EGP")');
+    }
+
+    // 5. Localization switch to Arabic RTL flips direction
     await send('Page.navigate', { url: `${baseUrl}/account/localization` });
     await sleep(750);
     if (!(await clickByText('العربية'))) failures.push('Interactive: could not toggle Arabic RTL on /account/localization');
@@ -242,7 +265,7 @@ async function run() {
       process.exit(1);
     }
 
-    console.log(`VETLY 390x844 MOBILE E2E PASSED: ${ROUTE_CHECKS.length}/${ROUTE_CHECKS.length} routes + 4 interactive click journeys verified, 0 page errors, 0 console errors.`);
+    console.log(`VETLY 390x844 MOBILE E2E PASSED: ${ROUTE_CHECKS.length}/${ROUTE_CHECKS.length} routes + 5 interactive click journeys verified, 0 page errors, 0 console errors.`);
   } finally {
     try {
       ws?.close();
