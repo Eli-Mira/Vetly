@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText, Icon, ScreenShell } from '@/components';
+import { PurpleHeroHeader, PurpleStatusBar } from '@/components/PurpleHeroHeader';
 import { PET_CATEGORIES, SPECIALTIES } from '@/data/canonical-dataset';
 import { mapPetCategoryToAnimalType } from '@/domain/discovery';
 import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
@@ -12,7 +13,9 @@ import {
   translateStatus,
 } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+
+const HERO_TEXT_SOFT = 'rgba(255, 255, 255, 0.86)';
 
 type SearchScope = 'All' | 'Doctor' | 'Clinic' | 'Specialty' | 'Location' | 'Animal type';
 const SCOPES: SearchScope[] = ['All', 'Doctor', 'Clinic', 'Specialty', 'Location', 'Animal type'];
@@ -92,42 +95,80 @@ export default function SearchScreen() {
   const hasLiveMode = Boolean(query.trim()) || scope !== 'All';
 
   return (
-    <ScreenShell noPadding rtl={store.isRTL}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <View style={styles.searchRow}>
-          <View style={styles.inputWrap}>
-            <Icon name="Search" size={20} color={colors.text.secondary} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              onSubmitEditing={() => submit(query)}
-              placeholder={store.t('searchPlaceholder')}
-              placeholderTextColor={colors.text.secondary}
-              style={styles.input}
-              accessibilityLabel={store.t('searchPlaceholder')}
-            />
-            {query ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={store.isRTL ? 'مسح البحث' : 'Clear search'}
-                onPress={() => setQuery('')}
-                style={styles.clear}
-              >
-                <Icon name="X" size={18} />
-              </Pressable>
-            ) : null}
+    <ScreenShell
+      noPadding
+      rtl={store.isRTL}
+      edges={['left', 'right']}
+      topInsetColor={colors.brand.primary}
+    >
+      <PurpleStatusBar />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+      >
+        <PurpleHeroHeader
+          bottomRadius={38}
+          bgBottomOffset={18}
+          contentStyle={styles.heroContent}
+        >
+          <View style={styles.heroTitleBlock}>
+            <AppText style={{ ...typography.largeSection, color: colors.text.inverse }}>
+              {store.t('tabSearch')}
+            </AppText>
+            <AppText style={{ ...typography.support, color: HERO_TEXT_SOFT }}>
+              {store.t('heroSubtitle')}
+            </AppText>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={store.isRTL ? 'فتح الفلاتر' : 'Open filters'}
-            onPress={() => router.push('/discovery/results?openFilters=1')}
-            style={styles.filter}
-          >
-            <Icon name="SlidersHorizontal" size={22} color={colors.brand.primary} />
-          </Pressable>
-        </View>
+          <View style={styles.searchRow}>
+            <View style={styles.inputWrap}>
+              <Icon name="Search" size={20} color={colors.brand.primary} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                onSubmitEditing={() => submit(query)}
+                returnKeyType="search"
+                placeholder={store.t('searchPlaceholder')}
+                placeholderTextColor={colors.text.secondary}
+                style={[
+                  styles.input,
+                  {
+                    textAlign: store.isRTL ? 'right' : 'left',
+                    writingDirection: store.isRTL ? 'rtl' : 'ltr',
+                    minWidth: 0,
+                  },
+                ]}
+                accessibilityLabel={store.t('searchPlaceholder')}
+              />
+              {query ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={store.isRTL ? 'مسح البحث' : 'Clear search'}
+                  onPress={() => setQuery('')}
+                  style={styles.clear}
+                >
+                  <Icon name="X" size={18} />
+                </Pressable>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={store.isRTL ? 'فتح الفلاتر' : 'Open filters'}
+              onPress={() => router.push('/discovery/results?openFilters=1')}
+              style={styles.filter}
+            >
+              <Icon name="SlidersHorizontal" size={22} color={colors.brand.primary} />
+            </Pressable>
+          </View>
+        </PurpleHeroHeader>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <View style={styles.body}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.rowBleed}
+          contentContainerStyle={styles.chips}
+        >
           {SCOPES.map((item) => {
             const active = scope === item;
             return (
@@ -316,14 +357,23 @@ export default function SearchScreen() {
             </View>
           </>
         )}
+        </View>
       </ScrollView>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.lg },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
+  scrollContent: { paddingBottom: spacing.xxxl },
+  heroContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
+    gap: spacing.md,
+  },
+  heroTitleBlock: { gap: spacing.xs },
+  body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.lg },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   inputWrap: {
     flex: 1,
     height: 52,
@@ -335,6 +385,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border.subtle,
     backgroundColor: colors.surface.card,
     paddingHorizontal: spacing.md,
+    ...shadows.card,
   },
   input: { flex: 1, color: colors.text.primary, fontSize: 15 },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -347,8 +398,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.subtle,
     backgroundColor: colors.surface.card,
+    ...shadows.card,
   },
-  chips: { gap: spacing.sm },
+  rowBleed: { marginHorizontal: -spacing.lg },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   chip: {
     minHeight: 44,
     justifyContent: 'center',

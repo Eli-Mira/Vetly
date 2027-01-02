@@ -12,6 +12,7 @@ import {
   SecondaryButton,
   initialsFromName,
 } from '@/components';
+import { VetlyAiIcon } from '@/components/VetlyAiIcon';
 import type { MedicalRecord, PetProfile } from '@/data/canonical-dataset';
 import {
   generateAiAssistantReply,
@@ -37,12 +38,12 @@ interface ChatMessage {
 
 function severityPalette(severity: TriageSeverity) {
   if (severity === 'urgent_er') {
-    return { fg: colors.status.error, bg: colors.status.errorBg };
+    return { fg: colors.status.errorText, bg: colors.status.errorBg };
   }
   if (severity === 'book_soon') {
-    return { fg: colors.status.warning, bg: colors.status.warningBg };
+    return { fg: colors.status.warningText, bg: colors.status.warningBg };
   }
-  return { fg: colors.status.success, bg: colors.status.successBg };
+  return { fg: colors.status.successText, bg: colors.status.successBg };
 }
 
 function compactAgeLabel(age: string) {
@@ -334,6 +335,8 @@ export default function AiAssistantScreen() {
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
 
+        <VetlyAiIcon size={36} variant="badge" />
+
         <View style={{ flex: 1, gap: 2 }}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
             {isAr ? 'مساعد رعاية VETLY' : 'VETLY Care Assistant'}
@@ -387,9 +390,7 @@ export default function AiAssistantScreen() {
         {/* Warm Encouraging Welcome Card + Starter Chips */}
         <View style={styles.starterSection}>
           <View style={styles.introBanner}>
-            <View style={styles.welcomeIconWrap}>
-              <Icon name="Heart" size={20} color={colors.brand.primary} />
-            </View>
+            <VetlyAiIcon size={44} variant="badge" />
             <View style={{ flex: 1, gap: 4 }}>
               <AppText style={typography.cardTitle}>
                 {isAr
@@ -608,14 +609,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.subtle,
     padding: spacing.lg,
-  },
-  welcomeIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.full,
-    backgroundColor: colors.brand.lavenderSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   starterGrid: {
     gap: spacing.sm,

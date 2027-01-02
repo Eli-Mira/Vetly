@@ -33,6 +33,7 @@ export default function ClinicProfileScreen() {
   const doctors = store.doctors.filter((item) => item.clinicId === clinic.id);
   const reviews = store.reviews.filter((item) => doctors.some((doctor) => doctor.id === item.doctorId));
   const [inspectedOpen, setInspectedOpen] = useState(false);
+  const [mapDragging, setMapDragging] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const favorite = store.favoriteClinicIds.includes(clinic.id);
   const clinicName = localizeDataText(store.lang, clinic.name);
@@ -91,7 +92,11 @@ export default function ClinicProfileScreen() {
         </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        scrollEnabled={!mapDragging}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
         {shareNote ? (
           <View style={styles.shareBanner}>
             <Icon name="CheckCircle2" size={16} color={colors.status.success} />
@@ -212,17 +217,13 @@ export default function ClinicProfileScreen() {
 
         <View style={styles.section}>
           <AppText style={typography.section}>{tr('Location & Directions', 'الموقع والاتجاهات')}</AppText>
-          <MobileMapPreview clinics={[clinic]} selectedClinicId={clinic.id} lang={store.lang} height={220} />
-          <Pressable
-            style={styles.directions}
-            onPress={() => void Linking.openURL(directionsUrl)}
-            accessibilityRole="button"
-          >
-            <Icon name="MapPin" size={20} color={colors.text.inverse} />
-            <AppText style={{ ...typography.bodyMedium, color: colors.text.inverse }}>
-              {tr('Get Directions', 'الحصول على الاتجاهات')}
-            </AppText>
-          </Pressable>
+          <MobileMapPreview
+            clinics={[clinic]}
+            selectedClinicId={clinic.id}
+            onMapTouchChange={setMapDragging}
+            lang={store.lang}
+            height={220}
+          />
         </View>
       </ScrollView>
 

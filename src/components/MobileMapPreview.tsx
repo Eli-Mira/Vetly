@@ -1,5 +1,15 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { createElement, useCallback, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { WebView, type WebViewProps } from 'react-native-webview';
 import type { Clinic } from '@/data/canonical-dataset';
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsEmbedUrl,
+  clampCoordinates,
+  GOOGLE_MAPS_ORIGIN_WHITELIST,
+  isEmbeddableGoogleMapsUrl,
+  isSafeExternalGoogleMapsUrl,
+} from '@/domain/maps';
 import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
 import type { Language } from '@/i18n/translations';
 import { useAppRtl } from '@/theme/rtl-context';
@@ -8,75 +18,258 @@ import { Icon } from './Icon';
 import { StatusBadge } from './StatusBadge';
 import { AppText } from './shared';
 
+export {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsEmbedUrl,
+  clampCoordinates,
+  isEmbeddableGoogleMapsUrl,
+  isSafeExternalGoogleMapsUrl,
+};
+
 export interface MobileMapPreviewProps {
   clinics: Clinic[];
   selectedClinicId?: string;
   onSelectClinic?: (clinic: Clinic) => void;
+  onMapTouchChange?: (active: boolean) => void;
   height?: number;
   lang?: Language;
 }
+
+type ShouldStartLoadHandler = NonNullable<WebViewProps['onShouldStartLoadWithRequest']>;
 
 export function MobileMapPreview({
   clinics,
   selectedClinicId,
   onSelectClinic,
+  onMapTouchChange,
   height = 250,
   lang,
 }: MobileMapPreviewProps) {
   const appRtl = useAppRtl();
   const effectiveLang = lang ?? appRtl.lang;
   const isAr = effectiveLang === 'ar';
-  const selected = clinics.find((clinic) => clinic.id === selectedClinicId) ?? clinics[0];
+
+  const [internalSelectedId, setInternalSelectedId] = useState<string | undefined>(
+    selectedClinicId ?? clinics[0]?.id,
+  );
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [loadError, setLoadError] = useState(false);
+  const activeId = selectedClinicId ?? internalSelectedId;
+  const selected = clinics.find((clinic) => clinic.id === activeId) ?? clinics[0];
+
+  const handleShouldStartLoad = useCallback<ShouldStartLoadHandler>((request) => {
+    const targetUrl = request.url;
+    // Android RNCWebViewClient omits isTopFrame (undefined); allow verified embed & consent hops.
+    if (isEmbeddableGoogleMapsUrl(targetUrl, request.isTopFrame ?? true)) {
+      return true;
+    }
+    // Never auto-bounce users out of VETLY during initial/redirect loads; allow explicit user taps only.
+    const isExplicitTap = request.navigationType === 'click' || request.navigationType === 'other';
+    if (isExplicitTap && isSafeExternalGoogleMapsUrl(targetUrl)) {
+      void Linking.openURL(targetUrl);
+    }
+    return false;
+  }, []);
+
+  const renderLoading = useCallback(
+    () => (
+      <View style={styles.loadingOverlay}>
+        <ActivityIndicator size="small" color={colors.brand.primary} />
+        <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+          {isAr ? 'جاري تحميل خرائط جوجل...' : 'Loading Google Maps...'}
+        </AppText>
+      </View>
+    ),
+    [isAr],
+  );
+
+  if (!selected) {
+    return null;
+  }
+
+  const embedUrl = buildGoogleMapsEmbedUrl(selected, effectiveLang);
+  const directionsUrl = buildGoogleMapsDirectionsUrl(selected);
+  const selectedName = localizeDataText(effectiveLang, selected.name);
+  const selectedLocation = localizeDataText(effectiveLang, selected.location);
+  const selectedDistance = localizeMetric(effectiveLang, selected.distance);
+  const mapTitle = isAr
+    ? `خريطة جوجل لموقع ${selectedName}`
+    : `Google Map showing ${selectedName}`;
+
+  const handleSwitchClinic = (clinic: Clinic) => {
+    setLoadError(false);
+    setInternalSelectedId(clinic.id);
+    if (selectedClinicId !== undefined) {
+      onSelectClinic?.(clinic);
+    }
+  };
+
+  const handleOpenExternalMaps = () => {
+    if (isSafeExternalGoogleMapsUrl(directionsUrl)) {
+      void Linking.openURL(directionsUrl);
+    }
+  };
+
+  const renderMapError = () => (
+    <View style={styles.loadingOverlay}>
+      <Icon name="MapPin" size={22} color={colors.brand.primary} />
+      <AppText style={{ ...typography.supportMedium, textAlign: 'center' }} numberOfLines={1}>
+        {selectedName}
+      </AppText>
+      <AppText style={{ ...typography.chip, color: colors.text.secondary, textAlign: 'center' }}>
+        {isAr
+          ? 'تعذر تحميل معاينة الخريطة الآن. استخدم زر فتح في خرائط جوجل بالأسفل.'
+          : 'Map preview unavailable offline. Tap Open in Google Maps below.'}
+      </AppText>
+    </View>
+  );
+
+  const calloutHeader = (
+    <View style={styles.calloutTop}>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
+        <AppText style={typography.bodyMedium} numberOfLines={1}>
+          {selectedName}
+        </AppText>
+        <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
+          {selectedLocation} · {selectedDistance}
+        </AppText>
+      </View>
+      <StatusBadge label={selected.status} lang={effectiveLang} />
+      {onSelectClinic ? (
+        <Icon name="ChevronRight" size={18} color={colors.text.secondary} flipInRTL />
+      ) : null}
+    </View>
+  );
+
   return (
-    <View style={{ gap: spacing.md }}>
+    <View style={styles.root}>
       <View
-        accessibilityLabel={isAr ? 'معاينة خريطة العيادات' : 'Clinic map preview'}
+        accessibilityLabel={isAr ? 'خريطة العيادات التفاعلية من جوجل' : 'Interactive Google Maps clinic view'}
+        onTouchStart={() => onMapTouchChange?.(true)}
+        onTouchEnd={() => onMapTouchChange?.(false)}
+        onTouchCancel={() => onMapTouchChange?.(false)}
         style={[styles.map, { height }]}
       >
-        <View pointerEvents="none" style={styles.roadA} />
-        <View pointerEvents="none" style={styles.roadB} />
-        <View pointerEvents="none" style={styles.roadC} />
-        <View pointerEvents="none" style={styles.park} />
-        {clinics.map((clinic) => {
-          const active = clinic.id === selected?.id;
-          const left = `${Math.min(96, Math.max(4, clinic.mapCoords.x))}%` as `${number}%`;
-          const top = `${Math.min(90, Math.max(10, clinic.mapCoords.y))}%` as `${number}%`;
-          const clinicName = localizeDataText(effectiveLang, clinic.name);
-          return (
-            <Pressable
-              key={clinic.id}
-              accessibilityRole="button"
-              accessibilityLabel={isAr ? `اختيار ${clinicName}` : `Select ${clinicName}`}
-              accessibilityState={{ selected: active }}
-              onPress={() => onSelectClinic?.(clinic)}
-              style={[
-                styles.pin,
-                { left, top, backgroundColor: active ? colors.brand.primary : colors.surface.card },
-              ]}
-            >
-              <Icon name="MapPin" size={active ? 22 : 18} color={active ? colors.text.inverse : colors.brand.primary} />
-            </Pressable>
-          );
-        })}
+        {Platform.OS === 'web' ? (
+          createElement('iframe', {
+            key: embedUrl,
+            src: embedUrl,
+            title: mapTitle,
+            loading: 'lazy',
+            referrerPolicy: 'no-referrer-when-downgrade',
+            allowFullScreen: true,
+            style: {
+              width: '100%',
+              height: '100%',
+              border: 0,
+              display: 'block',
+            },
+          })
+        ) : loadError ? (
+          renderMapError()
+        ) : (
+          <WebView
+            key={reloadNonce}
+            source={{ uri: embedUrl }}
+            style={styles.webview}
+            javaScriptEnabled
+            domStorageEnabled
+            nestedScrollEnabled
+            setSupportMultipleWindows={false}
+            originWhitelist={GOOGLE_MAPS_ORIGIN_WHITELIST}
+            onShouldStartLoadWithRequest={handleShouldStartLoad}
+            onError={() => setLoadError(true)}
+            renderError={renderMapError}
+            onRenderProcessGone={() => setReloadNonce((n) => n + 1)}
+            onContentProcessDidTerminate={() => setReloadNonce((n) => n + 1)}
+            startInLoadingState
+            renderLoading={renderLoading}
+          />
+        )}
       </View>
-      {selected ? (
-        <View style={styles.callout}>
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <AppText style={typography.bodyMedium} numberOfLines={1}>
-              {localizeDataText(effectiveLang, selected.name)}
-            </AppText>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }} numberOfLines={1}>
-              {localizeDataText(effectiveLang, selected.location)} · {localizeMetric(effectiveLang, selected.distance)}
-            </AppText>
-          </View>
-          <StatusBadge label={selected.status} lang={effectiveLang} />
-        </View>
+
+      {clinics.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.switcherContent}
+        >
+          {clinics.map((clinic) => {
+            const active = clinic.id === selected.id;
+            const pillName = localizeDataText(effectiveLang, clinic.name);
+            const pillArea = localizeDataText(effectiveLang, clinic.location);
+            return (
+              <Pressable
+                key={clinic.id}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isAr ? `عرض ${pillName} على الخريطة` : `Show ${pillName} on map`
+                }
+                accessibilityState={{ selected: active }}
+                onPress={() => handleSwitchClinic(clinic)}
+                style={[styles.pill, active && styles.pillActive]}
+              >
+                <Icon
+                  name="MapPin"
+                  size={15}
+                  color={active ? colors.text.inverse : colors.brand.primary}
+                />
+                <AppText
+                  numberOfLines={1}
+                  style={{
+                    ...typography.supportMedium,
+                    color: active ? colors.text.inverse : colors.text.primary,
+                    maxWidth: 168,
+                  }}
+                >
+                  {pillArea} · {pillName}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       ) : null}
+
+      <View style={styles.callout}>
+        {onSelectClinic ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isAr ? `اختيار ${selectedName}` : `Select ${selectedName}`
+            }
+            onPress={() => onSelectClinic(selected)}
+            style={styles.calloutPressable}
+          >
+            {calloutHeader}
+          </Pressable>
+        ) : (
+          calloutHeader
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            isAr
+              ? `فتح ${selectedName} في خرائط جوجل`
+              : `Open ${selectedName} in Google Maps`
+          }
+          onPress={handleOpenExternalMaps}
+          style={styles.mapsAction}
+        >
+          <Icon name="ExternalLink" size={16} color={colors.text.inverse} />
+          <AppText style={styles.mapsActionText}>
+            {isAr ? 'فتح في خرائط جوجل' : 'Open in Google Maps'}
+          </AppText>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    gap: spacing.md,
+  },
   map: {
     height: 250,
     overflow: 'hidden',
@@ -86,68 +279,66 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.subtle,
   },
-  roadA: {
-    position: 'absolute',
-    width: '125%',
-    height: 18,
-    top: '40%',
-    left: '-10%',
-    borderTopWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: colors.surface.card,
-    transform: [{ rotate: '-12deg' }],
+  webview: {
+    flex: 1,
+    backgroundColor: colors.brand.lavenderSoft,
   },
-  roadB: {
-    position: 'absolute',
-    width: '115%',
-    height: 14,
-    top: '67%',
-    left: '-8%',
-    borderTopWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: colors.surface.card,
-    transform: [{ rotate: '18deg' }],
-  },
-  roadC: {
-    position: 'absolute',
-    width: 16,
-    height: '120%',
-    left: '55%',
-    top: '-8%',
-    borderLeftWidth: 2,
-    borderRightWidth: 2,
-    borderColor: colors.surface.card,
-    transform: [{ rotate: '22deg' }],
-  },
-  park: {
-    position: 'absolute',
-    width: '27%',
-    height: '25%',
-    right: '7%',
-    bottom: '8%',
-    borderRadius: radii.container,
-    backgroundColor: colors.status.successBg,
-  },
-  pin: {
-    position: 'absolute',
-    width: layout.minTouchTarget,
-    height: layout.minTouchTarget,
-    marginLeft: -layout.minTouchTarget / 2,
-    marginTop: -layout.minTouchTarget / 2,
-    borderRadius: radii.full,
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
+    gap: spacing.xs,
+    backgroundColor: colors.brand.lavenderSoft,
   },
-  callout: {
+  switcherContent: {
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  pill: {
+    minHeight: layout.minTouchTarget,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+  },
+  pillActive: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.primary,
+  },
+  callout: {
     gap: spacing.sm,
     padding: spacing.md,
     backgroundColor: colors.surface.card,
     borderColor: colors.border.subtle,
     borderWidth: 1,
     borderRadius: radii.card,
+  },
+  calloutPressable: {
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
+  },
+  calloutTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  mapsAction: {
+    minHeight: layout.minTouchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    borderRadius: radii.input,
+    backgroundColor: colors.brand.primary,
+    paddingHorizontal: spacing.md,
+  },
+  mapsActionText: {
+    ...typography.supportMedium,
+    color: colors.text.inverse,
+    fontWeight: '600',
   },
 });

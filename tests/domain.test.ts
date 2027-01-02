@@ -41,6 +41,13 @@ import {
   verifyOtpCode,
 } from '../src/domain/validation';
 import { isRTL, t } from '../src/i18n/translations';
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsEmbedUrl,
+  clampCoordinates,
+  isEmbeddableGoogleMapsUrl,
+  isSafeExternalGoogleMapsUrl,
+} from '../src/domain/maps';
 
 describe('discovery', () => {
   it('applies the 8 filter groups', () => {
@@ -196,5 +203,51 @@ describe('hardening guards', () => {
     expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-1')).toBe(false);
     expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-2')).toBe(true);
     expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-4')).toBe(false);
+  });
+});
+
+describe('google maps integration', () => {
+  it('assigns valid Egypt GPS coordinates to all 8 canonical clinics', () => {
+    expect(CANONICAL_CLINICS).toHaveLength(8);
+    for (const clinic of CANONICAL_CLINICS) {
+      expect(Number.isFinite(clinic.geo.lat)).toBe(true);
+      expect(Number.isFinite(clinic.geo.lng)).toBe(true);
+      expect(clinic.geo.lat).toBeGreaterThanOrEqual(29);
+      expect(clinic.geo.lat).toBeLessThanOrEqual(32);
+      expect(clinic.geo.lng).toBeGreaterThanOrEqual(29);
+      expect(clinic.geo.lng).toBeLessThanOrEqual(32);
+    }
+  });
+
+  it('builds strict HTTPS embed and directions URLs with coordinate clamping', () => {
+    const clinic = CANONICAL_CLINICS[0];
+    expect(buildGoogleMapsEmbedUrl(clinic, 'en')).toBe(
+      `https://www.google.com/maps?q=${clinic.geo.lat},${clinic.geo.lng}&z=15&hl=en&output=embed`,
+    );
+    expect(buildGoogleMapsEmbedUrl(clinic, 'ar')).toBe(
+      `https://www.google.com/maps?q=${clinic.geo.lat},${clinic.geo.lng}&z=15&hl=ar&output=embed`,
+    );
+    expect(buildGoogleMapsDirectionsUrl(clinic)).toBe(
+      `https://www.google.com/maps/search/?api=1&query=${clinic.geo.lat},${clinic.geo.lng}`,
+    );
+
+    expect(clampCoordinates({ lat: 120, lng: -250 })).toEqual({ lat: 90, lng: -180 });
+    expect(clampCoordinates({ lat: Number.NaN, lng: 31 })).toEqual({ lat: 30.0444, lng: 30.9781 });
+  });
+
+  it('restricts WebView and external navigation strictly to HTTPS Google Maps URLs', () => {
+    expect(isEmbeddableGoogleMapsUrl('https://maps.google.com/maps?q=30.0444,30.9781&z=15&hl=en&output=embed')).toBe(true);
+    expect(isEmbeddableGoogleMapsUrl('https://www.google.com/maps?q=30.0444,30.9781&output=embed')).toBe(true);
+    expect(isEmbeddableGoogleMapsUrl('https://consent.google.com/m?continue=https://www.google.com/maps')).toBe(true);
+    expect(isEmbeddableGoogleMapsUrl('about:blank')).toBe(true);
+    expect(isEmbeddableGoogleMapsUrl('https://maps.google.com/maps?q=30.0444,30.9781')).toBe(false);
+    expect(isEmbeddableGoogleMapsUrl('http://maps.google.com/maps?q=30.0444,30.9781&output=embed')).toBe(false);
+    expect(isEmbeddableGoogleMapsUrl('https://evil.example/maps?output=embed')).toBe(false);
+
+    expect(isSafeExternalGoogleMapsUrl('https://www.google.com/maps/search/?api=1&query=30.0444,30.9781')).toBe(true);
+    expect(isSafeExternalGoogleMapsUrl('https://maps.google.com/maps?ll=30.0444,30.9781')).toBe(true);
+    expect(isSafeExternalGoogleMapsUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeExternalGoogleMapsUrl('http://www.google.com/maps/search/?api=1&query=30,31')).toBe(false);
+    expect(isSafeExternalGoogleMapsUrl('https://evil.example/maps')).toBe(false);
   });
 });

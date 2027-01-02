@@ -32,25 +32,50 @@ export interface StatusBadgeProps {
 function Badge({ label, onPress, lang = 'en' }: StatusBadgeProps) {
   const trust = label in trustIcons;
   const status = label as StatusLabel;
-  const foreground = trust || positiveStatuses.includes(status)
+  const isPositive = trust || positiveStatuses.includes(status);
+  const isWarning = !trust && warningStatuses.includes(status);
+  const isError = !trust && errorStatuses.includes(status);
+  const isEmergency247 = !trust && status === '24/7 ER';
+
+  const foreground = isPositive
+    ? colors.status.successText
+    : isWarning
+      ? colors.status.warningText
+      : isError
+        ? colors.status.errorText
+        : isEmergency247
+          ? colors.brand.primary
+          : colors.text.body;
+
+  const dotColor = isPositive
     ? colors.status.success
-    : warningStatuses.includes(status)
+    : isWarning
       ? colors.status.warning
-      : errorStatuses.includes(status)
+      : isError
         ? colors.status.error
-        : colors.text.secondary;
-  const background = trust || positiveStatuses.includes(status)
+        : isEmergency247
+          ? colors.brand.primary
+          : colors.text.secondary;
+
+  const background = isPositive
     ? colors.status.successBg
-    : warningStatuses.includes(status)
+    : isWarning
       ? colors.status.warningBg
-      : errorStatuses.includes(status)
+      : isError
         ? colors.status.errorBg
-        : colors.surface.soft;
+        : isEmergency247
+          ? colors.brand.lavenderSoft
+          : colors.surface.soft;
+
   const displayLabel = translateStatus(lang, label);
   const content = (
     <View style={[styles.pill, onPress ? styles.interactive : undefined, { backgroundColor: background }]}>
-      {trust ? <Icon name={trustIcons[label as TrustLabel]} size={14} color={foreground} strokeWidth={2} /> : null}
-      <AppText numberOfLines={1} style={{ ...typography.chip, color: foreground, fontWeight: '600' }}>
+      {trust ? (
+        <Icon name={trustIcons[label as TrustLabel]} size={13} color={foreground} strokeWidth={2} />
+      ) : (
+        <View style={[styles.dot, { backgroundColor: dotColor }]} />
+      )}
+      <AppText numberOfLines={1} style={{ ...typography.chip, color: foreground, fontWeight: '600', flexShrink: 1 }}>
         {displayLabel}
       </AppText>
     </View>
@@ -59,6 +84,7 @@ function Badge({ label, onPress, lang = 'en' }: StatusBadgeProps) {
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={displayLabel}
       onPress={onPress}
       scaleTo={0.96}
       style={{ minHeight: layout.minTouchTarget, justifyContent: 'center' }}
@@ -86,12 +112,18 @@ const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    minHeight: 26,
+    minHeight: 24,
     paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
     borderRadius: radii.full,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   interactive: { minHeight: layout.minTouchTarget },
 });

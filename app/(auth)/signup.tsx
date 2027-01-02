@@ -117,7 +117,7 @@ export default function SignUpScreen() {
       topInsetColor={colors.brand.primary}
     >
       {isFocused ? (
-        <StatusBar style="light" backgroundColor={colors.brand.primary} translucent={false} />
+        <StatusBar style="light" backgroundColor="transparent" translucent />
       ) : null}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

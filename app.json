@@ -3,8 +3,8 @@
     "name": "VETLY",
     "slug": "vetly",
     "owner": "elimira",
-    "version": "2.5.1",
-    "runtimeVersion": "2.5.1",
+    "version": "2.6.0",
+    "runtimeVersion": "2.6.0",
     "updates": {
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
@@ -32,7 +32,8 @@
     },
     "android": {
       "package": "com.elimira.vetly",
-      "versionCode": 8,
+      "versionCode": 9,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#4C2CCF"
@@ -60,6 +61,21 @@
       "expo-router",
       "expo-secure-store",
       "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "VETLY uses your camera only when you scan veterinary documents (vaccine stickers, prescriptions, receipts, or lab reports) into your Pet Health Wallet.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "VETLY accesses selected photos only when you upload a pet photo or veterinary document.",
+          "microphonePermission": false
+        }
+      ],
       "./plugins/with-android-apk-fix",
       "expo-font"
     ],

@@ -1,6 +1,13 @@
 export { Icon, type IconName, type IconProps } from './Icon';
 export { PetAnimalIcon, type PetAnimalIconProps } from './PetAnimalIcon';
 export { VetlyLogo, USE_PNG_ASSET, type VetlyLogoProps } from './VetlyLogo';
+export { VetlyAiIcon, type VetlyAiIconProps } from './VetlyAiIcon';
+export {
+  PurpleHeroHeader,
+  PurpleStatusBar,
+  type PurpleHeroHeaderProps,
+  type PurpleStatusBarProps,
+} from './PurpleHeroHeader';
 export {
   AnimatedPressable,
   AnimatedHeartButton,

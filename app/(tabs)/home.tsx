@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useIsFocused } from '@react-navigation/native';
 import {
   AnimatedPressable,
   AppText,
@@ -16,10 +14,12 @@ import {
   PetAnimalIcon,
   ScreenShell,
   SkeletonFade,
+  VetlyAiIcon,
   VetlyLogo,
   initialsFromName,
   type MainServiceId,
 } from '@/components';
+import { PurpleHeroHeader, PurpleStatusBar } from '@/components/PurpleHeroHeader';
 import { PET_CATEGORIES } from '@/data/canonical-dataset';
 import { mapPetCategoryToAnimalType } from '@/domain/discovery';
 import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
@@ -61,8 +61,6 @@ export default function HomeScreen() {
   const isDueSoon = reminder?.status === 'Due Soon';
   const isGiven = reminder?.status === 'Given';
 
-  const isFocused = useIsFocused();
-
   const handleSelectService = (serviceId: MainServiceId) => {
     setActiveService(serviceId);
     router.push(SERVICE_ROUTES[serviceId]);
@@ -73,11 +71,9 @@ export default function HomeScreen() {
       noPadding
       rtl={store.isRTL}
       edges={['left', 'right']}
-      topInsetColor={contentReady ? PAW_PURPLE : undefined}
+      topInsetColor={PAW_PURPLE}
     >
-      {isFocused && contentReady ? (
-        <StatusBar style="light" backgroundColor={PAW_PURPLE} translucent={false} />
-      ) : null}
+      <PurpleStatusBar color={PAW_PURPLE} />
       {!contentReady ? (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <HomeSkeleton />
@@ -89,13 +85,13 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
-        {/* 1. Purple hero: header + greeting + straddling search (no negative-margin touch clipping) */}
-        <View style={styles.heroWrap}>
-          <View style={styles.heroBg} pointerEvents="none">
-            <View style={styles.heroBlobA} />
-            <View style={styles.heroBlobB} />
-          </View>
-          <View style={styles.heroContent}>
+        {/* 1. Purple hero: rounder bottom arc + nestled straddling search (zero negative-margin touch clipping) */}
+        <PurpleHeroHeader
+          bottomRadius={42}
+          bgBottomOffset={10}
+          backgroundColor={PAW_PURPLE}
+          contentStyle={styles.heroContent}
+        >
             <FadeSlideIn delay={0}>
               <View style={styles.header}>
                 <VetlyLogo size={36} variant="white" />
@@ -166,8 +162,7 @@ export default function HomeScreen() {
                 </AppText>
               </AnimatedPressable>
             </FadeSlideIn>
-          </View>
-        </View>
+        </PurpleHeroHeader>
 
         <View style={styles.body}>
 
@@ -431,8 +426,7 @@ export default function HomeScreen() {
         accessibilityRole="button"
         accessibilityLabel={store.t('aiFabLabel')}
       >
-        <Icon name="Sparkles" size={24} color={colors.text.inverse} />
-        <View style={[styles.aiFabDot, store.isRTL ? styles.aiFabDotLeft : styles.aiFabDotRight]} />
+        <VetlyAiIcon size={40} variant="fab" />
       </AnimatedPressable>
     </ScreenShell>
   );
@@ -441,42 +435,11 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xxxl + 64 },
   body: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  heroWrap: {
-    position: 'relative',
-  },
-  heroBg: {
-    position: 'absolute',
-    top: -360,
-    left: 0,
-    right: 0,
-    bottom: 26,
-    backgroundColor: PAW_PURPLE,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    overflow: 'hidden',
-  },
   heroContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
     gap: spacing.md,
-  },
-  heroBlobA: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    top: 270,
-    end: -70,
-    backgroundColor: 'rgba(197, 178, 255, 0.18)',
-  },
-  heroBlobB: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    bottom: -60,
-    start: -50,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
   },
   avatarRing: {
     padding: 2,

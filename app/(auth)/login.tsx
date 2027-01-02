@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppText,
   Icon,
@@ -11,6 +12,7 @@ import {
   TextButton,
   VetlyLogo,
 } from '@/components';
+import { PurpleHeroHeader, PurpleStatusBar } from '@/components/PurpleHeroHeader';
 import { createIdentityRateLimiter, validateEgyptPhone } from '@/domain/validation';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -36,6 +38,7 @@ export default function LoginScreen() {
   const [success, setSuccess] = useState(false);
   const [phoneError, setPhoneError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
+  const insets = useSafeAreaInsets();
 
   const handleLogin = async () => {
     setPhoneError(undefined);
@@ -106,39 +109,67 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenShell backgroundColor={colors.surface.bg} rtl={store.isRTL} scroll>
+    <ScreenShell
+      backgroundColor={colors.surface.bg}
+      rtl={store.isRTL}
+      noPadding
+      topInsetColor={colors.brand.primary}
+    >
+      <PurpleStatusBar />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
         style={styles.flex}
       >
-        <View style={styles.container}>
-          <View style={styles.logoRow}>
-            <VetlyLogo size={64} />
-          </View>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { direction: store.isRTL ? 'rtl' : 'ltr' },
+          ]}
+        >
+          <PurpleHeroHeader bottomRadius={38} contentStyle={styles.heroContent}>
+            <View style={styles.logoRow}>
+              <VetlyLogo size={42} variant="white" />
+            </View>
+            <AppText style={styles.title}>{store.t('authWelcomeBack')}</AppText>
+            <AppText style={styles.subtitle}>{store.t('authLoginSub')}</AppText>
+          </PurpleHeroHeader>
 
-          <AppText style={styles.title}>{store.t('authWelcomeBack')}</AppText>
-          <AppText style={styles.subtitle}>{store.t('authLoginSub')}</AppText>
-
-          <View style={styles.form}>
-            <View style={styles.phoneRow}>
-              <View style={styles.countryCodeBox}>
-                <AppText style={styles.countryCodeText}>+20</AppText>
+          <View style={styles.container}>
+            <View style={styles.form}>
+            <View style={styles.phoneGroup}>
+              <AppText style={styles.fieldLabel}>{store.t('phoneLabel')}</AppText>
+              <View style={[styles.phoneRow, store.isRTL && styles.phoneRowRtl]}>
+                <View style={[styles.countryCodeBox, phoneError && styles.countryCodeBoxError]}>
+                  <AppText style={styles.countryCodeText}>+20</AppText>
+                </View>
+                <View style={styles.phoneInputWrap}>
+                  <InputField
+                    accessibilityLabel={store.t('phoneLabel')}
+                    leadingIcon="Phone"
+                    placeholder="100 555 0192"
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    value={phone}
+                    invalid={Boolean(phoneError)}
+                    onChangeText={(value) => {
+                      setPhone(value);
+                      if (phoneError) setPhoneError(undefined);
+                    }}
+                  />
+                </View>
               </View>
-              <View style={styles.phoneInputWrap}>
-                <InputField
-                  label={store.t('phoneLabel')}
-                  leadingIcon="Phone"
-                  placeholder="100 555 0192"
-                  keyboardType="phone-pad"
-                  autoComplete="tel"
-                  value={phone}
-                  onChangeText={(value) => {
-                    setPhone(value);
-                    if (phoneError) setPhoneError(undefined);
-                  }}
-                  errorText={phoneError}
-                />
-              </View>
+              {phoneError ? (
+                <AppText
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={styles.errorText}
+                >
+                  {phoneError}
+                </AppText>
+              ) : null}
             </View>
 
             <InputField
@@ -152,6 +183,11 @@ export default function LoginScreen() {
                 if (passwordError) setPasswordError(undefined);
               }}
               trailingIcon={showPassword ? 'EyeOff' : 'Eye'}
+              trailingAccessibilityLabel={
+                showPassword
+                  ? tr('Hide password', 'إخفاء كلمة المرور')
+                  : tr('Show password', 'إظهار كلمة المرور')
+              }
               onTrailingPress={() => setShowPassword((prev) => !prev)}
               errorText={passwordError}
             />
@@ -233,8 +269,9 @@ export default function LoginScreen() {
             <View style={styles.guestRow}>
               <TextButton label={store.t('continueAsGuest')} onPress={handleContinueAsGuest} />
             </View>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </ScreenShell>
   );
@@ -242,48 +279,74 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: {
-    flex: 1,
-    paddingTop: spacing.xl,
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: spacing.xl,
+  },
+  heroContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.xs,
   },
   logoRow: {
-    alignItems: 'center',
-    marginBottom: spacing.xl,
+    alignItems: 'flex-start',
+    marginBottom: spacing.sm,
   },
   title: {
     ...typography.pageTitle,
-    color: colors.text.primary,
-    textAlign: 'center',
-    marginBottom: spacing.sm,
+    color: colors.text.inverse,
   },
   subtitle: {
     ...typography.body,
-    color: colors.text.secondary,
-    textAlign: 'center',
-    marginBottom: spacing.xxl,
+    color: 'rgba(255, 255, 255, 0.86)',
+  },
+  container: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   form: {
     gap: spacing.md,
   },
+  phoneGroup: {
+    gap: spacing.xs,
+  },
+  fieldLabel: {
+    ...typography.supportMedium,
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
   phoneRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: spacing.sm,
   },
+  phoneRowRtl: {
+    flexDirection: 'row-reverse',
+  },
   countryCodeBox: {
-    minHeight: 48,
-    minWidth: 56,
+    height: 48,
+    minWidth: 58,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     backgroundColor: colors.surface.card,
-    marginTop: 30,
+  },
+  countryCodeBoxError: {
+    borderColor: colors.status.error,
+  },
+  errorText: {
+    ...typography.support,
+    color: colors.status.errorText,
   },
   countryCodeText: {
     ...typography.bodyMedium,
     color: colors.text.primary,
+    writingDirection: 'ltr',
   },
   phoneInputWrap: {
     flex: 1,

@@ -42,6 +42,21 @@ module.exports = function withAndroidApkFix(config) {
     mainApplication.$['android:allowBackup'] = 'false';
     mainApplication.$['android:fullBackupContent'] = 'false';
     mainApplication.$['android:usesCleartextTraffic'] = 'false';
+    // Pre-download Google ML Kit OCR model at Play Store install time for faster first scan.
+    mainApplication['meta-data'] = mainApplication['meta-data'] ?? [];
+    const mlKitMeta = mainApplication['meta-data'].find(
+      (item) => item.$?.['android:name'] === 'com.google.mlkit.vision.DEPENDENCIES',
+    );
+    if (mlKitMeta) {
+      mlKitMeta.$['android:value'] = 'ocr';
+    } else {
+      mainApplication['meta-data'].push({
+        $: {
+          'android:name': 'com.google.mlkit.vision.DEPENDENCIES',
+          'android:value': 'ocr',
+        },
+      });
+    }
     return cfg;
   });
 

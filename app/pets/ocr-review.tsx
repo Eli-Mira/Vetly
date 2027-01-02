@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   AppText,
@@ -12,10 +12,16 @@ import {
   type IconName,
 } from '@/components';
 import { CANONICAL_OCR_SCAN, type MedicalRecord } from '@/data/canonical-dataset';
+import { parseVeterinaryOcrText } from '@/domain/ocr-parser';
 import { localizeDataText } from '@/i18n/data-localizer';
 import { translateRecordType } from '@/i18n/translations';
+import {
+  clearPendingOcrScan,
+  peekPendingOcrScan,
+  type OcrScanResult,
+} from '@/services/real-ocr';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, layout, radii, spacing, typography } from '@/theme/tokens';
 
 const RECORD_TYPES: MedicalRecord['type'][] = [
   'Vaccine Sticker',
@@ -148,64 +154,183 @@ function getLocalizedFields(type: MedicalRecord['type'], isAr: boolean) {
   };
 }
 
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function buildInitialFormState(
+  scan: OcrScanResult | null,
+  fallbackType: MedicalRecord['type'],
+  isAr: boolean,
+) {
+  if (!scan) {
+    const sample = getLocalizedFields(fallbackType, isAr);
+    return {
+      recordType: fallbackType,
+      ...sample,
+      lowLegibilityManual: fallbackType === 'Handwritten Rx',
+    };
+  }
+
+  if (scan.status === 'extracted' && scan.parsed) {
+    return {
+      recordType: scan.parsed.detectedType,
+      title: scan.parsed.title,
+      batchNumber: scan.parsed.batchNumber,
+      dosage: scan.parsed.dosage,
+      vetName: scan.parsed.vetName,
+      clinicName: scan.parsed.clinicName,
+      dateAdministered: scan.parsed.dateAdministered || getTodayIsoDate(),
+      nextDueDate: scan.parsed.nextDueDate,
+      notes: scan.parsed.notes,
+      confidence: scan.parsed.confidence,
+      lowLegibilityManual: scan.parsed.lowLegibility,
+    };
+  }
+
+  // Honest manual entry for no_text_found, pdf_attached, unsupported_runtime, or error
+  return {
+    recordType: scan.hintMode,
+    title:
+      scan.status === 'pdf_attached' && scan.documentName
+        ? scan.documentName.replace(/\.pdf$/i, '').slice(0, 120)
+        : '',
+    batchNumber: '',
+    dosage: '',
+    vetName: '',
+    clinicName: '',
+    dateAdministered: getTodayIsoDate(),
+    nextDueDate: '',
+    notes: '',
+    confidence: '0%',
+    lowLegibilityManual: true,
+  };
+}
+
 export default function OcrReviewScreen() {
   const {
     petId: initialPetId,
     mode,
     source,
     offline,
+    scanId,
   } = useLocalSearchParams<{
     petId?: string;
     mode?: string;
     source?: string;
     offline?: string;
+    scanId?: string;
   }>();
   const store = useVetlyStore();
   const isAr = store.lang === 'ar';
   const tr = (en: string, ar: string) => (isAr ? ar : en);
+
+  // Peek on lazy init (React 19 StrictMode-safe) and re-sync whenever a new scanId arrives.
+  const [scan, setScan] = useState<OcrScanResult | null>(() => peekPendingOcrScan());
+
+  useEffect(() => {
+    if (scan) {
+      clearPendingOcrScan(scan.scannedAt);
+    }
+  }, [scan]);
 
   const [selectedPetId, setSelectedPetId] = useState<string>(
     initialPetId && store.pets.some((p) => p.id === initialPetId)
       ? initialPetId
       : (store.pets[0]?.id ?? 'pet-1'),
   );
-  const initialType: MedicalRecord['type'] = RECORD_TYPES.includes(mode as MedicalRecord['type'])
+  const fallbackType: MedicalRecord['type'] = RECORD_TYPES.includes(mode as MedicalRecord['type'])
     ? (mode as MedicalRecord['type'])
     : 'Vaccine Sticker';
-  const initialSample = getLocalizedFields(initialType, isAr);
+  const initialValues = buildInitialFormState(scan, fallbackType, isAr);
 
-  const [recordType, setRecordType] = useState<MedicalRecord['type']>(initialType);
+  const [recordType, setRecordType] = useState<MedicalRecord['type']>(initialValues.recordType);
   const [previewExpanded, setPreviewExpanded] = useState(true);
+  const [rawTextExpanded, setRawTextExpanded] = useState(
+    Boolean(scan?.status === 'extracted' && scan.rawText),
+  );
   const [lowLegibilityManual, setLowLegibilityManual] = useState(
-    initialType === 'Handwritten Rx',
+    initialValues.lowLegibilityManual,
   );
   const [autoScheduleReminder, setAutoScheduleReminder] = useState(true);
 
-  const [title, setTitle] = useState(initialSample.title);
-  const [batchNumber, setBatchNumber] = useState(initialSample.batchNumber);
-  const [dosage, setDosage] = useState(initialSample.dosage);
-  const [vetName, setVetName] = useState(initialSample.vetName);
-  const [clinicName, setClinicName] = useState(initialSample.clinicName);
-  const [dateAdministered, setDateAdministered] = useState(initialSample.dateAdministered);
-  const [nextDueDate, setNextDueDate] = useState(initialSample.nextDueDate);
-  const [notes, setNotes] = useState(initialSample.notes);
-  const [confidence, setConfidence] = useState(initialSample.confidence);
+  const [title, setTitle] = useState(initialValues.title);
+  const [batchNumber, setBatchNumber] = useState(initialValues.batchNumber);
+  const [dosage, setDosage] = useState(initialValues.dosage);
+  const [vetName, setVetName] = useState(initialValues.vetName);
+  const [clinicName, setClinicName] = useState(initialValues.clinicName);
+  const [dateAdministered, setDateAdministered] = useState(initialValues.dateAdministered);
+  const [nextDueDate, setNextDueDate] = useState(initialValues.nextDueDate);
+  const [notes, setNotes] = useState(initialValues.notes);
+  const [confidence, setConfidence] = useState(initialValues.confidence);
   const [errorText, setErrorText] = useState('');
 
+  useEffect(() => {
+    if (!scanId) return;
+    const latest = peekPendingOcrScan();
+    if (!latest || String(latest.scannedAt) !== scanId) return;
+    setScan(latest);
+    const nextVals = buildInitialFormState(latest, fallbackType, isAr);
+    setRecordType(nextVals.recordType);
+    setRawTextExpanded(Boolean(latest.status === 'extracted' && latest.rawText));
+    setLowLegibilityManual(nextVals.lowLegibilityManual);
+    setTitle(nextVals.title);
+    setBatchNumber(nextVals.batchNumber);
+    setDosage(nextVals.dosage);
+    setVetName(nextVals.vetName);
+    setClinicName(nextVals.clinicName);
+    setDateAdministered(nextVals.dateAdministered);
+    setNextDueDate(nextVals.nextDueDate);
+    setNotes(nextVals.notes);
+    setConfidence(nextVals.confidence);
+    setErrorText('');
+  }, [scanId, fallbackType, isAr]);
+
   const selectedPet = store.pets.find((p) => p.id === selectedPetId) ?? store.pets[0];
+  const capturedImageUri = scan?.imageUri;
+  const hasRealScan = Boolean(scan);
+  const isRealExtracted = scan?.status === 'extracted';
 
   const sourceLabel =
-    offline === '1'
+    offline === '1' || scan?.source === 'offline'
       ? tr('Offline Queue', 'قائمة بدون إنترنت')
-      : source === 'gallery'
+      : source === 'gallery' || scan?.source === 'gallery'
         ? tr('Gallery Import', 'من المعرض')
-        : source === 'pdf'
+        : source === 'pdf' || scan?.source === 'pdf'
           ? tr('PDF Document', 'مستند PDF')
           : tr('Camera Scan', 'مسح بالكاميرا');
 
   const handleSelectRecordType = (nextType: MedicalRecord['type']) => {
     if (nextType === recordType) return;
     setRecordType(nextType);
+    if (errorText) setErrorText('');
+
+    // Re-parse the real recognized OCR text under the newly selected mode instead of injecting demo text
+    if (scan?.status === 'extracted' && scan.rawLines.length > 0) {
+      const reparsed = parseVeterinaryOcrText(scan.rawLines, nextType, store.lang);
+      setTitle(reparsed.title);
+      setBatchNumber(reparsed.batchNumber);
+      setDosage(reparsed.dosage);
+      setVetName(reparsed.vetName);
+      setClinicName(reparsed.clinicName);
+      setDateAdministered(reparsed.dateAdministered || getTodayIsoDate());
+      setNextDueDate(reparsed.nextDueDate);
+      setNotes(reparsed.notes);
+      setConfidence(reparsed.confidence);
+      setLowLegibilityManual(reparsed.lowLegibility);
+      return;
+    }
+
+    // For real manual-entry scans (no_text_found, pdf_attached, unsupported_runtime, error), preserve user edits
+    if (hasRealScan) {
+      return;
+    }
+
+    // Direct sample preview mode (no pending real capture)
     const nextSample = getLocalizedFields(nextType, isAr);
     setTitle(nextSample.title);
     setBatchNumber(nextSample.batchNumber);
@@ -217,7 +342,6 @@ export default function OcrReviewScreen() {
     setNotes(nextSample.notes);
     setConfidence(nextSample.confidence);
     setLowLegibilityManual(nextType === 'Handwritten Rx');
-    if (errorText) setErrorText('');
   };
 
   const handleSave = () => {
@@ -233,7 +357,10 @@ export default function OcrReviewScreen() {
     const safeDosage = dosage.trim().slice(0, 120);
     const safeBatch = batchNumber.trim().slice(0, 64);
     const safeNextDue = nextDueDate.trim().slice(0, 32);
-    const safeNotes = (notes.trim() || `${safeTitle} (${safeDosage})`).slice(0, 500);
+    const safeNotes = (notes.trim() || `${safeTitle}${safeDosage ? ` (${safeDosage})` : ''}`).slice(
+      0,
+      500,
+    );
 
     store.addMedicalRecord(
       {
@@ -247,7 +374,7 @@ export default function OcrReviewScreen() {
         batchNumber: safeBatch || undefined,
         dosage: safeDosage || undefined,
         nextDueDate: safeNextDue || undefined,
-        ocrConfidence: confidence,
+        ocrConfidence: isRealExtracted || !hasRealScan ? confidence : undefined,
       },
       autoScheduleReminder && safeNextDue
         ? {
@@ -279,6 +406,86 @@ export default function OcrReviewScreen() {
         ? tr('Key Lab Result', 'النتيجة الرئيسية')
         : store.t('ocrDosageLabel');
 
+  const headerBadgeConfig = (() => {
+    if (!scan) {
+      return {
+        bg: colors.status.successBg,
+        fg: colors.status.successText,
+        icon: 'CheckCircle2' as IconName,
+        label: `${confidence} ${store.t('ocrMatchSuffix')}`,
+      };
+    }
+    if (scan.status === 'extracted') {
+      if (lowLegibilityManual) {
+        return {
+          bg: colors.status.warningBg,
+          fg: colors.status.warningText,
+          icon: 'AlertTriangle' as IconName,
+          label: `${confidence} · ${tr('Review', 'مراجعة')}`,
+        };
+      }
+      return {
+        bg: colors.status.successBg,
+        fg: colors.status.successText,
+        icon: 'CheckCircle2' as IconName,
+        label: `${confidence} OCR`,
+      };
+    }
+    if (scan.status === 'no_text_found') {
+      return {
+        bg: colors.status.warningBg,
+        fg: colors.status.warningText,
+        icon: 'AlertTriangle' as IconName,
+        label: tr('No text found', 'لا يوجد نص'),
+      };
+    }
+    if (scan.status === 'pdf_attached') {
+      return {
+        bg: colors.status.infoBg,
+        fg: colors.status.info,
+        icon: 'FileText' as IconName,
+        label: tr('PDF Attached', 'ملف PDF'),
+      };
+    }
+    if (scan.status === 'unsupported_runtime') {
+      return {
+        bg: colors.status.infoBg,
+        fg: colors.status.info,
+        icon: 'Edit3' as IconName,
+        label: tr('Manual Entry', 'إدخال يدوي'),
+      };
+    }
+    return {
+      bg: colors.status.errorBg,
+      fg: colors.status.errorText,
+      icon: 'AlertTriangle' as IconName,
+      label: tr('OCR Error', 'تعذر القراءة'),
+    };
+  })();
+
+  const statusPillLabel = !scan
+    ? tr('Verified OCR', 'مطابق')
+    : scan.status === 'extracted'
+      ? lowLegibilityManual
+        ? tr('Verify OCR Fields', 'راجع الحقول')
+        : tr('On-Device ML Kit', 'استخراج فوري')
+      : scan.status === 'no_text_found'
+        ? tr('No Text Detected', 'لم يُقرأ نص')
+        : scan.status === 'pdf_attached'
+          ? tr('PDF Attached', 'ملف PDF مرفق')
+          : scan.status === 'unsupported_runtime'
+            ? tr('Web Preview', 'معاينة الويب')
+            : tr('Retry Suggested', 'يُنصح بإعادة المسح');
+
+  const statusPillTone =
+    !scan || (scan.status === 'extracted' && !lowLegibilityManual)
+      ? { bg: colors.status.successBg, fg: colors.status.successText, icon: 'CheckCircle2' as IconName }
+      : scan.status === 'error'
+        ? { bg: colors.status.errorBg, fg: colors.status.errorText, icon: 'AlertTriangle' as IconName }
+        : scan.status === 'pdf_attached' || scan.status === 'unsupported_runtime'
+          ? { bg: colors.status.infoBg, fg: colors.status.info, icon: 'FileText' as IconName }
+          : { bg: colors.status.warningBg, fg: colors.status.warningText, icon: 'AlertTriangle' as IconName };
+
   return (
     <ScreenShell
       noPadding
@@ -304,16 +511,16 @@ export default function OcrReviewScreen() {
                   : sourceLabel}
               </AppText>
             </View>
-            <View style={styles.confidenceBadge}>
-              <Icon name="CheckCircle2" size={14} color={colors.status.success} />
+            <View style={[styles.confidenceBadge, { backgroundColor: headerBadgeConfig.bg }]}>
+              <Icon name={headerBadgeConfig.icon} size={14} color={headerBadgeConfig.fg} />
               <AppText
                 style={{
                   ...typography.chip,
-                  color: colors.status.success,
+                  color: headerBadgeConfig.fg,
                   fontWeight: '700',
                 }}
               >
-                {`${confidence} ${store.t('ocrMatchSuffix')}`}
+                {headerBadgeConfig.label}
               </AppText>
             </View>
           </View>
@@ -351,7 +558,7 @@ export default function OcrReviewScreen() {
         <View style={styles.footer}>
           {errorText ? (
             <View style={styles.footerErrorRow}>
-              <Icon name="AlertTriangle" size={15} color={colors.status.error} />
+              <Icon name="AlertTriangle" size={15} color={colors.status.errorText} />
               <AppText style={styles.footerErrorText}>{errorText}</AppText>
             </View>
           ) : null}
@@ -369,7 +576,93 @@ export default function OcrReviewScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
-        {/* Upgraded Soft Lavender Scanned Document Preview Sheet (flat hairline divider, zero nested cards) */}
+        {/* Honest Status Notices for Non-Extracted Real Scans */}
+        {scan?.status === 'no_text_found' ? (
+          <View style={styles.amberNoticeCard}>
+            <View style={styles.noticeIconRow}>
+              <Icon name="AlertTriangle" size={18} color={colors.status.warningText} />
+              <AppText style={styles.amberNoticeTitle}>
+                {tr(
+                  'No clear text detected — retake in brighter light or fill manually',
+                  'لم يتم اكتشاف نص واضح — أعد التصوير في إضاءة أوضح أو أدخل البيانات يدوياً',
+                )}
+              </AppText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr('Retake Photo', 'إعادة التصوير')}
+              onPress={() => router.back()}
+              style={styles.retakePillBtn}
+            >
+              <Icon name="Camera" size={15} color={colors.status.warningText} />
+              <AppText style={styles.retakePillText}>
+                {tr('Retake Photo', 'إعادة التصوير')}
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {scan?.status === 'pdf_attached' ? (
+          <View style={styles.infoNoticeCard}>
+            <Icon name="FileText" size={18} color={colors.status.info} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText style={styles.infoNoticeTitle}>
+                {scan.documentName || tr('PDF Document Attached', 'تم إرفاق ملف PDF')}
+              </AppText>
+              <AppText style={styles.infoNoticeBody}>
+                {tr(
+                  'Native ML Kit OCR reads camera and gallery photos directly. Complete or verify the fields below to save this PDF record.',
+                  'يقرأ المسح الفوري صور الكاميرا والمعرض مباشرة. أكمل أو راجع الحقول بالأسفل لحفظ سجل ملف PDF.',
+                )}
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+
+        {scan?.status === 'unsupported_runtime' ? (
+          <View style={styles.infoNoticeCard}>
+            <Icon name="Sparkles" size={18} color={colors.status.info} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText style={styles.infoNoticeTitle}>
+                {tr('On-Device OCR Runs on Android & iOS', 'القراءة الفورية تعمل على أندرويد و iOS')}
+              </AppText>
+              <AppText style={styles.infoNoticeBody}>
+                {tr(
+                  'Your photo is attached below. On installed mobile builds, ML Kit reads text automatically — here you can review and fill the fields manually.',
+                  'تم إرفاق صورتك بالأسفل. على تطبيق الهاتف المثبت يقرأ ML Kit النص تلقائياً — ويمكنك هنا مراجعة وإدخال الحقول يدوياً.',
+                )}
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+
+        {scan?.status === 'error' ? (
+          <View style={styles.errorNoticeCard}>
+            <View style={styles.noticeIconRow}>
+              <Icon name="AlertTriangle" size={18} color={colors.status.errorText} />
+              <AppText style={styles.errorNoticeTitle}>
+                {scan.errorMessage ||
+                  tr(
+                    'Could not read text from this image. Retake in brighter light or enter details below.',
+                    'تعذرت قراءة النص من هذه الصورة. أعد التصوير بإضاءة أوضح أو أدخل البيانات بالأسفل.',
+                  )}
+              </AppText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr('Retake Photo', 'إعادة التصوير')}
+              onPress={() => router.back()}
+              style={styles.errorRetakeBtn}
+            >
+              <Icon name="Camera" size={15} color={colors.status.errorText} />
+              <AppText style={styles.errorRetakeText}>
+                {tr('Retake Photo', 'إعادة التصوير')}
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {/* Soft Lavender Scanned Document Preview Sheet (shows real captured photo thumbnail when present) */}
         <View style={styles.previewSheet}>
           <Pressable
             accessibilityRole="button"
@@ -379,18 +672,27 @@ export default function OcrReviewScreen() {
             onPress={() => setPreviewExpanded((prev) => !prev)}
             style={styles.previewHeader}
           >
-            <View style={styles.previewThumb}>
-              <Icon name={TYPE_ICONS[recordType]} size={20} color={colors.brand.primary} />
-            </View>
+            {capturedImageUri ? (
+              <Image
+                source={{ uri: capturedImageUri }}
+                style={styles.previewPhotoThumb}
+                resizeMode="cover"
+                accessibilityLabel={tr('Captured document thumbnail', 'صورة المستند الملتقط')}
+              />
+            ) : (
+              <View style={styles.previewThumb}>
+                <Icon name={TYPE_ICONS[recordType]} size={20} color={colors.brand.primary} />
+              </View>
+            )}
             <View style={{ flex: 1, gap: 2 }}>
               <View style={styles.previewTitleRow}>
                 <AppText style={typography.cardTitle} numberOfLines={1}>
                   {translateRecordType(store.lang, recordType)}
                 </AppText>
-                <View style={styles.verifiedPill}>
-                  <Icon name="CheckCircle2" size={12} color={colors.status.success} />
-                  <AppText style={styles.verifiedPillText}>
-                    {tr('Verified OCR', 'مطابق')}
+                <View style={[styles.verifiedPill, { backgroundColor: statusPillTone.bg }]}>
+                  <Icon name={statusPillTone.icon} size={12} color={statusPillTone.fg} />
+                  <AppText style={[styles.verifiedPillText, { color: statusPillTone.fg }]}>
+                    {statusPillLabel}
                   </AppText>
                 </View>
               </View>
@@ -410,6 +712,14 @@ export default function OcrReviewScreen() {
 
           {previewExpanded ? (
             <>
+              {capturedImageUri ? (
+                <Image
+                  source={{ uri: capturedImageUri }}
+                  style={styles.capturedImagePreview}
+                  resizeMode="cover"
+                  accessibilityLabel={tr('Captured medical document photo', 'صورة المستند الطبي الملتقط')}
+                />
+              ) : null}
               <View style={styles.sheetHairline} />
               <View style={styles.metaGrid}>
                 <View style={styles.metaCell}>
@@ -450,6 +760,48 @@ export default function OcrReviewScreen() {
             </>
           ) : null}
         </View>
+
+        {/* Expandable Raw Recognized Text Box (ML Kit OCR transparency) */}
+        {scan?.rawText ? (
+          <View style={styles.rawTextCard}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr('Recognized Text (ML Kit OCR)', 'النص المستخرج (OCR)')}
+              onPress={() => setRawTextExpanded((prev) => !prev)}
+              style={styles.rawTextHeader}
+            >
+              <View style={styles.rawTextIcon}>
+                <Icon name="FileText" size={16} color={colors.brand.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 1 }}>
+                <AppText style={typography.supportMedium}>
+                  {tr('Recognized Text (ML Kit OCR)', 'النص المستخرج (OCR)')}
+                </AppText>
+                <AppText style={{ ...typography.chip, color: colors.text.secondary }}>
+                  {rawTextExpanded
+                    ? tr('Tap to hide raw recognized text', 'اضغط لإخفاء النص الخام')
+                    : tr('Tap to inspect every word read from your photo', 'اضغط لمراجعة كل كلمة تمت قراءتها')}
+                </AppText>
+              </View>
+              <Icon
+                name={rawTextExpanded ? 'ChevronDown' : 'ChevronRight'}
+                size={18}
+                color={colors.text.secondary}
+                flipInRTL={!rawTextExpanded}
+              />
+            </Pressable>
+            {rawTextExpanded ? (
+              <>
+                <Divider />
+                <View style={styles.rawTextBody}>
+                  <Text selectable style={styles.rawTextMono}>
+                    {scan.rawText}
+                  </Text>
+                </View>
+              </>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Pet & Document Type Selectors */}
         <View style={styles.selectorGroup}>
@@ -541,7 +893,7 @@ export default function OcrReviewScreen() {
             <Icon
               name={lowLegibilityManual ? 'AlertTriangle' : 'Edit3'}
               size={18}
-              color={lowLegibilityManual ? colors.status.warning : colors.brand.primary}
+              color={lowLegibilityManual ? colors.status.warningText : colors.brand.primary}
             />
           </View>
           <View style={styles.toggleText}>
@@ -561,7 +913,7 @@ export default function OcrReviewScreen() {
           />
         </View>
 
-        {/* Card 1: Document Details (flat hairline divider, zero double-nested cards) */}
+        {/* Card 1: Document Details */}
         <View style={styles.formCard}>
           <View style={styles.cardHeadingRow}>
             <Icon name={TYPE_ICONS[recordType]} size={18} color={colors.brand.primary} />
@@ -604,7 +956,7 @@ export default function OcrReviewScreen() {
           </View>
         </View>
 
-        {/* Card 2: Clinic & Schedule (flat hairline divider, zero double-nested cards) */}
+        {/* Card 2: Clinic & Schedule */}
         <View style={styles.formCard}>
           <View style={styles.cardHeadingRow}>
             <Icon name="Stethoscope" size={18} color={colors.brand.primary} />
@@ -736,7 +1088,7 @@ const styles = StyleSheet.create({
   },
   stepLabelDone: {
     ...typography.chip,
-    color: colors.accent.emerald,
+    color: colors.status.successText,
     fontWeight: '600',
   },
   stepLineDone: {
@@ -808,6 +1160,92 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: spacing.xxxl,
   },
+  amberNoticeCard: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.status.warningBorder,
+    backgroundColor: colors.status.warningBg,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  noticeIconRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  amberNoticeTitle: {
+    ...typography.supportMedium,
+    color: colors.status.warningText,
+    flex: 1,
+    fontWeight: '600',
+  },
+  retakePillBtn: {
+    minHeight: layout.minTouchTarget,
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface.card,
+    borderWidth: 1,
+    borderColor: colors.status.warningBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  retakePillText: {
+    ...typography.chip,
+    color: colors.status.warningText,
+    fontWeight: '700',
+  },
+  infoNoticeCard: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.status.infoBg,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  infoNoticeTitle: {
+    ...typography.supportMedium,
+    color: colors.status.info,
+    fontWeight: '700',
+  },
+  infoNoticeBody: {
+    ...typography.chip,
+    color: colors.text.body,
+  },
+  errorNoticeCard: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.status.error,
+    backgroundColor: colors.status.errorBg,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  errorNoticeTitle: {
+    ...typography.supportMedium,
+    color: colors.status.errorText,
+    flex: 1,
+    fontWeight: '600',
+  },
+  errorRetakeBtn: {
+    minHeight: layout.minTouchTarget,
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface.card,
+    borderWidth: 1,
+    borderColor: colors.status.error,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  errorRetakeText: {
+    ...typography.chip,
+    color: colors.status.errorText,
+    fontWeight: '700',
+  },
   previewSheet: {
     borderRadius: radii.card,
     borderWidth: 1,
@@ -832,6 +1270,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  previewPhotoThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: '#E2D7FF',
+    backgroundColor: colors.surface.soft,
+  },
+  capturedImagePreview: {
+    width: '100%',
+    height: 168,
+    borderRadius: radii.input,
+    backgroundColor: colors.surface.soft,
+    borderWidth: 1,
+    borderColor: '#E2D7FF',
+  },
   previewTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -851,7 +1305,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
     fontWeight: '700',
-    color: colors.status.success,
+    color: colors.status.successText,
   },
   sheetHairline: {
     height: 1,
@@ -875,6 +1329,39 @@ const styles = StyleSheet.create({
     ...typography.supportMedium,
     color: colors.text.primary,
     fontWeight: '600',
+  },
+  rawTextCard: {
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.surface.card,
+    overflow: 'hidden',
+  },
+  rawTextHeader: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  rawTextIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.input,
+    backgroundColor: colors.brand.lavenderSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rawTextBody: {
+    padding: spacing.md,
+    backgroundColor: colors.surface.bg,
+  },
+  rawTextMono: {
+    ...typography.support,
+    fontFamily: fonts.regular,
+    color: colors.text.body,
+    lineHeight: 20,
   },
   selectorGroup: {
     gap: spacing.sm,
@@ -914,7 +1401,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   warningSurface: {
-    borderColor: colors.status.warning,
+    borderColor: colors.status.warningBorder,
     backgroundColor: colors.status.warningBg,
   },
   toggleIconBadge: {
@@ -961,7 +1448,7 @@ const styles = StyleSheet.create({
   },
   footerErrorText: {
     ...typography.chip,
-    color: colors.status.error,
+    color: colors.status.errorText,
     flex: 1,
   },
 });
