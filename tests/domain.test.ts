@@ -19,12 +19,20 @@ import {
   sortDoctors,
 } from '../src/domain/discovery';
 import {
+  buildBookAgainRoute,
   cancelAppointmentRecord,
   canReviewDoctor,
+  computeAppointmentFee,
   createAppointmentRecord,
+  getAppointmentPetIds,
+  getAppointmentSpeciesIcon,
+  getConflictingPetIds,
   hasDuplicateBooking,
+  hasRescheduleConflict,
+  MAX_BOOKING_PETS,
   rescheduleAppointmentRecord,
 } from '../src/domain/booking';
+import { formatPetCountLabel } from '../src/i18n/data-localizer';
 import {
   attemptLogDose,
   confirmSecondDose,
@@ -103,6 +111,117 @@ describe('booking', () => {
   it('allows reviews only after completed visits', () => {
     expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-2')).toBe(true);
     expect(canReviewDoctor(CANONICAL_APPOINTMENTS, 'doc-1')).toBe(false);
+  });
+
+  it('supports multi-pet appointment creation, fee totaling, and per-pet duplicate detection', () => {
+    const doctor = CANONICAL_DOCTORS[0];
+    const [max, luna] = CANONICAL_PETS;
+    const result = createAppointmentRecord([], {
+      doctor,
+      pets: [max, luna, max], // duplicate pet in payload is deduplicated
+      date: '30 December',
+      time: '11:00 AM',
+      idempotencyKey: 'idem_multipet_test_1',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.appointment.petId).toBe(max.id);
+    expect(result.appointment.pet).toBe('Max & Luna');
+    expect(result.appointment.petIds).toEqual([max.id, luna.id]);
+    expect(result.appointment.petNames).toEqual(['Max', 'Luna']);
+    expect(result.appointment.animalTypes).toEqual(['Dog', 'Cat']);
+    expect(result.appointment.fee).toBe(`${doctor.feeAmount * 2} EGP`);
+    expect(result.appointment.bookingFee).toBe('0 EGP');
+    expect(getAppointmentPetIds(result.appointment)).toEqual([max.id, luna.id]);
+
+    // Idempotent retry returns the same record
+    const retry = createAppointmentRecord([result.appointment], {
+      doctor,
+      pets: [max, luna],
+      date: '30 December',
+      time: '11:00 AM',
+      idempotencyKey: 'idem_multipet_test_1',
+    });
+    expect(retry.ok).toBe(true);
+    if (retry.ok) expect(retry.deduplicated).toBe(true);
+
+    // Booking either pet (even the 2nd pet Luna) in the same slot is blocked as duplicate
+    expect(hasDuplicateBooking([result.appointment], doctor.id, luna.id, '30 December', '11:00 AM')).toBe(true);
+    expect(getConflictingPetIds([result.appointment], doctor.id, [luna.id], '30 December', '11:00 AM')).toEqual([luna.id]);
+
+    const conflict = createAppointmentRecord([result.appointment], {
+      doctor,
+      pet: luna,
+      date: '30 December',
+      time: '11:00 AM',
+    });
+    expect(conflict.ok).toBe(false);
+
+    // Empty pets array is rejected cleanly
+    const empty = createAppointmentRecord([], {
+      doctor,
+      pets: [],
+      date: '30 December',
+      time: '11:00 AM',
+    });
+    expect(empty.ok).toBe(false);
+
+    expect(computeAppointmentFee(doctor, 1)).toBe(doctor.fee);
+    expect(computeAppointmentFee(doctor, 3)).toBe(`${doctor.feeAmount * 3} EGP`);
+    expect(computeAppointmentFee({ fee: '350 EGP', feeAmount: 350.1 }, 3)).toBe('1050 EGP');
+    expect(computeAppointmentFee({ fee: '350 EGP', feeAmount: Number.MAX_SAFE_INTEGER }, 3)).toBe('350 EGP');
+
+    // Reusing an idempotency key with DIFFERENT booking details is rejected
+    const mismatchedKey = createAppointmentRecord([result.appointment], {
+      doctor,
+      pet: max,
+      date: '31 December',
+      time: '11:00 AM',
+      idempotencyKey: 'idem_multipet_test_1',
+    });
+    expect(mismatchedKey.ok).toBe(false);
+
+    // Reschedule blocks overlapping slot for any shared pet
+    const secondBooking = createAppointmentRecord([result.appointment], {
+      doctor,
+      pet: luna,
+      date: '31 December',
+      time: '10:15 AM',
+    });
+    expect(secondBooking.ok).toBe(true);
+    if (secondBooking.ok) {
+      const both = [result.appointment, secondBooking.appointment];
+      expect(hasRescheduleConflict(both, secondBooking.appointment.id, '30 December', '11:00 AM')).toBe(true);
+      const blocked = rescheduleAppointmentRecord(both, secondBooking.appointment.id, '30 December', '11:00 AM');
+      expect(blocked.find((a) => a.id === secondBooking.appointment.id)?.date).toBe('31 December');
+      // Non-conflicting slot succeeds
+      const allowed = rescheduleAppointmentRecord(both, secondBooking.appointment.id, '31 December', '02:00 PM');
+      expect(allowed.find((a) => a.id === secondBooking.appointment.id)?.time).toBe('02:00 PM');
+    }
+
+    // Rejects > MAX_BOOKING_PETS pets in a single booking
+    const tooManyPets = Array.from({ length: MAX_BOOKING_PETS + 1 }, (_, i) => ({
+      ...max,
+      id: `pet-bulk-${i}`,
+      name: `Pet ${i}`,
+    }));
+    expect(
+      createAppointmentRecord([], { doctor, pets: tooManyPets, date: '30 December', time: '09:30 AM' }).ok,
+    ).toBe(false);
+
+    // Shared helpers & Arabic dual/plural grammar
+    expect(buildBookAgainRoute(result.appointment)).toBe(
+      `/booking/new?doctorId=${encodeURIComponent(doctor.id)}&petIds=${encodeURIComponent(`${max.id},${luna.id}`)}`,
+    );
+    expect(getAppointmentSpeciesIcon(result.appointment)).toBe('PawPrint');
+    expect(getAppointmentSpeciesIcon({ animalType: 'Cat' })).toBe('Cat');
+    expect(formatPetCountLabel('ar', 1)).toBe('حيوان واحد');
+    expect(formatPetCountLabel('ar', 2, 'nom')).toBe('حيوانان');
+    expect(formatPetCountLabel('ar', 2, 'acc')).toBe('حيوانين');
+    expect(formatPetCountLabel('ar', 3)).toBe('3 حيوانات');
+    expect(formatPetCountLabel('en', 2)).toBe('2 pets');
   });
 });
 

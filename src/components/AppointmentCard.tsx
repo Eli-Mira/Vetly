@@ -1,7 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@/data/canonical-dataset';
-import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
-import { t, translatePetLabel, translateSpecialty, type Language } from '@/i18n/translations';
+import { getAppointmentSpeciesIcon } from '@/domain/booking';
+import {
+  localizeAppointmentAnimalTypes,
+  localizeAppointmentPetNames,
+  localizeDataText,
+  localizeDateLabel,
+} from '@/i18n/data-localizer';
+import { t, translateSpecialty, type Language } from '@/i18n/translations';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
 import { PrimaryButton, SecondaryButton } from './Buttons';
 import { Icon, type IconName } from './Icon';
@@ -70,18 +76,13 @@ export function AppointmentCard({
 
       <View style={styles.detail}>
         <Icon
-          name={
-            appointment.animalType === 'Cat'
-              ? 'Cat'
-              : appointment.animalType === 'Dog'
-                ? 'Dog'
-                : 'PawPrint'
-          }
+          name={getAppointmentSpeciesIcon(appointment)}
           size={16}
           color={colors.text.secondary}
         />
         <AppText style={{ ...typography.support, flex: 1 }} numberOfLines={1}>
-          {localizeDataText(lang, appointment.pet)} · {translatePetLabel(lang, appointment.animalType)}
+          {localizeAppointmentPetNames(lang, appointment)} ·{' '}
+          {localizeAppointmentAnimalTypes(lang, appointment)}
         </AppText>
       </View>
 

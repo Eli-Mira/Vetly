@@ -426,7 +426,7 @@ export default function HomeScreen() {
         accessibilityRole="button"
         accessibilityLabel={store.t('aiFabLabel')}
       >
-        <VetlyAiIcon size={40} variant="fab" />
+        <VetlyAiIcon size={62} variant="fab" />
       </AnimatedPressable>
     </ScreenShell>
   );
@@ -558,35 +558,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 18,
     zIndex: 30,
-    elevation: 8,
   },
-  aiFabRight: { right: 18 },
-  aiFabLeft: { left: 18 },
+  aiFabRight: { right: 16 },
+  aiFabLeft: { left: 16 },
   aiFab: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: PAW_PURPLE,
+    width: 62,
+    height: 62,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: PAW_PURPLE,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.34,
-    shadowRadius: 12,
-    elevation: 8,
   },
-  aiFabDot: {
-    position: 'absolute',
-    top: 2,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: EMERALD,
-    borderWidth: 2,
-    borderColor: colors.text.inverse,
-  },
-  aiFabDotRight: { right: 2 },
-  aiFabDotLeft: { left: 2 },
   clinicRow: { gap: spacing.md, paddingHorizontal: spacing.lg },
   clinicCard: { width: 256 },
   doctorsList: { gap: spacing.md },

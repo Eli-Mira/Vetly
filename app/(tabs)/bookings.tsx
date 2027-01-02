@@ -17,7 +17,12 @@ import {
   TIME_SLOTS,
   type Appointment,
 } from '@/data/canonical-dataset';
-import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
+import { buildBookAgainRoute, hasRescheduleConflict } from '@/domain/booking';
+import {
+  localizeAppointmentPetNames,
+  localizeDataText,
+  localizeDateLabel,
+} from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
 
@@ -80,8 +85,12 @@ export default function MyBookingsScreen() {
     setNewTime(matchedSlot?.time ?? allSlots.find((s) => s.available)?.time ?? '');
   };
 
+  const rescheduleConflict =
+    Boolean(rescheduleTarget && newDate && newTime) &&
+    hasRescheduleConflict(store.appointments, rescheduleTarget!.id, newDate, newTime);
+
   const confirmReschedule = () => {
-    if (!rescheduleTarget || !newDate || !newTime) return;
+    if (!rescheduleTarget || !newDate || !newTime || rescheduleConflict) return;
     store.rescheduleAppointment(rescheduleTarget.id, newDate, newTime);
     setRescheduleTarget(null);
   };
@@ -192,9 +201,7 @@ export default function MyBookingsScreen() {
                   primaryLabel={store.t('writeReview')}
                   onPrimaryAction={() => router.push(`/discovery/reviews/${apt.doctorId}`)}
                   secondaryLabel={store.t('bookAgain')}
-                  onSecondaryAction={() =>
-                    router.push(`/booking/new?doctorId=${encodeURIComponent(apt.doctorId)}&petId=${encodeURIComponent(apt.petId)}`)
-                  }
+                  onSecondaryAction={() => router.push(buildBookAgainRoute(apt))}
                   onFooterLink={() => router.push(`/booking/${apt.id}`)}
                   footerLinkLabel={store.t('viewDetails')}
                   footerLinkIcon="FileText"
@@ -208,9 +215,7 @@ export default function MyBookingsScreen() {
                 appointment={apt}
                 lang={store.lang}
                 primaryLabel={store.t('bookAgain')}
-                onPrimaryAction={() =>
-                  router.push(`/booking/new?doctorId=${encodeURIComponent(apt.doctorId)}&petId=${encodeURIComponent(apt.petId)}`)
-                }
+                onPrimaryAction={() => router.push(buildBookAgainRoute(apt))}
                 secondaryLabel={store.t('viewDetails')}
                 onSecondaryAction={() => router.push(`/booking/${apt.id}`)}
               />
@@ -228,7 +233,7 @@ export default function MyBookingsScreen() {
           <PrimaryButton
             label={store.t('saveNewSlot')}
             onPress={confirmReschedule}
-            disabled={!newDate || !newTime}
+            disabled={!newDate || !newTime || rescheduleConflict}
             fullWidth
           />
         }
@@ -239,7 +244,7 @@ export default function MyBookingsScreen() {
               {store.t('pickNewSlotDesc')}
             </AppText>
             <AppText style={{ ...typography.supportMedium, color: colors.text.primary }}>
-              {localizeDataText(store.lang, rescheduleTarget.pet)} ·{' '}
+              {localizeAppointmentPetNames(store.lang, rescheduleTarget)} ·{' '}
               {localizeDataText(store.lang, rescheduleTarget.doctor)}
             </AppText>
             <AppText style={typography.cardTitle}>{store.t('selectDate')}</AppText>
@@ -310,6 +315,19 @@ export default function MyBookingsScreen() {
                 </View>
               </View>
             ))}
+
+            {rescheduleConflict ? (
+              <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={styles.warningBanner}
+              >
+                <Icon name="AlertTriangle" size={18} color={colors.status.warning} />
+                <AppText style={{ ...typography.support, flex: 1 }}>
+                  {store.t('errDuplicateBooking')}
+                </AppText>
+              </View>
+            ) : null}
           </>
         ) : null}
       </BottomSheet>
@@ -326,7 +344,7 @@ export default function MyBookingsScreen() {
                 {localizeDataText(store.lang, cancelTarget.doctor)}
               </AppText>
               <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                {localizeDataText(store.lang, cancelTarget.pet)} ·{' '}
+                {localizeAppointmentPetNames(store.lang, cancelTarget)} ·{' '}
                 {localizeDateLabel(store.lang, cancelTarget.date)} ·{' '}
                 {localizeDateLabel(store.lang, cancelTarget.time)}
               </AppText>
@@ -453,5 +471,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.bg,
     gap: spacing.xs,
     alignItems: 'center',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.card,
+    backgroundColor: colors.status.warningBg,
   },
 });

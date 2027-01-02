@@ -1,8 +1,13 @@
-import { Image, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { I18nManager, Image, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useAppRtl } from '@/theme/rtl-context';
 import { colors } from '@/theme/tokens';
 
 const VETLY_LOGO_WHITE_SOURCE = require('../../assets/images/vetly-logo-white.png');
+
+// Bold rounded Chat speech-bubble silhouette with smooth bottom-left tail (mirrored in RTL).
+const CHAT_BUBBLE_PATH =
+  'M32 6C17.6 6 6 16.7 6 30C6 36.4 8.8 42.1 13.2 46.2L9.4 54.4Q8.1 57.1 10.9 56.0L21.8 51.8C25.0 53.2 28.4 54 32 54C46.4 54 58 43.3 58 30C58 16.7 46.4 6 32 6Z';
 
 export interface VetlyAiIconProps {
   size?: number;
@@ -11,24 +16,25 @@ export interface VetlyAiIconProps {
 }
 
 /**
- * Custom branded Vetly AI Care Assistant emblem built directly from the official
- * white V-paw app mark, accented with a translucent chat-bubble aura and crisp
- * vector four-point AI sparkles in white and Vetly lavender (#C5B2FF).
+ * Branded VETLY AI Care Assistant icon: the entire outer silhouette is a bold
+ * Paw Purple (#4D26E0) Chat speech-bubble icon with the official white VETLY
+ * V-paw logo centered cleanly inside.
  */
 export function VetlyAiIcon({
-  size = 32,
+  size = 60,
   variant = 'fab',
   accessibilityLabel,
 }: VetlyAiIconProps) {
-  const isBadge = variant === 'badge';
-  const markSize = Math.round(size * (isBadge ? 0.56 : 0.62));
-  const sparkleBox = Math.max(12, Math.round(size * 0.44));
-  const badgeRadius = Math.round(size * 0.3);
-  const auraSize = Math.round(size * (isBadge ? 0.86 : 0.94));
+  const appRtl = useAppRtl();
+  const isRTL = appRtl.isRTL || I18nManager.isRTL;
+  const isFab = variant === 'fab';
+  const markSize = Math.round(size * (isFab ? 0.48 : 0.46));
+  const opticalOffsetY = -Math.round(size * 0.045);
 
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
+      aria-hidden={!accessibilityLabel}
       accessibilityElementsHidden={!accessibilityLabel}
       accessibilityRole={accessibilityLabel ? 'image' : undefined}
       accessibilityLabel={accessibilityLabel}
@@ -39,68 +45,42 @@ export function VetlyAiIcon({
           width: size,
           height: size,
         },
-        isBadge
-          ? {
-              backgroundColor: colors.brand.primary,
-              borderRadius: badgeRadius,
-              borderWidth: 1,
-              borderColor: 'rgba(197, 178, 255, 0.38)',
-            }
-          : undefined,
       ]}
     >
-      {/* Translucent chat-bubble aura with subtle bottom chat tail */}
+      {/* Entire outer layer: bold Chat speech-bubble icon (RTL-mirrored tail) */}
       <Svg
-        width={auraSize}
-        height={auraSize}
-        viewBox="0 0 40 40"
-        style={styles.aura}
+        width={size}
+        height={size}
+        viewBox="0 0 64 64"
+        style={[styles.bubbleSvg, isRTL ? styles.flipRtl : undefined]}
       >
+        {isFab ? (
+          <Path
+            d={CHAT_BUBBLE_PATH}
+            fill="rgba(77, 38, 224, 0.28)"
+            transform="translate(0, 3)"
+          />
+        ) : null}
         <Path
-          d="M20 4.5C11.4 4.5 4.5 10.9 4.5 19c0 3.7 1.4 7.1 3.8 9.7-.4 2.4-1.5 4.4-2.6 5.6 2.8-.1 5.5-.9 7.6-2.2 2.1.8 4.3 1.2 6.7 1.2 8.6 0 15.5-6.4 15.5-14.3C35.5 10.9 28.6 4.5 20 4.5Z"
-          fill={isBadge ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.16)'}
-          stroke="rgba(197, 178, 255, 0.45)"
-          strokeWidth={1.1}
+          d={CHAT_BUBBLE_PATH}
+          fill={colors.brand.primary}
+          stroke={isFab ? colors.surface.card : colors.brand.lavender}
+          strokeWidth={isFab ? 2.2 : 1.4}
+          strokeLinejoin="round"
         />
       </Svg>
 
-      {/* Official Vetly white V-paw mark centered inside the chat aura */}
+      {/* Official VETLY white V-paw logo centered optically inside the Chat icon */}
       <Image
         source={VETLY_LOGO_WHITE_SOURCE}
         resizeMode="contain"
         style={{
           width: markSize,
           height: markSize,
+          marginTop: opticalOffsetY,
           backgroundColor: 'transparent',
         }}
       />
-
-      {/* Crisp minimal four-point AI sparkles + AI pulse dot at top-end (RTL-safe) */}
-      <Svg
-        width={sparkleBox}
-        height={sparkleBox}
-        viewBox="0 0 24 24"
-        style={[
-          styles.sparkles,
-          {
-            top: isBadge ? Math.round(size * 0.05) : -1,
-            end: isBadge ? Math.round(size * 0.05) : -1,
-          },
-        ]}
-      >
-        {/* Primary crisp 4-point AI sparkle */}
-        <Path
-          d="M14.5 2.2C14.9 6.2 16.3 7.6 20.3 8C16.3 8.4 14.9 9.8 14.5 13.8C14.1 9.8 12.7 8.4 8.7 8C12.7 7.6 14.1 6.2 14.5 2.2Z"
-          fill={colors.text.inverse}
-        />
-        {/* Secondary lavender 4-point sparkle */}
-        <Path
-          d="M6.2 11.4C6.45 13.6 7.2 14.35 9.4 14.6C7.2 14.85 6.45 15.6 6.2 17.8C5.95 15.6 5.2 14.85 3 14.6C5.2 14.35 5.95 13.6 6.2 11.4Z"
-          fill={colors.brand.lavender}
-        />
-        {/* Subtle AI pulse accent dot */}
-        <Circle cx={19.4} cy={15.6} r={1.65} fill={colors.brand.lavender} />
-      </Svg>
     </View>
   );
 }
@@ -111,10 +91,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  aura: {
+  bubbleSvg: {
     position: 'absolute',
+    top: 0,
+    left: 0,
   },
-  sparkles: {
-    position: 'absolute',
+  flipRtl: {
+    transform: [{ scaleX: -1 }],
   },
 });

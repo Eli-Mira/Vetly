@@ -19,6 +19,7 @@ import {
   WeightChartSvg,
 } from '@/components';
 import type { CareReminder, MedicalRecord } from '@/data/canonical-dataset';
+import { getAppointmentPetIds } from '@/domain/booking';
 import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
 import {
   translateGender,
@@ -85,7 +86,7 @@ export default function PetProfileScreen() {
     [pet, store.medicalRecords],
   );
   const petAppointments = useMemo(
-    () => (pet ? store.appointments.filter((a) => a.petId === pet.id) : []),
+    () => (pet ? store.appointments.filter((a) => getAppointmentPetIds(a).includes(pet.id)) : []),
     [pet, store.appointments],
   );
 

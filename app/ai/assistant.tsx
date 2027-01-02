@@ -335,7 +335,7 @@ export default function AiAssistantScreen() {
           <Icon name="ChevronLeft" size={22} flipInRTL />
         </Pressable>
 
-        <VetlyAiIcon size={36} variant="badge" />
+        <VetlyAiIcon size={40} variant="badge" />
 
         <View style={{ flex: 1, gap: 2 }}>
           <AppText style={typography.cardTitle} numberOfLines={1}>
@@ -390,7 +390,7 @@ export default function AiAssistantScreen() {
         {/* Warm Encouraging Welcome Card + Starter Chips */}
         <View style={styles.starterSection}>
           <View style={styles.introBanner}>
-            <VetlyAiIcon size={44} variant="badge" />
+            <VetlyAiIcon size={48} variant="badge" />
             <View style={{ flex: 1, gap: 4 }}>
               <AppText style={typography.cardTitle}>
                 {isAr

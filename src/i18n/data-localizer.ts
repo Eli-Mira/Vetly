@@ -1,3 +1,9 @@
+import type { AnimalType } from '@/data/canonical-dataset';
+import {
+  formatPetNamesEn,
+  getAppointmentAnimalTypes,
+  getAppointmentPetNames,
+} from '@/domain/booking';
 import {
   type Language,
   translateLocation,
@@ -614,4 +620,47 @@ export function localizeDataText(lang: Language, text: string): string {
 export function localizeList(lang: Language, items: readonly string[]): string[] {
   if (lang !== 'ar') return [...items];
   return items.map((item) => localizeDataText(lang, item));
+}
+
+export function formatLocalizedNameList(lang: Language, names: readonly string[]): string {
+  const localized = names
+    .map((n) => localizeDataText(lang, n).trim())
+    .filter((n) => n.length > 0);
+  if (localized.length === 0) return '';
+  if (localized.length === 1) return localized[0];
+  if (lang === 'ar') {
+    if (localized.length === 2) return `${localized[0]} و${localized[1]}`;
+    return `${localized.slice(0, -1).join('، ')} و${localized[localized.length - 1]}`;
+  }
+  return formatPetNamesEn(localized);
+}
+
+export function formatPetCountLabel(
+  lang: Language,
+  count: number,
+  caseForm: 'nom' | 'acc' = 'nom',
+): string {
+  if (lang === 'ar') {
+    if (count === 1) return 'حيوان واحد';
+    if (count === 2) return caseForm === 'acc' ? 'حيوانين' : 'حيوانان';
+    if (count >= 3 && count <= 10) return `${count} حيوانات`;
+    return `${count} حيواناً`;
+  }
+  return count === 1 ? '1 pet' : `${count} pets`;
+}
+
+export function localizeAppointmentPetNames(
+  lang: Language,
+  appointment: { pet: string; petNames?: string[] },
+): string {
+  const names = getAppointmentPetNames(appointment);
+  return formatLocalizedNameList(lang, names);
+}
+
+export function localizeAppointmentAnimalTypes(
+  lang: Language,
+  appointment: { animalType: AnimalType; animalTypes?: AnimalType[] },
+): string {
+  const rawTypes = getAppointmentAnimalTypes(appointment);
+  return rawTypes.map((type) => translatePetLabel(lang, type)).join(lang === 'ar' ? '، ' : ', ');
 }

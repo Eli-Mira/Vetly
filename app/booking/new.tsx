@@ -23,9 +23,21 @@ import {
   TIME_SLOTS,
   type Appointment,
 } from '@/data/canonical-dataset';
-import { createIdempotencyKey, hasDuplicateBooking } from '@/domain/booking';
+import {
+  computeAppointmentFee,
+  createIdempotencyKey,
+  getConflictingPetIds,
+} from '@/domain/booking';
 import { validateEgyptPhone, validateEmail } from '@/domain/validation';
-import { localizeDataText, localizeDateLabel, localizeMetric } from '@/i18n/data-localizer';
+import {
+  formatLocalizedNameList,
+  formatPetCountLabel,
+  localizeAppointmentAnimalTypes,
+  localizeAppointmentPetNames,
+  localizeDataText,
+  localizeDateLabel,
+  localizeMetric,
+} from '@/i18n/data-localizer';
 import { translateLocation, translatePetLabel, translateSpecialty } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
 import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
@@ -42,10 +54,32 @@ function firstParam(val: string | string[] | undefined): string | undefined {
   return typeof val === 'string' ? val : val?.[0];
 }
 
+function parseAllowedPetIds(
+  paramPetIds: string | undefined,
+  paramPetId: string | undefined,
+  validPetIds: ReadonlySet<string>,
+): string[] {
+  const raw = paramPetIds
+    ? paramPetIds.slice(0, 1024).split(',').map((id) => id.trim()).filter(Boolean)
+    : paramPetId
+      ? [paramPetId.slice(0, 128).trim()].filter(Boolean)
+      : [];
+  const seen = new Set<string>();
+  const matched: string[] = [];
+  for (const id of raw) {
+    if (validPetIds.has(id) && !seen.has(id)) {
+      seen.add(id);
+      matched.push(id);
+    }
+  }
+  return matched;
+}
+
 export default function NewBookingScreen() {
   const params = useLocalSearchParams<{
     doctorId?: string;
     petId?: string;
+    petIds?: string;
     date?: string;
     time?: string;
   }>();
@@ -55,7 +89,7 @@ export default function NewBookingScreen() {
 
   const stepLabels = useMemo(
     () => [
-      tr('Pet', 'الحيوان'),
+      tr('Pets', 'الحيوانات'),
       tr('Doctor', 'الطبيب'),
       tr('Date', 'التاريخ'),
       tr('Time', 'الوقت'),
@@ -67,7 +101,7 @@ export default function NewBookingScreen() {
 
   const stepFullLabels = useMemo(
     () => [
-      tr('Select Pet', 'اختيار الحيوان'),
+      tr('Select Pets', 'اختيار الحيوانات'),
       tr('Doctor & Clinic', 'الطبيب والعيادة'),
       tr('Select Date', 'اختيار التاريخ'),
       tr('Select Time', 'اختيار الوقت'),
@@ -80,6 +114,7 @@ export default function NewBookingScreen() {
 
   const paramDoctorId = firstParam(params.doctorId);
   const paramPetId = firstParam(params.petId);
+  const paramPetIds = firstParam(params.petIds);
   const paramDate = firstParam(params.date);
   const paramTime = firstParam(params.time);
 
@@ -90,12 +125,13 @@ export default function NewBookingScreen() {
     return store.doctors[0]?.id ?? '';
   }, [paramDoctorId, store.doctors]);
 
-  const initialPetId = useMemo(() => {
-    if (paramPetId && store.pets.some((p) => p.id === paramPetId)) {
-      return paramPetId;
-    }
-    return store.pets[0]?.id ?? '';
-  }, [paramPetId, store.pets]);
+  const validPetIdSet = useMemo(() => new Set(store.pets.map((p) => p.id)), [store.pets]);
+
+  const initialPetIds = useMemo(() => {
+    const valid = parseAllowedPetIds(paramPetIds, paramPetId, validPetIdSet);
+    if (valid.length > 0) return valid;
+    return store.pets[0] ? [store.pets[0].id] : [];
+  }, [paramPetId, paramPetIds, validPetIdSet, store.pets]);
 
   const initialDate = useMemo(() => {
     if (paramDate) {
@@ -115,14 +151,16 @@ export default function NewBookingScreen() {
   }, [paramTime]);
 
   const [step, setStep] = useState<number>(1);
-  const [selectedPetId, setSelectedPetId] = useState<string>(initialPetId);
+  const [selectedPetIds, setSelectedPetIds] = useState<string[]>(initialPetIds);
+  const hasInteractedWithPetsRef = useRef(false);
+  const lastPetParamKeyRef = useRef<string>(`${paramPetIds ?? ''}|${paramPetId ?? ''}`);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>(initialDoctorId);
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [selectedTime, setSelectedTime] = useState<string>(initialTime);
 
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
-  // Persists across rapid double-taps for the same booking selection; resets when user changes doctor/pet/date/time.
+  // Persists across rapid double-taps for the same booking selection; resets when user changes doctor/pets/date/time.
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
@@ -139,10 +177,45 @@ export default function NewBookingScreen() {
   };
 
   useEffect(() => {
-    if (!selectedPetId && store.pets[0]) {
-      setSelectedPetId(store.pets[0].id);
+    const nextParamKey = `${paramPetIds ?? ''}|${paramPetId ?? ''}`;
+    const paramChanged = nextParamKey !== lastPetParamKeyRef.current;
+    if (paramChanged) {
+      lastPetParamKeyRef.current = nextParamKey;
+      hasInteractedWithPetsRef.current = false;
     }
-  }, [selectedPetId, store.pets]);
+
+    const fromParams = parseAllowedPetIds(paramPetIds, paramPetId, validPetIdSet);
+    let selectionChanged = false;
+    let clearedMidFlow = false;
+
+    setSelectedPetIds((prev) => {
+      if ((paramChanged || !hasInteractedWithPetsRef.current) && fromParams.length > 0) {
+        if (prev.length !== fromParams.length || prev.some((id, i) => id !== fromParams[i])) {
+          selectionChanged = true;
+          return fromParams;
+        }
+        return prev;
+      }
+      const valid = prev.filter((id) => validPetIdSet.has(id));
+      if (valid.length === 0 && !hasInteractedWithPetsRef.current && store.pets[0]) {
+        selectionChanged = true;
+        return [store.pets[0].id];
+      }
+      if (valid.length !== prev.length) {
+        selectionChanged = true;
+        if (valid.length === 0) clearedMidFlow = true;
+        return valid;
+      }
+      return prev;
+    });
+
+    if (selectionChanged) {
+      resetIdempotencyKey();
+    }
+    if (clearedMidFlow && step > 1 && step < 7) {
+      setStep(1);
+    }
+  }, [paramPetId, paramPetIds, validPetIdSet, store.pets, step]);
 
   useEffect(() => {
     if (paramDoctorId && store.doctors.some((d) => d.id === paramDoctorId)) {
@@ -151,38 +224,83 @@ export default function NewBookingScreen() {
     }
   }, [paramDoctorId, store.doctors]);
 
-  const selectedPet = store.pets.find((p) => p.id === selectedPetId) ?? store.pets[0];
+  const selectedPets = useMemo(
+    () => store.pets.filter((p) => selectedPetIds.includes(p.id)),
+    [store.pets, selectedPetIds],
+  );
+  const selectedPet = selectedPets[0];
+  const selectedPetsLabel = useMemo(
+    () => formatLocalizedNameList(store.lang, selectedPets.map((p) => p.name)),
+    [store.lang, selectedPets],
+  );
+  const allPetsSelected = store.pets.length > 0 && selectedPets.length === store.pets.length;
+
+  const togglePetSelection = (petId: string) => {
+    hasInteractedWithPetsRef.current = true;
+    setBookingError(null);
+    setSelectedPetIds((prev) =>
+      prev.includes(petId) ? prev.filter((id) => id !== petId) : [...prev, petId],
+    );
+    resetIdempotencyKey();
+  };
+
+  const toggleSelectAllPets = () => {
+    hasInteractedWithPetsRef.current = true;
+    setBookingError(null);
+    if (allPetsSelected) {
+      setSelectedPetIds([]);
+    } else {
+      setSelectedPetIds(store.pets.map((p) => p.id));
+    }
+    resetIdempotencyKey();
+  };
+
   const selectedDoctor = store.doctors.find((d) => d.id === selectedDoctorId) ?? store.doctors[0];
   const selectedClinic = selectedDoctor
     ? store.clinics.find((c) => c.id === selectedDoctor.clinicId)
     : undefined;
 
-  const isDuplicateSlot = Boolean(
-    selectedDoctor &&
-      selectedPet &&
-      selectedDate &&
-      selectedTime &&
-      hasDuplicateBooking(
-        store.appointments,
-        selectedDoctor.id,
-        selectedPet.id,
-        selectedDate,
-        selectedTime,
-      ),
+  const displayFee = useMemo(
+    () => (selectedDoctor ? computeAppointmentFee(selectedDoctor, selectedPets.length) : ''),
+    [selectedDoctor, selectedPets.length],
   );
+
+  const conflictingPetIds = useMemo(() => {
+    if (!selectedDoctor || selectedPets.length === 0 || !selectedDate || !selectedTime) {
+      return [];
+    }
+    return getConflictingPetIds(
+      store.appointments,
+      selectedDoctor.id,
+      selectedPets.map((p) => p.id),
+      selectedDate,
+      selectedTime,
+    );
+  }, [store.appointments, selectedDoctor, selectedPets, selectedDate, selectedTime]);
+
+  const conflictingPetsLabel = useMemo(() => {
+    const names = selectedPets
+      .filter((p) => conflictingPetIds.includes(p.id))
+      .map((p) => p.name);
+    return formatLocalizedNameList(store.lang, names);
+  }, [selectedPets, conflictingPetIds, store.lang]);
+
+  const isDuplicateSlot = conflictingPetIds.length > 0;
 
   const canAdvance = (): boolean => {
     switch (step) {
       case 1:
-        return Boolean(selectedPet);
+        return selectedPets.length > 0;
       case 2:
         return Boolean(selectedDoctor);
       case 3:
         return Boolean(selectedDate);
       case 4:
-        return Boolean(selectedTime);
+        return Boolean(selectedTime) && !isDuplicateSlot;
       case 5:
-        return Boolean(selectedPet && selectedDoctor && selectedDate && selectedTime);
+        return Boolean(
+          selectedPets.length > 0 && selectedDoctor && selectedDate && selectedTime && !isDuplicateSlot,
+        );
       default:
         return false;
     }
@@ -202,7 +320,13 @@ export default function NewBookingScreen() {
   };
 
   const executeBooking = () => {
-    if (submitLockRef.current || !selectedDoctor || !selectedPet || !selectedDate || !selectedTime) {
+    if (
+      submitLockRef.current ||
+      !selectedDoctor ||
+      selectedPets.length === 0 ||
+      !selectedDate ||
+      !selectedTime
+    ) {
       return;
     }
     submitLockRef.current = true;
@@ -212,7 +336,8 @@ export default function NewBookingScreen() {
     try {
       const result = store.bookAppointment({
         doctor: selectedDoctor,
-        pet: selectedPet,
+        pet: selectedPets[0],
+        pets: selectedPets,
         date: selectedDate,
         time: selectedTime,
         idempotencyKey: idempotencyKeyRef.current,
@@ -223,7 +348,13 @@ export default function NewBookingScreen() {
       if (!result.ok) {
         const err = result.error.toLowerCase();
         if (err.includes('already exists') || err.includes('duplicate')) {
-          setBookingError(store.t('errDuplicateBooking'));
+          setBookingError(
+            conflictingPetsLabel
+              ? isAr
+                ? `${conflictingPetsLabel}: ${store.t('errDuplicateBooking')}`
+                : `${conflictingPetsLabel} already has an active appointment with ${selectedDoctor.name} on ${selectedDate} at ${selectedTime}.`
+              : store.t('errDuplicateBooking'),
+          );
         } else if (err.includes('doctor') || err.includes('pet')) {
           setBookingError(store.t('errDoctorPetRequired'));
         } else {
@@ -417,9 +548,11 @@ export default function NewBookingScreen() {
       <View style={styles.footer}>
         {selectedDoctor ? (
           <View style={styles.footerPrice}>
-            <AppText style={typography.cardTitle}>{selectedDoctor.fee}</AppText>
+            <AppText style={typography.cardTitle}>{displayFee}</AppText>
             <AppText style={{ ...typography.chip, color: colors.status.success }}>
-              {store.t('zeroBookingFee')}
+              {selectedPets.length > 1
+                ? `${formatPetCountLabel(store.lang, selectedPets.length)} · ${store.t('zeroBookingFee')}`
+                : store.t('zeroBookingFee')}
             </AppText>
           </View>
         ) : null}
@@ -439,7 +572,7 @@ export default function NewBookingScreen() {
           label={store.t('bookingConfirmBtn')}
           onPress={handleConfirmPress}
           loading={submitting}
-          disabled={submitting || !selectedPet || !selectedDoctor}
+          disabled={submitting || selectedPets.length === 0 || !selectedDoctor}
           fullWidth
         />
       </View>
@@ -457,8 +590,8 @@ export default function NewBookingScreen() {
             <AppText style={typography.largeSection}>{store.t('bookingSelectPet')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
               {tr(
-                'Select the pet attending this in-person clinic visit.',
-                'اختر الحيوان الأليف الذي سيحضر زيارة العيادة الفعلية.',
+                'Select one or more pets attending this in-person clinic visit.',
+                'اختر حيواناً أليفاً واحداً أو أكثر لحضور زيارة العيادة الفعلية.',
               )}
             </AppText>
 
@@ -475,16 +608,59 @@ export default function NewBookingScreen() {
               />
             ) : (
               <View style={styles.listGap}>
+                <View style={styles.multiSelectBar}>
+                  <View style={styles.selectedCountPill}>
+                    <Icon
+                      name={selectedPets.length > 0 ? 'CheckCircle2' : 'PawPrint'}
+                      size={15}
+                      color={selectedPets.length > 0 ? colors.brand.primary : colors.text.secondary}
+                    />
+                    <AppText
+                      accessibilityLiveRegion="polite"
+                      style={{
+                        ...typography.chip,
+                        fontWeight: '700',
+                        flexShrink: 1,
+                        color:
+                          selectedPets.length > 0 ? colors.brand.primary : colors.text.secondary,
+                      }}
+                    >
+                      {selectedPets.length === 0
+                        ? tr('Select at least 1 pet to continue', 'اختر حيواناً واحداً على الأقل للمتابعة')
+                        : isAr
+                          ? `تم اختيار ${formatPetCountLabel('ar', selectedPets.length, 'acc')}`
+                          : `${formatPetCountLabel('en', selectedPets.length)} selected`}
+                    </AppText>
+                  </View>
+                  {store.pets.length > 1 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={toggleSelectAllPets}
+                      style={styles.selectAllBtn}
+                    >
+                      <AppText
+                        style={{
+                          ...typography.supportMedium,
+                          color: colors.brand.primary,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {allPetsSelected
+                          ? tr('Clear', 'مسح')
+                          : tr('Select All', 'تحديد الكل')}
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
+
                 {store.pets.map((pet) => (
                   <PetCard
                     key={pet.id}
                     pet={pet}
                     lang={store.lang}
-                    selected={pet.id === selectedPet?.id}
-                    onPress={() => {
-                      setSelectedPetId(pet.id);
-                      resetIdempotencyKey();
-                    }}
+                    selectionMode="multiple"
+                    selected={selectedPetIds.includes(pet.id)}
+                    onPress={() => togglePetSelection(pet.id)}
                   />
                 ))}
                 <AnimatedPressable
@@ -569,9 +745,14 @@ export default function NewBookingScreen() {
               <View style={styles.feeRow}>
                 <View>
                   <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-                    {store.t('bookingClinicFeeLabel')}
+                    {selectedPets.length > 1
+                      ? tr(
+                          `${store.t('bookingClinicFeeLabel')} (${formatPetCountLabel('en', selectedPets.length)} · ${selectedDoctor.fee} each)`,
+                          `${store.t('bookingClinicFeeLabel')} (${formatPetCountLabel('ar', selectedPets.length)} · ${selectedDoctor.fee} لكل حيوان)`,
+                        )
+                      : store.t('bookingClinicFeeLabel')}
                   </AppText>
-                  <AppText style={typography.cardTitle}>{selectedDoctor.fee}</AppText>
+                  <AppText style={typography.cardTitle}>{displayFee}</AppText>
                 </View>
                 <TrustBadge label="0 EGP booking fee" lang={store.lang} />
               </View>
@@ -590,8 +771,8 @@ export default function NewBookingScreen() {
             <AppText style={typography.largeSection}>{store.t('selectDate')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
               {tr(
-                `Choose an available clinic day for ${selectedPet?.name ?? 'your pet'}.`,
-                `اختر يوماً متاحاً بالعيادة لـ ${selectedPet ? localizeDataText(store.lang, selectedPet.name) : 'حيوانك الأليف'}.`,
+                `Choose an available clinic day for ${selectedPetsLabel || 'your pet'}.`,
+                `اختر يوماً متاحاً بالعيادة لـ ${selectedPetsLabel || 'حيوانك الأليف'}.`,
               )}
             </AppText>
 
@@ -716,19 +897,23 @@ export default function NewBookingScreen() {
             ))}
 
             {isDuplicateSlot ? (
-              <View style={styles.warningBanner}>
+              <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={styles.warningBanner}
+              >
                 <Icon name="AlertTriangle" size={18} color={colors.status.warning} />
                 <AppText style={{ ...typography.support, flex: 1 }}>
                   {isAr
-                    ? store.t('errDuplicateBooking')
-                    : `${selectedPet?.name} already has an active appointment with ${selectedDoctor?.name} on ${selectedDate} at ${selectedTime}.`}
+                    ? `${conflictingPetsLabel || store.t('petFallbackName')}: ${store.t('errDuplicateBooking')}`
+                    : `${conflictingPetsLabel || selectedPet?.name} already has an active appointment with ${selectedDoctor?.name} on ${selectedDate} at ${selectedTime}.`}
                 </AppText>
               </View>
             ) : null}
           </View>
         ) : null}
 
-        {step === 5 && selectedPet && selectedDoctor ? (
+        {step === 5 && selectedPets.length > 0 && selectedDoctor ? (
           <View style={styles.stepBody}>
             <AppText style={typography.largeSection}>{store.t('bookingReviewTitle')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
@@ -740,8 +925,17 @@ export default function NewBookingScreen() {
 
             <View style={styles.card}>
               <SummaryRow
-                label={tr('Pet', 'الحيوان الأليف')}
-                value={`${localizeDataText(store.lang, selectedPet.name)} (${translatePetLabel(store.lang, selectedPet.type)} · ${localizeDataText(store.lang, selectedPet.breed)})`}
+                label={
+                  selectedPets.length > 1
+                    ? tr(`Pets (${selectedPets.length})`, `الحيوانات الأليفة (${selectedPets.length})`)
+                    : tr('Pet', 'الحيوان الأليف')
+                }
+                value={selectedPets
+                  .map(
+                    (pet) =>
+                      `${localizeDataText(store.lang, pet.name)} (${translatePetLabel(store.lang, pet.type)} · ${localizeDataText(store.lang, pet.breed)})`,
+                  )
+                  .join('\n')}
                 editLabel={store.t('edit')}
                 onEdit={() => setStep(1)}
               />
@@ -779,7 +973,14 @@ export default function NewBookingScreen() {
                 onEdit={() => setStep(4)}
               />
               <Divider />
-              <SummaryRow label={store.t('bookingClinicFeeLabel')} value={selectedDoctor.fee} />
+              <SummaryRow
+                label={store.t('bookingClinicFeeLabel')}
+                value={
+                  selectedPets.length > 1
+                    ? `${displayFee} (${selectedPets.length} × ${selectedDoctor.fee})`
+                    : displayFee
+                }
+              />
               <SummaryRow label={store.t('bookingPlatformFeeLabel')} value={store.t('zeroBookingFee')} highlight />
             </View>
 
@@ -804,7 +1005,7 @@ export default function NewBookingScreen() {
           </View>
         ) : null}
 
-        {step === 6 && selectedPet && selectedDoctor ? (
+        {step === 6 && selectedPets.length > 0 && selectedDoctor ? (
           <View style={styles.stepBody}>
             <AppText style={typography.largeSection}>{tr('Confirm Booking', 'تأكيد الحجز')}</AppText>
             <AppText style={{ ...typography.body, color: colors.text.secondary }}>
@@ -819,8 +1020,8 @@ export default function NewBookingScreen() {
                 <Icon name="CheckCircle2" size={20} color={colors.status.success} />
                 <AppText style={{ ...typography.bodyMedium, flex: 1 }}>
                   {tr(
-                    `${selectedPet.name} with ${selectedDoctor.name}`,
-                    `${localizeDataText(store.lang, selectedPet.name)} مع ${localizeDataText(store.lang, selectedDoctor.name)}`,
+                    `${selectedPetsLabel} with ${selectedDoctor.name}`,
+                    `${selectedPetsLabel} مع ${localizeDataText(store.lang, selectedDoctor.name)}`,
                   )}
                 </AppText>
               </View>
@@ -841,7 +1042,7 @@ export default function NewBookingScreen() {
               <Divider />
               <View style={styles.feeRow}>
                 <AppText style={typography.bodyMedium}>
-                  {tr(`Pay at Clinic: ${selectedDoctor.fee}`, `الدفع بالعيادة: ${selectedDoctor.fee}`)}
+                  {tr(`Pay at Clinic: ${displayFee}`, `الدفع بالعيادة: ${displayFee}`)}
                 </AppText>
                 <TrustBadge label="0 EGP booking fee" lang={store.lang} />
               </View>
@@ -867,7 +1068,11 @@ export default function NewBookingScreen() {
             ) : null}
 
             {bookingError ? (
-              <View style={styles.errorBanner}>
+              <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+                style={styles.errorBanner}
+              >
                 <Icon name="AlertTriangle" size={18} color={colors.status.error} />
                 <AppText style={{ ...typography.support, color: colors.status.error, flex: 1 }}>
                   {bookingError}
@@ -900,8 +1105,15 @@ export default function NewBookingScreen() {
 
             <View style={[styles.card, { width: '100%' }]}>
               <SummaryRow
-                label={tr('Pet', 'الحيوان الأليف')}
-                value={`${localizeDataText(store.lang, confirmedAppointment.pet)} (${translatePetLabel(store.lang, confirmedAppointment.animalType)})`}
+                label={
+                  (confirmedAppointment.petIds?.length ?? 1) > 1
+                    ? tr(
+                        `Pets (${confirmedAppointment.petIds?.length})`,
+                        `الحيوانات الأليفة (${confirmedAppointment.petIds?.length})`,
+                      )
+                    : tr('Pet', 'الحيوان الأليف')
+                }
+                value={`${localizeAppointmentPetNames(store.lang, confirmedAppointment)} (${localizeAppointmentAnimalTypes(store.lang, confirmedAppointment)})`}
               />
               <SummaryRow
                 label={tr('Doctor', 'الطبيب')}
@@ -1121,6 +1333,31 @@ const styles = StyleSheet.create({
   },
   listGap: {
     gap: spacing.md,
+  },
+  multiSelectBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  selectedCountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.lavenderSoft,
+  },
+  selectAllBtn: {
+    minWidth: layout.minTouchTarget,
+    minHeight: layout.minTouchTarget,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
   },
   addPetButton: {
     minHeight: 48,
