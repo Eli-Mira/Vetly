@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.5.1';
+export const APP_VERSION = '2.6.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -10,6 +10,24 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.6.0',
+    date: 'January 2027',
+    title: 'Real Phone Camera OCR, Live Google Maps, Full-Card Clinics & Purple Tabs',
+    titleAr: 'مسح حقيقي بالكاميرا، خرائط جوجل المباشرة، بطاقات عيادات كاملة وتبويبات بنفسجية',
+    highlights: [
+      'Real live phone camera + on-device ML Kit OCR to scan prescriptions, vaccine stickers, lab reports & receipts directly from your camera or gallery',
+      'Built-in live interactive Google Maps with real Egypt clinic GPS pins and one-tap Google Maps directions',
+      'Full-card tap on Veterinary Clinics with sleek non-interactive Open Now status indicators',
+      'More circular, deeper Paw Purple Home hero rolled out across Search, Bookings, My Pets, Profile & Login + custom branded VETLY AI icon',
+    ],
+    highlightsAr: [
+      'كاميرا هاتف حقيقية وقراءة نصوص OCR مباشرة على الجهاز للروشتات وملصقات التطعيم والتحاليل والفواتير من الكاميرا أو المعرض',
+      'خرائط جوجل التفاعلية المباشرة داخل التطبيق بإحداثيات عيادات مصر الفعلية وفتح الاتجاهات بضغطة واحدة',
+      'إمكانية الضغط على أي مكان في بطاقة العيادة البيطرية مع مؤشر حالة مفتوح الآن أنيق وغير قابل للنقر',
+      'ترويسة بنفسجية أكثر استدارة وعمقاً في الرئيسية وتعميمها على البحث والحجوزات وحيواناتي والملف الشخصي وتسجيل الدخول مع أيقونة VETLY AI المخصصة',
+    ],
+  },
   {
     version: '2.5.1',
     date: 'January 2027',

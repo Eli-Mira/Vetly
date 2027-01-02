@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
+  AnimatedPressable,
   AppText,
   Avatar,
   ConfirmationModal,
@@ -10,13 +11,15 @@ import {
   type IconName,
   PrimaryButton,
   ScreenShell,
-  SecondaryButton,
   initialsFromName,
 } from '@/components';
+import { PurpleHeroHeader, PurpleStatusBar } from '@/components/PurpleHeroHeader';
 import { localizeDataText } from '@/i18n/data-localizer';
 import { translateLocation } from '@/i18n/translations';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+
+const HERO_TEXT_SOFT = 'rgba(255, 255, 255, 0.86)';
 
 interface ProfileRow {
   label: string;
@@ -115,39 +118,69 @@ export default function UserProfileScreen() {
     <ScreenShell
       noPadding
       rtl={store.isRTL}
-      header={
-        <View style={styles.header}>
-          <AppText style={{ ...typography.largeSection, flex: 1 }}>{store.t('tabProfile')}</AppText>
-          <SecondaryButton
-            label={store.t('editProfile')}
-            leftIcon="Edit3"
-            onPress={() => router.push('/account/edit-profile')}
-          />
-        </View>
-      }
+      edges={['left', 'right']}
+      topInsetColor={colors.brand.primary}
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.userCard}>
-          <Avatar
-            uri={store.user.avatarUrl}
-            initials={initialsFromName(store.user.fullName)}
-            size={64}
-          />
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <AppText style={typography.cardTitle}>
-              {localizeDataText(store.lang, store.user.fullName)}
+      <PurpleStatusBar />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <PurpleHeroHeader bottomRadius={38} contentStyle={styles.heroContent}>
+          <View style={styles.heroTopRow}>
+            <AppText style={{ ...typography.largeSection, color: colors.text.inverse, flex: 1 }}>
+              {store.t('tabProfile')}
             </AppText>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.user.phone} · {store.user.email}
-            </AppText>
-            <View style={styles.metaRow}>
-              <Icon name="MapPin" size={14} color={colors.brand.primary} />
-              <AppText style={{ ...typography.chip, color: colors.brand.primary }}>
-                {translateLocation(store.lang, store.user.location)}
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel={store.t('editProfile')}
+              onPress={() => router.push('/account/edit-profile')}
+              containerStyle={styles.editPillWrap}
+              style={styles.editPill}
+              scaleTo={0.96}
+            >
+              <Icon name="Edit3" size={16} color={colors.brand.primary} />
+              <AppText
+                numberOfLines={1}
+                style={{ ...typography.supportMedium, color: colors.brand.primary, fontWeight: '700' }}
+              >
+                {store.t('editProfile')}
               </AppText>
+            </AnimatedPressable>
+          </View>
+
+          <View style={styles.heroProfileRow}>
+            <View style={styles.avatarRing}>
+              <Avatar
+                uri={store.user.avatarUrl}
+                initials={initialsFromName(store.user.fullName)}
+                size={64}
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
+              <AppText
+                numberOfLines={1}
+                style={{ ...typography.cardTitle, color: colors.text.inverse }}
+              >
+                {localizeDataText(store.lang, store.user.fullName)}
+              </AppText>
+              <AppText
+                numberOfLines={2}
+                style={{ ...typography.support, color: HERO_TEXT_SOFT }}
+              >
+                {store.user.phone} · {store.user.email}
+              </AppText>
+              <View style={styles.locationChip}>
+                <Icon name="MapPin" size={13} color={colors.text.inverse} />
+                <AppText
+                  numberOfLines={1}
+                  style={{ ...typography.chip, color: colors.text.inverse }}
+                >
+                  {translateLocation(store.lang, store.user.location)}
+                </AppText>
+              </View>
             </View>
           </View>
-        </View>
+        </PurpleHeroHeader>
+
+        <View style={styles.content}>
 
         {renderGroup(store.t('profileGroupA'), sectionA)}
         {renderGroup(store.t('profileGroupB'), sectionB)}
@@ -178,6 +211,7 @@ export default function UserProfileScreen() {
             </Pressable>
           </View>
         </View>
+        </View>
       </ScrollView>
 
       <ConfirmationModal
@@ -197,35 +231,60 @@ export default function UserProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.surface.card,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.subtle,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
+  scrollContent: {
     paddingBottom: spacing.xxxl,
   },
-  userCard: {
+  heroContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+    gap: spacing.lg,
+  },
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.surface.card,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-    borderRadius: radii.card,
-    padding: spacing.lg,
   },
-  metaRow: {
+  editPillWrap: {
+    flexShrink: 0,
+  },
+  editPill: {
+    minHeight: 44,
+    borderRadius: radii.full,
+    backgroundColor: colors.brand.lavenderSoft,
+    borderWidth: 1,
+    borderColor: colors.brand.lavender,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+    ...shadows.card,
+  },
+  heroProfileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  avatarRing: {
+    padding: 3,
+    borderRadius: 38,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+  },
+  locationChip: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    gap: spacing.lg,
   },
   section: {
     gap: spacing.sm,

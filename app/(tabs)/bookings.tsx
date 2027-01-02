@@ -11,6 +11,7 @@ import {
   PrimaryButton,
   ScreenShell,
 } from '@/components';
+import { PurpleHeroHeader, PurpleStatusBar } from '@/components/PurpleHeroHeader';
 import {
   BOOKING_DATES,
   TIME_SLOTS,
@@ -18,7 +19,9 @@ import {
 } from '@/data/canonical-dataset';
 import { localizeDataText, localizeDateLabel } from '@/i18n/data-localizer';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+
+const HERO_TEXT_SOFT = 'rgba(255, 255, 255, 0.86)';
 
 type BookingTab = 'Upcoming' | 'Completed' | 'Cancelled';
 
@@ -83,58 +86,70 @@ export default function MyBookingsScreen() {
     setRescheduleTarget(null);
   };
 
-  const header = (
-    <View style={styles.headerWrap}>
-      <View style={styles.titleRow}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <AppText style={typography.largeSection}>{store.t('myBookingsTitle')}</AppText>
-          <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-            {store.t('myBookingsSubtitle')}
-          </AppText>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={store.t('bookAppointment')}
-          onPress={() => router.push('/discovery/results')}
-          style={styles.addBtn}
-        >
-          <Icon name="Plus" size={20} color={colors.brand.primary} />
-        </Pressable>
-      </View>
-
-      <View style={styles.tabsRow}>
-        {TABS.map((tab) => {
-          const selected = activeTab === tab;
-          return (
-            <Pressable
-              key={tab}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setActiveTab(tab)}
-              style={[styles.tabBtn, selected && styles.tabBtnActive]}
-            >
-              <AppText
-                numberOfLines={1}
-                style={{
-                  ...typography.supportMedium,
-                  color: selected ? colors.brand.primary : colors.text.secondary,
-                }}
-              >
-                {store.t(TAB_KEYS[tab])} ({counts[tab]})
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-
   return (
-    <ScreenShell noPadding rtl={store.isRTL} header={header}>
+    <ScreenShell
+      noPadding
+      rtl={store.isRTL}
+      edges={['left', 'right']}
+      topInsetColor={colors.brand.primary}
+    >
+      <PurpleStatusBar />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
       >
+        <PurpleHeroHeader
+          bottomRadius={38}
+          bgBottomOffset={18}
+          contentStyle={styles.heroContent}
+        >
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <AppText style={{ ...typography.largeSection, color: colors.text.inverse }}>
+                {store.t('myBookingsTitle')}
+              </AppText>
+              <AppText style={{ ...typography.support, color: HERO_TEXT_SOFT }}>
+                {store.t('myBookingsSubtitle')}
+              </AppText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={store.t('bookAppointment')}
+              onPress={() => router.push('/discovery/results')}
+              style={styles.addBtn}
+            >
+              <Icon name="Plus" size={20} color={colors.brand.primary} />
+            </Pressable>
+          </View>
+
+          <View style={styles.tabsRow}>
+            {TABS.map((tab) => {
+              const selected = activeTab === tab;
+              return (
+                <Pressable
+                  key={tab}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => setActiveTab(tab)}
+                  style={[styles.tabBtn, selected && styles.tabBtnActive]}
+                >
+                  <AppText
+                    numberOfLines={1}
+                    style={{
+                      ...typography.supportMedium,
+                      color: selected ? colors.brand.primary : colors.text.secondary,
+                      fontWeight: selected ? '700' : '500',
+                    }}
+                  >
+                    {store.t(TAB_KEYS[tab])} ({counts[tab]})
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </PurpleHeroHeader>
+
+        <View style={styles.content}>
         {filteredAppointments.length === 0 ? (
           <EmptyErrorState
             kind="first-run"
@@ -202,6 +217,7 @@ export default function MyBookingsScreen() {
             );
           })
         )}
+        </View>
       </ScrollView>
 
       <BottomSheet
@@ -332,13 +348,13 @@ export default function MyBookingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerWrap: {
-    backgroundColor: colors.surface.card,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.subtle,
+  scrollContent: {
+    paddingBottom: spacing.xxxl,
+  },
+  heroContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xs,
     gap: spacing.md,
   },
   titleRow: {
@@ -351,15 +367,20 @@ const styles = StyleSheet.create({
     height: layout.minTouchTarget,
     borderRadius: radii.full,
     backgroundColor: colors.brand.lavenderSoft,
+    borderWidth: 1,
+    borderColor: colors.brand.lavender,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabsRow: {
     flexDirection: 'row',
     gap: spacing.xs,
-    backgroundColor: colors.surface.bg,
+    backgroundColor: colors.surface.card,
     padding: spacing.xs,
     borderRadius: radii.input,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    ...shadows.card,
   },
   tabBtn: {
     flex: 1,
@@ -370,14 +391,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   tabBtnActive: {
-    backgroundColor: colors.surface.card,
+    backgroundColor: colors.brand.lavenderSoft,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
+    borderColor: colors.brand.lavender,
   },
   content: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.md,
-    paddingBottom: spacing.xxxl,
   },
   dateRow: {
     gap: spacing.sm,

@@ -106,7 +106,8 @@ export default function TabsLayout() {
             styles.bar,
             {
               paddingBottom: Math.max(insets.bottom, 10),
-              flexDirection: isRTL ? 'row-reverse' : 'row',
+              direction: isRTL ? 'rtl' : 'ltr',
+              flexDirection: 'row',
             },
           ]}
         >

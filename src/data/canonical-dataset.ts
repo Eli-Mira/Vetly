@@ -125,6 +125,7 @@ export interface Clinic {
   acceptedAnimals: AnimalType[];
   imageUrl: string;
   mapCoords: { x: number; y: number };
+  geo: { lat: number; lng: number };
 }
 
 export interface Appointment {
@@ -416,6 +417,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird', 'Rabbit'],
     imageUrl: 'https://images.unsplash.com/photo-1628009368231-7bb7cfcb0def?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 28, y: 34 },
+    geo: { lat: 30.0444, lng: 30.9781 },
   },
   {
     id: 'cl-2',
@@ -435,6 +437,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Rabbit', 'Hamster'],
     imageUrl: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 52, y: 48 },
+    geo: { lat: 29.9723, lng: 30.9459 },
   },
   {
     id: 'cl-3',
@@ -454,6 +457,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster', 'Other'],
     imageUrl: 'https://images.unsplash.com/photo-1576201836106-db1758fd1c97?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 74, y: 28 },
+    geo: { lat: 30.0532, lng: 31.2016 },
   },
   {
     id: 'cl-4',
@@ -473,6 +477,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird'],
     imageUrl: 'https://images.unsplash.com/photo-1601758124510-52d02ddb7cbd?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 64, y: 68 },
+    geo: { lat: 30.0385, lng: 31.2121 },
   },
   {
     id: 'cl-5',
@@ -492,6 +497,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster', 'Other'],
     imageUrl: 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 42, y: 78 },
+    geo: { lat: 29.9602, lng: 31.2569 },
   },
   {
     id: 'cl-6',
@@ -511,6 +517,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster'],
     imageUrl: 'https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 86, y: 58 },
+    geo: { lat: 30.0131, lng: 31.4913 },
   },
   {
     id: 'cl-7',
@@ -530,6 +537,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster'],
     imageUrl: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 58, y: 38 },
+    geo: { lat: 30.0609, lng: 31.2197 },
   },
   {
     id: 'cl-8',
@@ -549,6 +557,7 @@ export const CANONICAL_CLINICS: Clinic[] = [
     acceptedAnimals: ['Dog', 'Cat', 'Bird', 'Rabbit'],
     imageUrl: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?auto=format&fit=crop&w=600&q=80',
     mapCoords: { x: 18, y: 16 },
+    geo: { lat: 31.2156, lng: 29.9420 },
   },
 ];
 

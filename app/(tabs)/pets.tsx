@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Platform, ScrollView, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AnimatedPressable,
   AppText,
@@ -13,9 +12,12 @@ import {
   PetCard,
   ScreenShell,
 } from '@/components';
+import { PurpleHeroHeader, PurpleStatusBar } from '@/components/PurpleHeroHeader';
 import type { PetProfile } from '@/data/canonical-dataset';
 import { useVetlyStore } from '@/store/vetly-store';
-import { colors, layout, radii, spacing, typography } from '@/theme/tokens';
+import { colors, layout, radii, shadows, spacing, typography } from '@/theme/tokens';
+
+const HERO_TEXT_SOFT = 'rgba(255, 255, 255, 0.86)';
 
 const QUICK_ACCESS_ITEMS: { key: string; icon: IconName; route: string }[] = [
   { key: 'toolReminders', icon: 'Bell', route: '/pets/reminders' },
@@ -26,47 +28,49 @@ const QUICK_ACCESS_ITEMS: { key: string; icon: IconName; route: string }[] = [
 
 export default function MyPetsDashboardScreen() {
   const store = useVetlyStore();
-  const insets = useSafeAreaInsets();
   const [petToDelete, setPetToDelete] = useState<PetProfile | null>(null);
-
-  // Guard against Android edge-to-edge setups where SafeAreaView top inset can collapse on first paint.
-  const androidFallbackTop =
-    Platform.OS === 'android' && insets.top === 0 ? (RNStatusBar.currentHeight ?? 24) + spacing.sm : 0;
 
   return (
     <ScreenShell
       noPadding
       rtl={store.isRTL}
-      header={
-        <View style={[styles.header, { paddingTop: Math.max(spacing.lg, androidFallbackTop) }]}>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <AppText style={typography.largeSection}>{store.t('tabPets')}</AppText>
-            <AppText style={{ ...typography.support, color: colors.text.secondary }}>
-              {store.pets.length}{' '}
-              {store.pets.length === 1 ? store.t('petSingular') : store.t('petPlural')}{' '}
-              {store.t('petsInCareHub')}
-            </AppText>
-          </View>
-          <AnimatedPressable
-            accessibilityRole="button"
-            accessibilityLabel={store.t('addPet')}
-            onPress={() => router.push('/pets/add')}
-            containerStyle={styles.addPetWrap}
-            style={styles.addPetPill}
-            scaleTo={0.96}
-          >
-            <Icon name="Plus" size={16} color={colors.brand.primary} />
-            <AppText
-              numberOfLines={1}
-              style={{ ...typography.supportMedium, color: colors.brand.primary, fontWeight: '700' }}
-            >
-              {store.t('addPet')}
-            </AppText>
-          </AnimatedPressable>
-        </View>
-      }
+      edges={['left', 'right']}
+      topInsetColor={colors.brand.primary}
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <PurpleStatusBar />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <PurpleHeroHeader bottomRadius={38} contentStyle={styles.heroContent}>
+          <View style={styles.heroRow}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <AppText style={{ ...typography.largeSection, color: colors.text.inverse }}>
+                {store.t('tabPets')}
+              </AppText>
+              <AppText style={{ ...typography.support, color: HERO_TEXT_SOFT }}>
+                {store.pets.length}{' '}
+                {store.pets.length === 1 ? store.t('petSingular') : store.t('petPlural')}{' '}
+                {store.t('petsInCareHub')}
+              </AppText>
+            </View>
+            <AnimatedPressable
+              accessibilityRole="button"
+              accessibilityLabel={store.t('addPet')}
+              onPress={() => router.push('/pets/add')}
+              containerStyle={styles.addPetWrap}
+              style={styles.addPetPill}
+              scaleTo={0.96}
+            >
+              <Icon name="Plus" size={16} color={colors.brand.primary} />
+              <AppText
+                numberOfLines={1}
+                style={{ ...typography.supportMedium, color: colors.brand.primary, fontWeight: '700' }}
+              >
+                {store.t('addPet')}
+              </AppText>
+            </AnimatedPressable>
+          </View>
+        </PurpleHeroHeader>
+
+        <View style={styles.content}>
         <FadeSlideIn delay={0}>
           <View style={styles.sectionBlock}>
             <AppText style={typography.section}>{store.t('petCareTools')}</AppText>
@@ -131,6 +135,7 @@ export default function MyPetsDashboardScreen() {
             ))}
           </View>
         )}
+        </View>
       </ScrollView>
 
       <ConfirmationModal
@@ -153,16 +158,18 @@ export default function MyPetsDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    minHeight: 80,
+  scrollContent: {
+    paddingBottom: spacing.xxxl,
+  },
+  heroContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.surface.card,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.subtle,
   },
   addPetWrap: {
     flexShrink: 0,
@@ -178,11 +185,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     flexShrink: 0,
+    ...shadows.card,
   },
   content: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
     gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
   },
   sectionBlock: {
     gap: spacing.sm,
