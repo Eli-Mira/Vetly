@@ -5,10 +5,12 @@ import type { Clinic } from '@/data/canonical-dataset';
 import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsEmbedUrl,
+  buildGoogleMapsIframeHtml,
   clampCoordinates,
   GOOGLE_MAPS_ORIGIN_WHITELIST,
   isEmbeddableGoogleMapsUrl,
   isSafeExternalGoogleMapsUrl,
+  VETLY_MAP_WEBVIEW_BASE_URL,
 } from '@/domain/maps';
 import { localizeDataText, localizeMetric } from '@/i18n/data-localizer';
 import type { Language } from '@/i18n/translations';
@@ -95,6 +97,7 @@ export function MobileMapPreview({
   const mapTitle = isAr
     ? `خريطة جوجل لموقع ${selectedName}`
     : `Google Map showing ${selectedName}`;
+  const iframeHtml = buildGoogleMapsIframeHtml(embedUrl, mapTitle);
 
   const handleSwitchClinic = (clinic: Clinic) => {
     setLoadError(false);
@@ -170,10 +173,12 @@ export function MobileMapPreview({
         ) : (
           <WebView
             key={reloadNonce}
-            source={{ uri: embedUrl }}
+            source={{ html: iframeHtml, baseUrl: VETLY_MAP_WEBVIEW_BASE_URL }}
             style={styles.webview}
             javaScriptEnabled
             domStorageEnabled
+            thirdPartyCookiesEnabled
+            mixedContentMode="never"
             nestedScrollEnabled
             setSupportMultipleWindows={false}
             originWhitelist={GOOGLE_MAPS_ORIGIN_WHITELIST}

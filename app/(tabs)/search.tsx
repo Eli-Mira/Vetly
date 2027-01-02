@@ -108,8 +108,8 @@ export default function SearchScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <PurpleHeroHeader
-          bottomRadius={38}
-          bgBottomOffset={18}
+          bottomRadius={20}
+          bgBottomOffset={0}
           contentStyle={styles.heroContent}
         >
           <View style={styles.heroTitleBlock}>
@@ -368,8 +368,8 @@ const styles = StyleSheet.create({
   heroContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-    gap: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
   heroTitleBlock: { gap: spacing.xs },
   body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.lg },

@@ -123,7 +123,7 @@ export default function UserProfileScreen() {
     >
       <PurpleStatusBar />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <PurpleHeroHeader bottomRadius={38} contentStyle={styles.heroContent}>
+        <PurpleHeroHeader bottomRadius={20} contentStyle={styles.heroContent}>
           <View style={styles.heroTopRow}>
             <AppText style={{ ...typography.largeSection, color: colors.text.inverse, flex: 1 }}>
               {store.t('tabProfile')}
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
   },
   heroContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxxl,
     gap: spacing.lg,
   },
   heroTopRow: {

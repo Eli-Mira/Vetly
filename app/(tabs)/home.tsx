@@ -85,10 +85,10 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
-        {/* 1. Purple hero: rounder bottom arc + nestled straddling search (zero negative-margin touch clipping) */}
+        {/* 1. Purple hero: deeper with gentle curve, keeping search bar fully inside */}
         <PurpleHeroHeader
-          bottomRadius={42}
-          bgBottomOffset={10}
+          bottomRadius={20}
+          bgBottomOffset={0}
           backgroundColor={PAW_PURPLE}
           contentStyle={styles.heroContent}
         >
@@ -437,9 +437,9 @@ const styles = StyleSheet.create({
   body: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   heroContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    gap: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
   avatarRing: {
     padding: 2,
@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: PAW_PURPLE,
   },
-  welcome: { gap: spacing.xs, marginBottom: spacing.md },
+  welcome: { gap: spacing.xs, marginBottom: spacing.lg },
   searchBar: {
     height: 52,
     flexDirection: 'row',
@@ -485,7 +485,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderRadius: radii.input,
     borderWidth: 1,
-    borderColor: colors.border.subtle,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
     backgroundColor: colors.surface.card,
     paddingHorizontal: spacing.lg,
     ...shadows.card,
