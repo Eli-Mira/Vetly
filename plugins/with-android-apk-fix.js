@@ -38,22 +38,29 @@ module.exports = function withAndroidApkFix(config) {
   });
 
   config = withAndroidManifest(config, (cfg) => {
+    const manifestRoot = cfg.modResults.manifest;
+    manifestRoot.$ = manifestRoot.$ ?? {};
+    if (!manifestRoot.$['xmlns:tools']) {
+      manifestRoot.$['xmlns:tools'] = 'http://schemas.android.com/tools';
+    }
     const mainApplication = AndroidConfig.Manifest.getMainApplicationOrThrow(cfg.modResults);
     mainApplication.$['android:allowBackup'] = 'false';
     mainApplication.$['android:fullBackupContent'] = 'false';
     mainApplication.$['android:usesCleartextTraffic'] = 'false';
-    // Pre-download Google ML Kit OCR model at Play Store install time for faster first scan.
+    // Merge Google ML Kit OCR with expo-camera's barcode_ui dependency cleanly via tools:replace.
     mainApplication['meta-data'] = mainApplication['meta-data'] ?? [];
     const mlKitMeta = mainApplication['meta-data'].find(
       (item) => item.$?.['android:name'] === 'com.google.mlkit.vision.DEPENDENCIES',
     );
     if (mlKitMeta) {
-      mlKitMeta.$['android:value'] = 'ocr';
+      mlKitMeta.$['android:value'] = 'barcode_ui,ocr';
+      mlKitMeta.$['tools:replace'] = 'android:value';
     } else {
       mainApplication['meta-data'].push({
         $: {
           'android:name': 'com.google.mlkit.vision.DEPENDENCIES',
-          'android:value': 'ocr',
+          'android:value': 'barcode_ui,ocr',
+          'tools:replace': 'android:value',
         },
       });
     }
