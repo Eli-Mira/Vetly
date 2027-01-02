@@ -99,8 +99,8 @@ export default function MyBookingsScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <PurpleHeroHeader
-          bottomRadius={38}
-          bgBottomOffset={18}
+          bottomRadius={20}
+          bgBottomOffset={0}
           contentStyle={styles.heroContent}
         >
           <View style={styles.titleRow}>
@@ -354,8 +354,8 @@ const styles = StyleSheet.create({
   heroContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-    gap: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
   titleRow: {
     flexDirection: 'row',

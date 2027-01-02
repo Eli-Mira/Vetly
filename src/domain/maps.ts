@@ -12,8 +12,11 @@ export const DEFAULT_EGYPT_GEO: GeoCoordinates = {
   lng: 30.9781,
 };
 
+export const VETLY_MAP_WEBVIEW_BASE_URL = 'https://vetly.app';
+
 export const GOOGLE_MAPS_ORIGIN_WHITELIST: string[] = [
   'about:blank',
+  'https://vetly.app',
   'https://maps.google.com',
   'https://www.google.com',
   'https://consent.google.com',
@@ -74,7 +77,9 @@ export function isSafeExternalGoogleMapsUrl(url: string): boolean {
 }
 
 export function isEmbeddableGoogleMapsUrl(url: string, isTopFrame = true): boolean {
-  if (url === 'about:blank') return true;
+  if (url === 'about:blank' || url === VETLY_MAP_WEBVIEW_BASE_URL || url === `${VETLY_MAP_WEBVIEW_BASE_URL}/`) {
+    return true;
+  }
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:') return false;
@@ -99,4 +104,39 @@ export function isEmbeddableGoogleMapsUrl(url: string, isTopFrame = true): boole
   } catch {
     return false;
   }
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Wraps the validated Google Maps embed URL inside a full-bleed HTML <iframe> so
+ * Android & iOS WebViews satisfy Google's "must be used in an iframe" frame check
+ * (loading output=embed as a top-level WebView URL fails on mobile).
+ */
+export function buildGoogleMapsIframeHtml(embedUrl: string, title: string): string {
+  const isGoogleMapSrc =
+    (embedUrl.startsWith('https://www.google.com/maps') ||
+      embedUrl.startsWith('https://maps.google.com/maps')) &&
+    isEmbeddableGoogleMapsUrl(embedUrl, true);
+  const safeSrc = isGoogleMapSrc
+    ? escapeHtmlAttr(embedUrl)
+    : escapeHtmlAttr(buildGoogleMapsEmbedUrl({ geo: DEFAULT_EGYPT_GEO }, 'en'));
+  const safeTitle = escapeHtmlAttr(title.slice(0, 120));
+  return [
+    '<!doctype html>',
+    '<html><head>',
+    '<meta charset="utf-8" />',
+    '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />',
+    '<style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;overflow:hidden;background:#F1EDFF;}</style>',
+    '</head><body>',
+    `<iframe src="${safeSrc}" title="${safeTitle}" allowfullscreen loading="eager" referrerpolicy="no-referrer-when-downgrade"></iframe>`,
+    '</body></html>',
+  ].join('');
 }

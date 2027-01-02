@@ -44,9 +44,11 @@ import { isRTL, t } from '../src/i18n/translations';
 import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsEmbedUrl,
+  buildGoogleMapsIframeHtml,
   clampCoordinates,
   isEmbeddableGoogleMapsUrl,
   isSafeExternalGoogleMapsUrl,
+  VETLY_MAP_WEBVIEW_BASE_URL,
 } from '../src/domain/maps';
 
 describe('discovery', () => {
@@ -240,6 +242,7 @@ describe('google maps integration', () => {
     expect(isEmbeddableGoogleMapsUrl('https://www.google.com/maps?q=30.0444,30.9781&output=embed')).toBe(true);
     expect(isEmbeddableGoogleMapsUrl('https://consent.google.com/m?continue=https://www.google.com/maps')).toBe(true);
     expect(isEmbeddableGoogleMapsUrl('about:blank')).toBe(true);
+    expect(isEmbeddableGoogleMapsUrl(VETLY_MAP_WEBVIEW_BASE_URL)).toBe(true);
     expect(isEmbeddableGoogleMapsUrl('https://maps.google.com/maps?q=30.0444,30.9781')).toBe(false);
     expect(isEmbeddableGoogleMapsUrl('http://maps.google.com/maps?q=30.0444,30.9781&output=embed')).toBe(false);
     expect(isEmbeddableGoogleMapsUrl('https://evil.example/maps?output=embed')).toBe(false);
@@ -249,5 +252,17 @@ describe('google maps integration', () => {
     expect(isSafeExternalGoogleMapsUrl('javascript:alert(1)')).toBe(false);
     expect(isSafeExternalGoogleMapsUrl('http://www.google.com/maps/search/?api=1&query=30,31')).toBe(false);
     expect(isSafeExternalGoogleMapsUrl('https://evil.example/maps')).toBe(false);
+  });
+
+  it('wraps Google Maps embed URL inside a sanitized HTML iframe document for native WebView', () => {
+    const embedUrl = buildGoogleMapsEmbedUrl(CANONICAL_CLINICS[0], 'en');
+    const html = buildGoogleMapsIframeHtml(embedUrl, 'PetCare "Clinic" <script>alert(1)</script>');
+    expect(html).toContain('<iframe src="https://www.google.com/maps?q=30.0444,30.9781&amp;z=15&amp;hl=en&amp;output=embed"');
+    expect(html).toContain('title="PetCare &quot;Clinic&quot; &lt;script&gt;alert(1)&lt;/script&gt;"');
+    expect(html).not.toContain('<script>');
+
+    const fallbackHtml = buildGoogleMapsIframeHtml('https://evil.example/phish', 'Test');
+    expect(fallbackHtml).not.toContain('evil.example');
+    expect(fallbackHtml).toContain('https://www.google.com/maps?q=30.0444,30.9781');
   });
 });

@@ -129,7 +129,7 @@ export default function LoginScreen() {
             { direction: store.isRTL ? 'rtl' : 'ltr' },
           ]}
         >
-          <PurpleHeroHeader bottomRadius={38} contentStyle={styles.heroContent}>
+          <PurpleHeroHeader bottomRadius={20} contentStyle={styles.heroContent}>
             <View style={styles.logoRow}>
               <VetlyLogo size={42} variant="white" />
             </View>
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   heroContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.xxxl,
     gap: spacing.xs,
   },
   logoRow: {
